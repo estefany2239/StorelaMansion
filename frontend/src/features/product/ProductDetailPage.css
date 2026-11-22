@@ -95,6 +95,13 @@ body.dark-mode .detalle-producto,
   box-shadow: 0 8px 24px rgba(34, 25, 10, .09);
 }
 
+@keyframes pdpPhotoFade {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
+
+.detalle-producto .pdp-main-image { animation: pdpPhotoFade .2s ease both; }
+
 .detalle-producto .pdp-expand,
 .detalle-producto .pdp-lightbox-close {
   display: grid;

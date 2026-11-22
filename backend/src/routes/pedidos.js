@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
+import { leerParametrosPaginacion, armarRespuestaPaginada } from '../utils/paginacion.js'
 import {
   buscarProductosVenta,
   tallasProductoVenta,
@@ -1239,19 +1240,35 @@ router.get('/mis', soloRoles('Cliente'), async (req, res) => {
 // GET / -> lista de pedidos (requiere Pedidos:Consultar)
 router.get('/', requierePrivilegio('Pedidos', 'Consultar'), async (req, res) => {
   try {
-    const { rows } = await pool.query(`${SELECT_PEDIDO} ORDER BY p.id_pedido DESC`)
-    let filtradas = rows
-    if (req.query.con_saldo === '1' || req.query.con_saldo === 'true') {
-      filtradas = filtradas.filter((pedido) => Number(pedido.saldo_pendiente) > 0)
+    const todos = req.query.todos === '1'
+    const { pagina, limite, offset } = leerParametrosPaginacion(req, {
+      limitePorDefecto: todos ? 1000 : 6,
+      limiteMaximo: todos ? 1000 : 50,
+    })
+    const valores = []
+    const condiciones = []
+    const busqueda = String(req.query.busqueda ?? req.query.q ?? '').trim()
+    if (busqueda) {
+      valores.push(`%${busqueda}%`)
+      condiciones.push(`(p.id_pedido::text ILIKE $${valores.length} OR (u.nombres || ' ' || u.apellidos) ILIKE $${valores.length} OR u.correo ILIKE $${valores.length})`)
     }
-    const conItems = await adjuntarItems(filtradas)
+    if (['1', 'true'].includes(String(req.query.con_saldo || '').toLowerCase())) {
+      condiciones.push(`(p.total - (SELECT COALESCE(SUM(monto), 0) FROM pago WHERE id_pedido = p.id_pedido)) > 0`)
+    }
+    const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : ''
+    const from = `FROM pedido p JOIN usuario u ON u.id_usuario = p.id_usuario LEFT JOIN pedido_abonos pa ON pa.id_pedido = p.id_pedido ${where}`
+    const [{ rows }, conteo] = await Promise.all([
+      pool.query(`${SELECT_PEDIDO} ${where} ORDER BY p.id_pedido DESC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`, [...valores, limite, offset]),
+      pool.query(`SELECT COUNT(*)::int AS total ${from}`, valores),
+    ])
+    const conItems = await adjuntarItems(rows)
     const conPagos = await adjuntarPagos(conItems)
     const enriquecidas = conPagos.map((pedido) => ({
       ...pedido,
       modalidad: pedido.es_contra_entrega ? 'Contra entrega' : 'Pago anticipado',
       estado_pago_etiqueta: traducirEstadoMonto(pedido.estado_monto),
     }))
-    res.json(enriquecidas)
+    res.json(todos ? enriquecidas : armarRespuestaPaginada(enriquecidas, conteo.rows[0]?.total, pagina, limite))
   } catch (error) {
     console.error('Error en GET /api/pedidos:', error.message)
     res.status(500).json({ error: 'No se pudieron cargar los pedidos' })

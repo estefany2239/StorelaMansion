@@ -1,3 +1,5 @@
+import { urlImagen } from './imagenes'
+
 // =========================================================
 // CATÁLOGO PÚBLICO - FILTRADO Y VARIANTES
 // =========================================================
@@ -32,6 +34,31 @@ export const normalizarImagenesProducto = (producto) => {
     .filter(Boolean))].slice(0, 6);
   const galeria = imagenes.length ? imagenes : (imagen ? [imagen] : []);
   return { imagen: galeria[0] || "", imagenes: galeria };
+};
+
+export const obtenerFotosDeColor = (producto, color, opcionesImagen = {}) => {
+  const resolverFotos = (fotos) => [...new Set((Array.isArray(fotos) ? fotos : [])
+    .filter((foto) => typeof foto === 'string')
+    .map((foto) => urlImagen(foto.trim(), opcionesImagen))
+    .filter(Boolean))].slice(0, 6)
+
+  const colorBuscado = normalizarNombreColor(color);
+  if (colorBuscado) {
+    let galerias = producto?.imagenes_por_color;
+    if (typeof galerias === 'string') {
+      try { galerias = JSON.parse(galerias) } catch { galerias = {} }
+    }
+    if (galerias && typeof galerias === 'object' && !Array.isArray(galerias)) {
+      const entrada = Object.entries(galerias).find(
+        ([nombre]) => normalizarNombreColor(nombre) === colorBuscado
+      )?.[1];
+      if (Array.isArray(entrada)) {
+        const fotos = resolverFotos(entrada);
+        if (fotos.length) return fotos;
+      }
+    }
+  }
+  return resolverFotos(normalizarImagenesProducto(producto).imagenes);
 };
 
 const PLACEHOLDERS_TALLA = new Set([
@@ -469,3 +496,4 @@ export const stockProducto = (producto) => {
 
   return stocks.reduce((total, stock) => total + stock, 0);
 };
+

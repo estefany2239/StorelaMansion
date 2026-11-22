@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
+import { leerParametrosPaginacion, armarRespuestaPaginada } from '../utils/paginacion.js'
 import { verificarToken, bloquearCambioPendiente, requierePrivilegio } from '../middlewares/auth.js'
 
 const router = Router()
@@ -232,8 +233,18 @@ router.get('/clientes', requierePrivilegio('Ventas', 'Crear'), async (req, res) 
 // permiso ve todas las ventas.
 router.get('/', requierePrivilegio('Ventas', 'Consultar'), async (req, res) => {
   try {
-    const { rows } = await pool.query(`${SELECT_VENTA} ORDER BY v.id_venta DESC`)
-    res.json(rows)
+    const { pagina, limite, offset } = leerParametrosPaginacion(req)
+    const busqueda = String(req.query.busqueda ?? req.query.q ?? '').trim()
+    const valores = []
+    let where = ''
+    if (busqueda) {
+      valores.push(`%${busqueda}%`)
+      const p = `$${valores.length}`
+      where = `WHERE (v.id_venta::text ILIKE ${p} OR v.nombre_cliente ILIKE ${p} OR COALESCE(uc.nombres || ' ' || uc.apellidos, '') ILIKE ${p} OR v.metodo_pago ILIKE ${p} OR v.origen ILIKE ${p} OR v.estado_pago ILIKE ${p} OR EXISTS (SELECT 1 FROM detalle_venta dv JOIN producto_variante pv ON pv.id_variante = dv.id_variante JOIN producto prod ON prod.id_producto = pv.id_producto WHERE dv.id_venta = v.id_venta AND prod.nombre ILIKE ${p}))`
+    }
+    const { rows } = await pool.query(`${SELECT_VENTA} ${where} ORDER BY v.id_venta DESC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`, [...valores, limite, offset])
+    const conteo = await pool.query(`SELECT COUNT(*)::int AS total FROM venta v LEFT JOIN pedido pe ON pe.id_pedido = v.id_pedido LEFT JOIN usuario uc ON uc.id_usuario = COALESCE(v.id_cliente, pe.id_usuario) ${where}`, valores)
+    res.json(armarRespuestaPaginada(rows, conteo.rows[0]?.total, pagina, limite))
   } catch (error) {
     console.error('Error en GET /api/ventas:', error.message)
     res.status(500).json({ error: 'No se pudieron cargar las ventas' })

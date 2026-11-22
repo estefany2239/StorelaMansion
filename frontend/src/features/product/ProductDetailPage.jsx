@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ShoppingBag, Truck, ShieldCheck, Star, Maximize2, X } from "lucide-react";
-import { getVariantesPorColor, getColoresUnicos, getTallasDisponibles, getVariantePorTalla, getVarianteBase, getColorStyle, normalizarColorNombre } from '../../shared/utils/catalogo';
+import { getColoresUnicos, getTallasDisponibles, getVariantePorTalla, getVarianteBase, getColorStyle, normalizarColorNombre, obtenerFotosDeColor } from '../../shared/utils/catalogo';
 import { esAgotado } from '../../shared/components/cart/cantidad';
 import CantidadControl from '../../shared/components/cart/CantidadControl';
 import BotonFavorito from '../../shared/components/favoritos/BotonFavorito';
+import { urlImagen } from '../../shared/utils/imagenes';
 import "./ProductDetailPage.css";
 
 const normalizarTalla = (t) => String(t).trim().toUpperCase();
@@ -14,25 +15,35 @@ const nombreCategoria = (catKey) =>
 
 export default function ProductDetailPage({ product, onBack, addToCart, catalogoCompleto, onIrALogin }) {
   const catalogo = catalogoCompleto || [];
-  const variantes = getVariantesPorColor(product, catalogo);
-  const tieneVariantes = variantes.length > 0;
-  const tallasDisponibles = getTallasDisponibles(product, catalogo);
+  const [colorSeleccionado, setColorSeleccionado] = useState(product?.color || '');
+  const productoColor = { ...product, color: colorSeleccionado || product?.color || '' };
+  const coloresActuales = getColoresUnicos(product, catalogo);
+  const tallasDisponibles = getTallasDisponibles(productoColor, catalogo);
   const primeraTallaConStock = tallasDisponibles.find((talla) => {
-    const variante = getVariantePorTalla(product, talla, catalogo);
+    const variante = getVariantePorTalla(productoColor, talla, catalogo);
     return Number(variante?.stock) > 0;
   });
   const tallaInicial = primeraTallaConStock || tallasDisponibles[0] || null;
 
   const [cantidad, setCantidad] = useState(1);
   const [visorAbierto, setVisorAbierto] = useState(false);
-  const [imagenPrincipal, setImagenPrincipal] = useState(product?.image || product?.imagen);
+  const [imagenPrincipal, setImagenPrincipal] = useState(obtenerFotosDeColor(product, product?.color, { optimizarCloudinary: false })[0] || product?.image || product?.imagen);
   const [tallaSel, setTallaSel] = useState(tallaInicial);
+  const [fotosFallidas, setFotosFallidas] = useState({});
+
+  useEffect(() => {
+    setColorSeleccionado(product?.color || '');
+    setImagenPrincipal(obtenerFotosDeColor(product, product?.color, { optimizarCloudinary: false })[0] || product?.image || product?.imagen || '');
+    setTallaSel(tallaInicial);
+    setCantidad(1);
+    setFotosFallidas({});
+  }, [product?.id_producto ?? product?.id]);
 
   // Variante real de la talla seleccionada: de aquí salen id, stock,
   // imagen y etiqueta que viajan al carrito.
   const varianteSel =
-    (tallaSel != null && getVariantePorTalla(product, tallaSel, catalogoCompleto)) ||
-    getVarianteBase(product, catalogoCompleto) ||
+    (tallaSel != null && getVariantePorTalla(productoColor, tallaSel, catalogoCompleto)) ||
+    getVarianteBase(productoColor, catalogoCompleto) ||
     product;
 
   // Variante sin unidades: no se puede comprar.
@@ -43,15 +54,14 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
   // vuelve a 1: cada stock se controla por separado.
   const seleccionarTalla = (talla) => {
     const variante =
-      (talla != null && getVariantePorTalla(product, talla, catalogoCompleto)) ||
-      getVarianteBase(product, catalogoCompleto) ||
+      (talla != null && getVariantePorTalla(productoColor, talla, catalogoCompleto)) ||
+      getVarianteBase(productoColor, catalogoCompleto) ||
       product;
 
     setTallaSel(talla);
 
     if (variante && variante.id !== varianteSel?.id) {
       setCantidad(1);
-      if (variante.image) setImagenPrincipal(variante.image);
     }
   };
 
@@ -62,13 +72,37 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
     catKey === "gorras" ||
     String(product.name || "").toLowerCase().includes("gorra");
 
-  const coloresActuales = getColoresUnicos(product, catalogo);
+  const seleccionarColor = (color) => {
+    if (normalizarColorNombre(color) === normalizarColorNombre(colorSeleccionado)) return;
+    const siguienteProducto = { ...product, color };
+    const tallasColor = getTallasDisponibles(siguienteProducto, catalogoCompleto);
+    const tallaConStock = tallasColor.find((talla) => Number(getVariantePorTalla(siguienteProducto, talla, catalogoCompleto)?.stock) > 0);
+    setColorSeleccionado(color);
+    setTallaSel(tallaConStock || tallasColor[0] || null);
+    setCantidad(1);
+    const fotos = obtenerFotosDeColor(product, color, { optimizarCloudinary: false });
+    setImagenPrincipal(fotos[0] || product.image || product.imagen || '');
+    setFotosFallidas({});
+  };
 
   const descripcion = product.description || product.descripcion || null;
   const mostrarRating = typeof product.rating !== "undefined" && product.rating !== null;
-  const imagenes = Array.isArray(product.imagenes) && product.imagenes.length
-    ? product.imagenes.filter(Boolean)
-    : [product.image || product.imagen].filter(Boolean);
+  const todasLasImagenes = obtenerFotosDeColor(product, colorSeleccionado, { optimizarCloudinary: false });
+  const imagenes = todasLasImagenes.filter((foto) => !fotosFallidas[foto]);
+  const manejarErrorImagen = (foto, evento, ancho = 1000) => {
+    const imagen = evento.currentTarget;
+    const srcOptimizado = urlImagen(foto, { ancho });
+    if (srcOptimizado !== foto && imagen.dataset.intentoSinOptimizar !== '1') {
+      imagen.dataset.intentoSinOptimizar = '1';
+      imagen.src = foto;
+      return;
+    }
+
+    setFotosFallidas((actuales) => ({ ...actuales, [foto]: true }));
+    if (imagenPrincipal === foto) {
+      setImagenPrincipal(todasLasImagenes.find((otra) => otra !== foto && !fotosFallidas[otra]) || '');
+    }
+  };
   const destacado = Boolean(product.destacado || product.featured || product.isFeatured);
   const agregar = () => addToCart({
     ...varianteSel,
@@ -87,13 +121,13 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
         <div className="pdp-grid">
           <div className="pdp-gallery">
             <div className="pdp-main-wrap">
-              <img className="pdp-main-image" src={imagenPrincipal || imagenes[0]} alt={product.name} />
+              {(imagenPrincipal || imagenes[0]) && <img key={`${normalizarColorNombre(colorSeleccionado)}-${imagenPrincipal || imagenes[0]}`} className="pdp-main-image" src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} />}
               <button className="pdp-expand" type="button" aria-label="Ampliar imagen" onClick={() => setVisorAbierto(true)}><Maximize2 size={20} /></button>
             </div>
             <div className="pdp-thumbs">
               {imagenes.map((src, i) => (
                 <button key={`${src}-${i}`} type="button" className={`pdp-thumb ${imagenPrincipal === src ? 'active' : ''}`} onClick={() => setImagenPrincipal(src)} title={`Ver imagen ${i + 1}`} aria-label={`Ver imagen ${i + 1}`}>
-                  <img src={src} alt="" />
+                  <img src={urlImagen(src, { ancho: 200 })} alt="" onError={(evento) => manejarErrorImagen(src, evento, 200)} />
                 </button>
               ))}
             </div>
@@ -133,21 +167,15 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
               <div className="pdp-group">
                 <div className="pdp-label">Color</div>
                 <div className="pdp-colors">
-                  {coloresActuales.map(({ clave, nombre, variante }) => {
-                    const mismoColor = normalizarColorNombre(product.color) === clave;
+                  {coloresActuales.map(({ clave, nombre }) => {
+                    const mismoColor = normalizarColorNombre(colorSeleccionado) === clave;
                     return (
                       <button
                         key={clave}
                         type="button"
                         className={`pdp-color-btn ${mismoColor ? 'active' : ''}`}
                         title={nombre}
-                        onClick={() => {
-                          if (tieneVariantes && variante && !mismoColor) {
-                            // navigate to this variant - signal via callback
-                            window.dispatchEvent(new CustomEvent('pdp-navigate-variant', { detail: variante }));
-                          }
-                        }}
-                        disabled={!tieneVariantes}
+                        onClick={() => seleccionarColor(nombre)}
                       >
                         <span className="pdp-color-dot" style={getColorStyle(nombre)} aria-hidden="true" />
                         {nombre}
@@ -165,7 +193,7 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
                 <div className="pdp-label">Talla</div>
                 <div className="pdp-sizes">
                   {tallasDisponibles.map((s) => {
-                    const varianteTalla = getVariantePorTalla(product, s, catalogo);
+                    const varianteTalla = getVariantePorTalla(productoColor, s, catalogo);
                     const stockInformado = varianteTalla?.stock !== null && varianteTalla?.stock !== undefined && varianteTalla?.stock !== '';
                     const disponible = Boolean(varianteTalla) && (!stockInformado || Number(varianteTalla.stock) > 0);
                     const activa = tallaSel != null && normalizarTalla(tallaSel) === normalizarTalla(s);
@@ -213,7 +241,7 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
           </div>
         </div>
       </div>
-      {visorAbierto && <div className="pdp-lightbox" role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={() => setVisorAbierto(false)}><button type="button" className="pdp-lightbox-close" aria-label="Cerrar" onClick={() => setVisorAbierto(false)}><X size={24} /></button><img src={imagenPrincipal || imagenes[0]} alt={product.name} onClick={(e) => e.stopPropagation()} /></div>}
+      {visorAbierto && <div className="pdp-lightbox" role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={() => setVisorAbierto(false)}><button type="button" className="pdp-lightbox-close" aria-label="Cerrar" onClick={() => setVisorAbierto(false)}><X size={24} /></button><img src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} onClick={(e) => e.stopPropagation()} /></div>}
     </div>
   );
 }

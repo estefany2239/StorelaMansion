@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 
 import {
   Plus,
@@ -22,6 +22,7 @@ import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
+import usePaginacionBackend from "../hooks/usePaginacionBackend";
 import HistorialAbonos from "../abonos/HistorialAbonos";
 import DetallePedido from "./DetallePedido";
 
@@ -191,7 +192,6 @@ const claseEstado = (estado) => {
 
 };
 
-const REGISTROS_POR_PAGINA = 6;
 
 
 const esTipoImagen = (tipo) =>
@@ -436,7 +436,6 @@ export default function Pedidos({ vendedorId, user }) {
   // ESTADOS
   // =====================================================
 
-  const [busqueda, setBusqueda] = useState("");
 
   const [mostrarModal, setMostrarModal] =
     useState(false);
@@ -520,41 +519,28 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const [conSaldo, setConSaldo] = useState(false);
-
-  const refrescarPedidos = async () => {
-
-    const respuesta = await obtenerPedidos(
-      conSaldo ? { con_saldo: 1 } : {}
-    );
-
-    setPedidos((respuesta || []).map(mapearPedidoBackend));
-
-    setErrorPedidos("");
-
-  };
-
+  const cargarPaginaPedidos = useCallback(
+    ({ pagina, limite, busqueda, con_saldo }) => obtenerPedidos({
+      pagina, limite, busqueda, con_saldo: con_saldo ? 1 : undefined
+    }),
+    []
+  );
+  const listaPedidos = usePaginacionBackend(
+    cargarPaginaPedidos,
+    { con_saldo: conSaldo ? 1 : 0 },
+    { limite: 6 }
+  );
+  const { busqueda, setBusqueda, pagina, setPagina } = listaPedidos;
+  const refrescarPedidos = listaPedidos.recargar;
 
   useEffect(() => {
-    let activo = true;
-
-    obtenerPedidos(conSaldo ? { con_saldo: 1 } : {})
-      .then((respuesta) => {
-        if (!activo) return;
-        setPedidos((respuesta || []).map(mapearPedidoBackend));
-        setErrorPedidos("");
-      })
-      .catch((error) => {
-        if (!activo) return;
-        setErrorPedidos(error?.message || "No se pudieron cargar los pedidos");
-      })
-      .finally(() => {
-        if (activo) setCargandoPedidos(false);
-      });
-
-    return () => {
-      activo = false;
-    };
+    listaPedidos.setFiltros({ con_saldo: conSaldo ? 1 : 0 });
   }, [conSaldo]);
+  useEffect(() => {
+    setPedidos((listaPedidos.datos || []).map(mapearPedidoBackend));
+    setCargandoPedidos(listaPedidos.cargando);
+    setErrorPedidos(listaPedidos.error?.message || "");
+  }, [listaPedidos.datos, listaPedidos.cargando, listaPedidos.error]);
 
 
   // =========================================================
@@ -732,65 +718,14 @@ export default function Pedidos({ vendedorId, user }) {
   // FILTRAR PEDIDOS
   // =====================================================
 
-  const pedidosFiltrados = pedidos.filter(
-    (pedido) => {
-
-      if (
-        vendedorId &&
-        pedido.vendedor_id !== vendedorId
-      ) {
-        return false;
-      }
-
-      const texto =
-        busqueda
-          .toLowerCase()
-          .trim();
-
-      const coincideBusqueda =
-        pedido.id
-          .toLowerCase()
-          .includes(texto) ||
-
-        pedido.cliente
-          .toLowerCase()
-          .includes(texto) ||
-
-        pedido.idCliente
-          .toLowerCase()
-          .includes(texto);
-
-
-      return (
-        coincideBusqueda
-      );
-
-    }
-  );
+  const pedidosFiltrados = pedidos;
 
 
   // =====================================================
   // PAGINACIÓN DE LA TABLA
   // =====================================================
 
-  const [paginaActual, setPaginaActual] = useState(1);
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(pedidosFiltrados.length / REGISTROS_POR_PAGINA)
-  );
-
-  const paginaActualVisible = Math.min(
-    paginaActual,
-    totalPaginas
-  );
-
-  const inicio =
-    (paginaActualVisible - 1) * REGISTROS_POR_PAGINA;
-  const pedidosPaginados = pedidosFiltrados.slice(
-    inicio,
-    inicio + REGISTROS_POR_PAGINA
-  );
+  const pedidosPaginados = pedidosFiltrados;
 
 
   // =========================================================
@@ -1243,7 +1178,6 @@ export default function Pedidos({ vendedorId, user }) {
         ]
       );
       setBusqueda("");
-      setPaginaActual(1);
 
       mostrarToast("Pedido creado con éxito");
 
@@ -2070,7 +2004,6 @@ export default function Pedidos({ vendedorId, user }) {
               value={busqueda}
               onChange={(e) => {
                 setBusqueda(e.target.value);
-                setPaginaActual(1);
               }}
             />
 
@@ -2581,9 +2514,9 @@ export default function Pedidos({ vendedorId, user }) {
         </table>
 
         <Pagination
-          currentPage={paginaActualVisible}
-          totalPages={totalPaginas}
-          onPageChange={setPaginaActual}
+          currentPage={pagina}
+          totalPages={listaPedidos.paginacion.totalPaginas}
+          onPageChange={setPagina}
         />
 
       </div>

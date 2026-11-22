@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 
 import {
   Plus,
@@ -23,6 +23,7 @@ import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
+import usePaginacionBackend from "../hooks/usePaginacionBackend";
 
 import { tienePermiso } from "../utils/permisos";
 
@@ -43,7 +44,6 @@ import {
   crearVenta
 } from "../../../shared/services/api";
 
-const REGISTROS_POR_PAGINA = 6;
 
 const METODOS_PAGO = ["Efectivo", "Transferencia"];
 
@@ -201,8 +201,12 @@ export default function Ventas({ user }) {
   const [errorResumen, setErrorResumen] = useState("");
   const [sinPermisos, setSinPermisos] = useState(false);
 
-  const [busqueda, setBusqueda] = useState("");
-  const [paginaActual, setPaginaActual] = useState(1);
+  const cargarPaginaVentas = useCallback(
+    ({ pagina, limite, busqueda }) => obtenerVentas({ pagina, limite, busqueda }),
+    []
+  );
+  const listaVentas = usePaginacionBackend(cargarPaginaVentas, {}, { limite: 6 });
+  const { busqueda, setBusqueda, pagina, setPagina } = listaVentas;
 
   const [mostrarModal, setMostrarModal] = useState(false);
   const [mostrarDetalle, setMostrarDetalle] = useState(false);
@@ -247,21 +251,7 @@ export default function Ventas({ user }) {
   const { toast, mostrarToast } = useToast();
 
   const cargarVentas = async () => {
-    setCargandoVentas(true);
-
-    try {
-      const respuesta = await obtenerVentas();
-      setVentas((respuesta || []).map(mapearVentaBackend));
-      setErrorVentas("");
-      setSinPermisos(false);
-    } catch (error) {
-      setErrorVentas(
-        mensajeErrorVenta(error, "No se pudieron cargar las ventas")
-      );
-      if (error?.status === 403) setSinPermisos(true);
-    } finally {
-      setCargandoVentas(false);
-    }
+    await listaVentas.recargar();
   };
 
   const cargarResumen = async () => {
@@ -294,7 +284,7 @@ export default function Ventas({ user }) {
 
       if (resultadoVentas.status === "fulfilled") {
         setVentas(
-          (resultadoVentas.value || []).map(mapearVentaBackend)
+          (resultadoVentas.value?.datos || []).map(mapearVentaBackend)
         );
         setErrorVentas("");
       } else {
@@ -342,38 +332,14 @@ export default function Ventas({ user }) {
     await Promise.all([cargarVentas(), cargarResumen()]);
   };
 
-  const ventasFiltradas = useMemo(() => {
-    const texto = busqueda.toLowerCase().trim();
+  useEffect(() => {
+    setVentas((listaVentas.datos || []).map(mapearVentaBackend));
+    setCargandoVentas(listaVentas.cargando);
+    setErrorVentas(listaVentas.error?.message || "");
+  }, [listaVentas.datos, listaVentas.cargando, listaVentas.error]);
 
-    if (!texto) return ventas;
-
-    return ventas.filter((venta) => {
-      const contenido = [
-        venta.id,
-        venta.cliente,
-        venta.metodoPago,
-        venta.origen,
-        venta.estadoPago,
-        ...venta.productos.map((producto) => producto.nombre)
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return contenido.includes(texto);
-    });
-  }, [ventas, busqueda]);
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(ventasFiltradas.length / REGISTROS_POR_PAGINA)
-  );
-
-  const paginaSegura = Math.min(paginaActual, totalPaginas);
-  const inicio = (paginaSegura - 1) * REGISTROS_POR_PAGINA;
-  const ventasPaginadas = ventasFiltradas.slice(
-    inicio,
-    inicio + REGISTROS_POR_PAGINA
-  );
+  const ventasFiltradas = ventas;
+  const ventasPaginadas = ventas;
 
   const reiniciarSelector = () => {
     solicitudSelectorRef.current += 1;
@@ -830,7 +796,6 @@ export default function Ventas({ user }) {
       notificarInventarioActualizado();
       await Promise.all([recargarDatos(), cargarCatalogosVenta()]);
       setBusqueda("");
-      setPaginaActual(1);
     } catch (error) {
       mostrarToast(
         mensajeErrorVenta(error, "No se pudo registrar la venta"),
@@ -1007,7 +972,6 @@ export default function Ventas({ user }) {
                 value={busqueda}
                 onChange={(e) => {
                   setBusqueda(e.target.value);
-                  setPaginaActual(1);
                 }}
               />
             </div>
@@ -1231,9 +1195,9 @@ export default function Ventas({ user }) {
             </table>
 
             <Pagination
-              currentPage={paginaSegura}
-              totalPages={totalPaginas}
-              onPageChange={setPaginaActual}
+              currentPage={pagina}
+              totalPages={listaVentas.paginacion.totalPaginas}
+              onPageChange={setPagina}
             />
           </div>
         </>

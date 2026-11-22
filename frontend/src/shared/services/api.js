@@ -523,6 +523,10 @@ export async function obtenerPedidos(filtros = {}) {
   return procesarRespuesta(respuesta, 'No se pudieron cargar los pedidos')
 }
 
+export async function obtenerPedidosTodos(filtros = {}) {
+  return obtenerPedidos({ ...filtros, todos: 1 })
+}
+
 // ----- Abonos (pedidos de contra entrega con pagos parciales) -----
 
 // Lista desde la vista pedido_abonos: filas paginadas, resumen de cifras y
@@ -599,8 +603,8 @@ export async function obtenerConfiguracionNegocio() {
    6. VENTAS (módulo Ventas del panel)
    ========================================================= */
 
-export async function obtenerVentas() {
-  return peticionAdmin('/api/ventas', {
+export async function obtenerVentas(filtros = {}) {
+  return peticionAdmin(`/api/ventas${construirQuery(filtros)}`, {
     mensajeError: 'No se pudieron cargar las ventas'
   })
 }
@@ -680,6 +684,14 @@ export async function crearVenta(datos) {
 /* =========================================================
    7. ADMIN: PRODUCTOS Y CATEGORÍAS
    ========================================================= */
+
+export async function obtenerFirmaCloudinaryAdmin({ categoria, color, producto } = {}) {
+  return peticionAdmin('/api/admin/cloudinary/firma', {
+    metodo: 'POST',
+    cuerpo: { categoria, color, producto },
+    mensajeError: 'No se pudo obtener la firma para subir la imagen'
+  })
+}
 
 export async function obtenerProductosAdmin() {
   return peticionAdmin('/api/admin/productos', {

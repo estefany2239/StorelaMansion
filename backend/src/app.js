@@ -11,6 +11,7 @@ import ventasRouter from './routes/ventas.js'
 import abonosRouter from './routes/abonos.js'
 import dashboardRouter from './routes/dashboard.js'
 import productosAdminRouter from './routes/productosAdmin.js'
+import cloudinaryAdminRouter from './routes/cloudinaryAdmin.js'
 import usuariosAdminRouter from './routes/usuariosAdmin.js'
 import categoriasRouter from './routes/categorias.js'
 import categoriasAdminRouter from './routes/categoriasAdmin.js'
@@ -82,6 +83,7 @@ app.use('/api/ventas', ventasRouter)
 app.use('/api/abonos', abonosRouter)
 app.use('/api/admin/dashboard', dashboardRouter)
 app.use('/api/admin/productos', productosAdminRouter)
+app.use('/api/admin/cloudinary', cloudinaryAdminRouter)
 app.use('/api/admin/usuarios', usuariosAdminRouter)
 app.use('/api/categorias', categoriasRouter)
 app.use('/api/admin/categorias', categoriasAdminRouter)

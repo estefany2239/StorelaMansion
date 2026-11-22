@@ -26,7 +26,7 @@ import {
   cambiarEstadoDomicilio,
   crearDomicilio,
   definirCostoEnvioDomicilio,
-  obtenerPedidos
+  obtenerPedidosTodos
 } from "../../../shared/services/api";
 
 const REGISTROS_POR_PAGINA = 6;
@@ -524,7 +524,7 @@ export default function Domicilios({ user }) {
     setErrorPedidos("");
     setCargandoPedidos(true);
 
-    obtenerPedidos()
+    obtenerPedidosTodos()
       .then((respuesta) => {
         // Solo pedidos que aún NO tienen domicilio: cuando existe una
         // fila en domicilio, `metodo_envio` del listado viene cargado.

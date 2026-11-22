@@ -34,6 +34,7 @@ import {
 } from "../../../shared/services/api";
 
 import { urlImagen } from "../../../shared/utils/imagenes";
+import AgregadorFotos from "./AgregadorFotos";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -81,6 +82,7 @@ const crearFormularioVacio = () => ({
   estado: "Activo",
   imagen: "",
   imagenes: [],
+  imagenes_por_color: {},
   variantes: []
 });
 
@@ -92,6 +94,21 @@ const normalizarFotosFormulario = (imagenes, imagen = "") => {
     .filter((foto) => typeof foto === "string")
     .map((foto) => foto.trim())
     .filter(Boolean))].slice(0, 6);
+};
+
+const normalizarClaveColor = (color) => String(color || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const normalizarGaleriasColor = (galerias) => {
+  let fuente = galerias;
+  if (typeof fuente === "string") {
+    try { fuente = JSON.parse(fuente); } catch { fuente = {}; }
+  }
+  if (!fuente || typeof fuente !== "object" || Array.isArray(fuente)) return {};
+  return Object.fromEntries(Object.entries(fuente).flatMap(([color, fotos]) => {
+    const nombre = String(color || "").trim();
+    const lista = normalizarFotosFormulario(fotos);
+    return nombre && lista.length ? [[nombre, lista]] : [];
+  }));
 };
 
 export default function Productos({ user }) {
@@ -170,9 +187,50 @@ export default function Productos({ user }) {
 
   const [guardando, setGuardando] = useState(false);
 
-  const [fotoPendiente, setFotoPendiente] = useState("");
-  const [errorFotos, setErrorFotos] = useState("");
-  const [fotosNoCargadas, setFotosNoCargadas] = useState({});
+  const [subidasFotosEnCurso, setSubidasFotosEnCurso] = useState({});
+  const [coloresFotosConocidos, setColoresFotosConocidos] = useState([]);
+
+  const coloresVariantesActuales = [...new Map((formulario.variantes || [])
+    .map((variante) => String(variante.color || "").trim())
+    .filter(Boolean)
+    .map((color) => [normalizarClaveColor(color), color])).values()];
+  const coloresVariantesClave = JSON.stringify(coloresVariantesActuales);
+  useEffect(() => {
+    setColoresFotosConocidos((actuales) => [...new Map([...actuales, ...coloresVariantesActuales]
+      .map((color) => [normalizarClaveColor(color), color])).values()]);
+  }, [coloresVariantesClave]);
+
+  const coloresGaleriasRender = [...new Map([
+    ...coloresFotosConocidos,
+    ...Object.keys(formulario.imagenes_por_color || {}),
+    ...coloresVariantesActuales,
+  ].filter(Boolean).map((color) => [normalizarClaveColor(color), color])).values()];
+  const fotosPorColor = (color) => {
+    const entrada = Object.entries(formulario.imagenes_por_color || {})
+      .find(([nombre]) => normalizarClaveColor(nombre) === normalizarClaveColor(color));
+    return entrada?.[1] || [];
+  };
+  const cambiarFotosPorColor = (color, fotos) => {
+    setFormulario((actual) => {
+      const imagenes_por_color = { ...(actual.imagenes_por_color || {}) };
+      const claveExistente = Object.keys(imagenes_por_color)
+        .find((nombre) => normalizarClaveColor(nombre) === normalizarClaveColor(color));
+      const clave = claveExistente || color.trim();
+      const lista = normalizarFotosFormulario(fotos);
+      if (lista.length) imagenes_por_color[clave] = lista;
+      else delete imagenes_por_color[clave];
+      return { ...actual, imagenes_por_color };
+    });
+  };
+  const informarSubidaFotos = (clave, activa) => {
+    setSubidasFotosEnCurso((actual) => {
+      const siguiente = { ...actual };
+      if (activa) siguiente[clave] = true;
+      else delete siguiente[clave];
+      return siguiente;
+    });
+  };
+  const haySubidasFotosEnCurso = Object.values(subidasFotosEnCurso).some(Boolean);
 
   const REGLAS_PRODUCTO = {
     nombre: (valor) => {
@@ -360,9 +418,8 @@ export default function Productos({ user }) {
     setPendienteCategoria(null);
     limpiarValidacion();
     setModoEdicion(false);
-    setFotoPendiente("");
-    setErrorFotos("");
-    setFotosNoCargadas({});
+    setColoresFotosConocidos([]);
+    setSubidasFotosEnCurso({});
     setMostrarModal(true);
   };
 
@@ -426,6 +483,7 @@ export default function Productos({ user }) {
       estado: datos.estado || "Activo",
       imagen: imagenes[0] || "",
       imagenes,
+      imagenes_por_color: normalizarGaleriasColor(datos.imagenes_por_color),
       variantes: variantesCargadas
     });
 
@@ -434,9 +492,8 @@ export default function Productos({ user }) {
     setErroresVariantes({});
     setErrorTallasGeneral("");
     setSeccionTallasAbierta(true);
-    setFotoPendiente("");
-    setErrorFotos("");
-    setFotosNoCargadas({});
+    setColoresFotosConocidos([]);
+    setSubidasFotosEnCurso({});
   };
 
   const abrirEditar = async (producto) => {
@@ -560,45 +617,6 @@ export default function Productos({ user }) {
     revisarCampo(campo, valor, siguiente);
   };
 
-  const cambiarImagenes = (imagenes) => {
-    const fotos = normalizarFotosFormulario(imagenes);
-    setFormulario((actual) => ({ ...actual, imagenes: fotos, imagen: fotos[0] || "" }));
-    setFotosNoCargadas((actual) => Object.fromEntries(
-      fotos.filter((foto) => Object.prototype.hasOwnProperty.call(actual, foto)).map((foto) => [foto, actual[foto]])
-    ));
-    setErrorFotos("");
-  };
-
-  const agregarFoto = () => {
-    const foto = fotoPendiente.trim();
-    if (!foto) {
-      setErrorFotos("Pega un enlace o nombre de archivo.");
-      return;
-    }
-    if (formulario.imagenes.includes(foto)) {
-      setErrorFotos("Esa foto ya está agregada.");
-      return;
-    }
-    if (formulario.imagenes.length >= 6) {
-      setErrorFotos("Puedes agregar máximo 6 fotos.");
-      return;
-    }
-    cambiarImagenes([...formulario.imagenes, foto]);
-    setFotoPendiente("");
-  };
-
-  const moverFoto = (indice, desplazamiento) => {
-    const destino = indice + desplazamiento;
-    if (destino < 0 || destino >= formulario.imagenes.length) return;
-    const fotos = [...formulario.imagenes];
-    [fotos[indice], fotos[destino]] = [fotos[destino], fotos[indice]];
-    cambiarImagenes(fotos);
-  };
-
-  // =====================================================
-  // VALIDAR VARIANTES
-  // =====================================================
-
   const validarVariantes = () => {
     if (formulario.variantes.length === 0) {
       setErroresVariantes({});
@@ -718,7 +736,14 @@ export default function Productos({ user }) {
   };
 
   const construirPayload = () => {
-    const coloresUnicos = [...new Set((formulario.variantes || []).map((v) => String(v.color || "").trim()).filter(Boolean))];
+    const coloresUnicos = [...new Map((formulario.variantes || []).map((v) => String(v.color || "").trim()).filter(Boolean)
+      .map((color) => [normalizarClaveColor(color), color])).values()];
+    const galeriasNormalizadas = new Map(Object.entries(formulario.imagenes_por_color || {})
+      .map(([color, fotos]) => [normalizarClaveColor(color), normalizarFotosFormulario(fotos)]));
+    const imagenes_por_color = Object.fromEntries(coloresUnicos.flatMap((color) => {
+      const fotos = galeriasNormalizadas.get(normalizarClaveColor(color)) || [];
+      return fotos.length ? [[color, fotos]] : [];
+    }));
     const datos = {
       nombre: formulario.nombre.trim(),
       categoria: formulario.categoria,
@@ -728,7 +753,8 @@ export default function Productos({ user }) {
       precio: Number(formulario.precio),
       estado: formulario.estado,
       imagen: formulario.imagenes[0] || "",
-      imagenes: formulario.imagenes
+      imagenes: formulario.imagenes,
+      imagenes_por_color
     };
 
     if (tipoTallaActual === "ninguna") {
@@ -1079,7 +1105,7 @@ export default function Productos({ user }) {
                     {urlImagen(producto.imagen) ? (
                       <img
                         className="producto-image"
-                        src={urlImagen(producto.imagen)}
+                        src={urlImagen(producto.imagen, { ancho: 200 })}
                         alt={producto.nombre}
                         loading="lazy"
                       />
@@ -1378,66 +1404,36 @@ export default function Productos({ user }) {
                 <div className="producto-form-group" />
               </div>
 
-              <div className="producto-form-group producto-fotos-group">
-                <label>FOTOS DEL PRODUCTO</label>
-                <div className="producto-fotos-add-row">
-                  <input
-                    type="text"
-                    className="producto-fotos-input"
-                    placeholder="Pega un enlace o nombre de archivo"
-                    aria-label="Enlace o nombre del archivo de la foto"
-                    value={fotoPendiente}
-                    disabled={guardando || formulario.imagenes.length >= 6}
-                    onChange={(e) => { setFotoPendiente(e.target.value); setErrorFotos(""); }}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarFoto(); } }}
-                  />
-                  <button type="button" className="producto-fotos-add-button" disabled={guardando} onClick={agregarFoto}>
-                    <Plus size={15} /> Agregar foto
-                  </button>
-                </div>
-                {errorFotos && <span className="producto-fotos-error">{errorFotos}</span>}
-
-                <div className="producto-fotos-grid">
-                  {formulario.imagenes.map((foto, indice) => {
-                    const src = urlImagen(foto);
-                    const noCargada = Boolean(fotosNoCargadas[foto] || !src);
-                    return (
-                      <div className="producto-foto-card" key={`${foto}-${indice}`}>
-                        {!noCargada ? (
-                          <img
-                            className="producto-foto-preview"
-                            src={src}
-                            alt={`Foto ${indice + 1} de ${formulario.nombre || "producto"}`}
-                            onLoad={() => setFotosNoCargadas((actual) => ({ ...actual, [foto]: false }))}
-                            onError={() => setFotosNoCargadas((actual) => ({ ...actual, [foto]: true }))}
-                          />
-                        ) : (
-                          <div className="producto-foto-no-cargada">No se pudo cargar</div>
-                        )}
-                        {indice === 0 ? (
-                          <span className="producto-foto-principal">Principal</span>
-                        ) : (
-                          <button type="button" className="producto-foto-hacer-principal" disabled={guardando} onClick={() => moverFoto(indice, -indice)}>
-                            Hacer principal
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="producto-foto-quitar"
-                          title="Quitar foto"
-                          aria-label={`Quitar foto ${indice + 1}`}
-                          disabled={guardando}
-                          onClick={() => cambiarImagenes(formulario.imagenes.filter((_, i) => i !== indice))}
-                        >
-                          <X size={14} />
-                        </button>
-                        <div className="producto-foto-mover">
-                          <button type="button" title="Mover a la izquierda" aria-label="Mover a la izquierda" disabled={guardando || indice === 0} onClick={() => moverFoto(indice, -1)}>◀</button>
-                          <button type="button" title="Mover a la derecha" aria-label="Mover a la derecha" disabled={guardando || indice === formulario.imagenes.length - 1} onClick={() => moverFoto(indice, 1)}>▶</button>
-                        </div>
-                      </div>
-                    );
-                  })}
+              <div className="producto-fotos-sections">
+                <AgregadorFotos
+                  titulo="FOTOS DEL PRODUCTO"
+                  color="general"
+                  fotos={formulario.imagenes}
+                  onChange={(fotos) => setFormulario((actual) => ({ ...actual, imagenes: fotos, imagen: fotos[0] || "" }))}
+                  categoria={formulario.categoria}
+                  producto={formulario.nombre}
+                  disabled={guardando}
+                  galleryKey="general"
+                  onUploadingChange={informarSubidaFotos}
+                />
+                <div className="producto-fotos-por-color">
+                  <h4>FOTOS POR COLOR</h4>
+                  {coloresGaleriasRender.map((color) => (
+                    <AgregadorFotos
+                      key={normalizarClaveColor(color)}
+                      titulo={`Color: ${color}`}
+                      color={color}
+                      fotos={fotosPorColor(color)}
+                      onChange={(fotos) => cambiarFotosPorColor(color, fotos)}
+                      categoria={formulario.categoria}
+                      producto={formulario.nombre}
+                      disabled={guardando}
+                      visible={coloresVariantesActuales.some((actual) => normalizarClaveColor(actual) === normalizarClaveColor(color))}
+                      galleryKey={`color:${normalizarClaveColor(color)}`}
+                      onUploadingChange={informarSubidaFotos}
+                    />
+                  ))}
+                  {coloresVariantesActuales.length === 0 && <p className="producto-fotos-empty">Agrega variantes con color para organizar fotos por color.</p>}
                 </div>
               </div>
               <div className="producto-tallas-card">
@@ -1640,7 +1636,7 @@ export default function Productos({ user }) {
                 type="button"
                 className="producto-cancel-button"
                 onClick={cerrarModal}
-                disabled={guardando}
+                disabled={guardando || haySubidasFotosEnCurso}
               >
                 Cancelar
               </button>
@@ -1649,7 +1645,7 @@ export default function Productos({ user }) {
                 type="button"
                 className="producto-create-button"
                 onClick={guardarProducto}
-                disabled={guardando}
+                disabled={guardando || haySubidasFotosEnCurso}
               >
                 {guardando
                   ? "Guardando..."
@@ -1712,7 +1708,8 @@ export default function Productos({ user }) {
                   <img
                     src={
                       urlImagen(
-                        productoSeleccionado.imagen
+                        productoSeleccionado.imagen,
+                        { ancho: 1000 }
                       )
                     }
                     alt={

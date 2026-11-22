@@ -24,6 +24,16 @@ const adaptarVariante = (p) => {
   const imagenesProcesadas = galeria.imagenes.map(urlImagen).filter(Boolean)
   const imagen = imagenesProcesadas[0] || urlImagen(galeria.imagen)
   const imagenes = imagenesProcesadas.length ? imagenesProcesadas : (imagen ? [imagen] : [])
+  let mapaFotosColor = p.imagenes_por_color
+  if (typeof mapaFotosColor === 'string') {
+    try { mapaFotosColor = JSON.parse(mapaFotosColor) } catch { mapaFotosColor = {} }
+  }
+  const imagenes_por_color = mapaFotosColor && typeof mapaFotosColor === 'object' && !Array.isArray(mapaFotosColor)
+    ? Object.fromEntries(Object.entries(mapaFotosColor).map(([color, fotos]) => [
+      String(color).trim(),
+      Array.isArray(fotos) ? fotos.map(urlImagen).filter(Boolean).slice(0, 6) : [],
+    ]).filter(([color, fotos]) => color && fotos.length))
+    : {}
   return {
     id: p.id_variante,
     id_variante: p.id_variante,
@@ -50,6 +60,7 @@ const adaptarVariante = (p) => {
     image: imagen,
     imagen,
     imagenes,
+    imagenes_por_color,
   }
 }
 
