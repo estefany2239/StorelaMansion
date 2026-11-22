@@ -509,8 +509,20 @@ export default function App() {
   // filtrado usando el campo `gender` de los productos (masculino →
   // hombre, femenino → mujer); el listado no cambia.
   const verProductosCategoria = (publico) => {
-    const GENERO_POR_PUBLICO = { masculino: "hombre", femenino: "mujer" };
-    setGeneroInicial(GENERO_POR_PUBLICO[publico] || null);
+    const valor = String(publico || "").trim().toLowerCase();
+    const GENERO_POR_PUBLICO = {
+      masculino: "hombre",
+      hombre: "hombre",
+      femenino: "mujer",
+      mujer: "mujer",
+    };
+    const genero = GENERO_POR_PUBLICO[valor];
+    if (!genero) {
+      console.warn("Público de categoría desconocido; no se navegó:", publico);
+      return;
+    }
+
+    setGeneroInicial(genero);
     setCurrentView("categoria-genero");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -1184,13 +1196,7 @@ export default function App() {
             onNavigateSection={irASeccion}
             onCambiarCategoria={cambiarCategoriaDesdeFiltro}
             onVerCategoria={handleVerCategoria}
-            initialGender={
-             generoInicial && selectedCategory.genders?.includes(generoInicial)
-               ? generoInicial
-               : selectedCategory.genders?.length === 1
-                 ? selectedCategory.genders[0]
-                 : null
-           }
+            initialGender={generoInicial}
             onBack={() => {
               if (
                 selectedCategory?.id === "todos" ||

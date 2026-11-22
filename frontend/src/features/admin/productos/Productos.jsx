@@ -80,8 +80,19 @@ const crearFormularioVacio = () => ({
   idVarianteGeneral: null,
   estado: "Activo",
   imagen: "",
+  imagenes: [],
   variantes: []
 });
+
+const normalizarFotosFormulario = (imagenes, imagen = "") => {
+  const fuente = Array.isArray(imagenes) && imagenes.length
+    ? imagenes
+    : (imagen ? [imagen] : []);
+  return [...new Set(fuente
+    .filter((foto) => typeof foto === "string")
+    .map((foto) => foto.trim())
+    .filter(Boolean))].slice(0, 6);
+};
 
 export default function Productos({ user }) {
   // =====================================================
@@ -159,8 +170,9 @@ export default function Productos({ user }) {
 
   const [guardando, setGuardando] = useState(false);
 
-  const [errorVistaPreviaImagen, setErrorVistaPreviaImagen] =
-    useState(false);
+  const [fotoPendiente, setFotoPendiente] = useState("");
+  const [errorFotos, setErrorFotos] = useState("");
+  const [fotosNoCargadas, setFotosNoCargadas] = useState({});
 
   const REGLAS_PRODUCTO = {
     nombre: (valor) => {
@@ -348,7 +360,9 @@ export default function Productos({ user }) {
     setPendienteCategoria(null);
     limpiarValidacion();
     setModoEdicion(false);
-    setErrorVistaPreviaImagen(false);
+    setFotoPendiente("");
+    setErrorFotos("");
+    setFotosNoCargadas({});
     setMostrarModal(true);
   };
 
@@ -372,6 +386,7 @@ export default function Productos({ user }) {
   };
 
   const cargarProductoEnFormulario = (datos) => {
+    const imagenes = normalizarFotosFormulario(datos.imagenes, datos.imagen);
     const variantes = (datos.variantes || []).map(
       (variante, indice) => ({
         clave: variante.id_variante
@@ -409,7 +424,8 @@ export default function Productos({ user }) {
       stock: tipo === "ninguna" ? Number(primeraVariante?.stock) || 0 : 0,
       idVarianteGeneral: tipo === "ninguna" ? (primeraVariante?.id_variante ?? null) : null,
       estado: datos.estado || "Activo",
-      imagen: datos.imagen || "",
+      imagen: imagenes[0] || "",
+      imagenes,
       variantes: variantesCargadas
     });
 
@@ -418,7 +434,9 @@ export default function Productos({ user }) {
     setErroresVariantes({});
     setErrorTallasGeneral("");
     setSeccionTallasAbierta(true);
-    setErrorVistaPreviaImagen(false);
+    setFotoPendiente("");
+    setErrorFotos("");
+    setFotosNoCargadas({});
   };
 
   const abrirEditar = async (producto) => {
@@ -539,8 +557,42 @@ export default function Productos({ user }) {
     const siguiente = { ...formulario, [campo]: valor };
 
     setFormulario(siguiente);
-    if (campo === "imagen") setErrorVistaPreviaImagen(false);
     revisarCampo(campo, valor, siguiente);
+  };
+
+  const cambiarImagenes = (imagenes) => {
+    const fotos = normalizarFotosFormulario(imagenes);
+    setFormulario((actual) => ({ ...actual, imagenes: fotos, imagen: fotos[0] || "" }));
+    setFotosNoCargadas((actual) => Object.fromEntries(
+      fotos.filter((foto) => Object.prototype.hasOwnProperty.call(actual, foto)).map((foto) => [foto, actual[foto]])
+    ));
+    setErrorFotos("");
+  };
+
+  const agregarFoto = () => {
+    const foto = fotoPendiente.trim();
+    if (!foto) {
+      setErrorFotos("Pega un enlace o nombre de archivo.");
+      return;
+    }
+    if (formulario.imagenes.includes(foto)) {
+      setErrorFotos("Esa foto ya está agregada.");
+      return;
+    }
+    if (formulario.imagenes.length >= 6) {
+      setErrorFotos("Puedes agregar máximo 6 fotos.");
+      return;
+    }
+    cambiarImagenes([...formulario.imagenes, foto]);
+    setFotoPendiente("");
+  };
+
+  const moverFoto = (indice, desplazamiento) => {
+    const destino = indice + desplazamiento;
+    if (destino < 0 || destino >= formulario.imagenes.length) return;
+    const fotos = [...formulario.imagenes];
+    [fotos[indice], fotos[destino]] = [fotos[destino], fotos[indice]];
+    cambiarImagenes(fotos);
   };
 
   // =====================================================
@@ -559,17 +611,19 @@ export default function Productos({ user }) {
     }
 
     const nuevosErrores = {};
-    const tallasVistas = new Set();
+    const combinacionesVistas = new Set();
 
     formulario.variantes.forEach((variante) => {
       const talla = String(variante.talla || "").trim();
+      const colorNormalizado = String(variante.color || "").trim().toLowerCase();
+      const combinacion = `${talla.toUpperCase()}|${colorNormalizado}`;
       let errorTalla = "";
 
       if (tipoTallaActual !== "ninguna") {
         if (!talla) {
           errorTalla = "Selecciona una talla.";
-        } else if (tallasVistas.has(talla)) {
-          errorTalla = "Esta talla ya está agregada.";
+        } else if (combinacionesVistas.has(combinacion)) {
+          errorTalla = "Esta talla ya está agregada en ese color.";
         } else if (
           tipoTallaActual === "numerica" &&
           !esTallaNumerica(talla)
@@ -584,7 +638,7 @@ export default function Productos({ user }) {
             "Esta categoría usa tallas de letra (XS, S, M, L, XL o XXL).";
         }
 
-        if (talla) tallasVistas.add(talla);
+        if (talla) combinacionesVistas.add(combinacion);
       }
 
       let errorStock = "";
@@ -673,7 +727,8 @@ export default function Productos({ user }) {
       colores: coloresUnicos,
       precio: Number(formulario.precio),
       estado: formulario.estado,
-      imagen: formulario.imagen.trim()
+      imagen: formulario.imagenes[0] || "",
+      imagenes: formulario.imagenes
     };
 
     if (tipoTallaActual === "ninguna") {
@@ -1020,16 +1075,21 @@ export default function Productos({ user }) {
               <tr key={producto.id}>
 
                 <td>
-                  {urlImagen(producto.imagen) ? (
-                    <img
-                      className="producto-image"
-                      src={urlImagen(producto.imagen)}
-                      alt={producto.nombre}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="producto-image producto-image-empty"></div>
-                  )}
+                  <div className="producto-image-wrap">
+                    {urlImagen(producto.imagen) ? (
+                      <img
+                        className="producto-image"
+                        src={urlImagen(producto.imagen)}
+                        alt={producto.nombre}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="producto-image producto-image-empty"></div>
+                    )}
+                    {Array.isArray(producto.imagenes) && producto.imagenes.length > 1 && (
+                      <span className="producto-image-count">+{producto.imagenes.length - 1}</span>
+                    )}
+                  </div>
                 </td>
 
                 <td>
@@ -1318,42 +1378,68 @@ export default function Productos({ user }) {
                 <div className="producto-form-group" />
               </div>
 
-              <div className="producto-form-group producto-imagen-group">
-                <label>IMAGEN</label>
-                <div className="producto-imagen-dropzone">
-                  <span className="producto-imagen-titulo">Copia aquí el enlace de la imagen</span>
-                  <span className="producto-imagen-ayuda">
-                    Pega el enlace o nombre del archivo de imagen (.jpg, .png, .webp).
-                  </span>
+              <div className="producto-form-group producto-fotos-group">
+                <label>FOTOS DEL PRODUCTO</label>
+                <div className="producto-fotos-add-row">
                   <input
                     type="text"
-                    className="producto-imagen-input"
-                    placeholder="https://..."
-                    title="Enlace de la imagen o nombre del archivo en src/assets/img"
-                    aria-label="Enlace o nombre del archivo de la imagen"
-                    value={formulario.imagen}
-                    disabled={guardando}
-                    onChange={(e) => cambiarCampo("imagen", e.target.value)}
+                    className="producto-fotos-input"
+                    placeholder="Pega un enlace o nombre de archivo"
+                    aria-label="Enlace o nombre del archivo de la foto"
+                    value={fotoPendiente}
+                    disabled={guardando || formulario.imagenes.length >= 6}
+                    onChange={(e) => { setFotoPendiente(e.target.value); setErrorFotos(""); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarFoto(); } }}
                   />
+                  <button type="button" className="producto-fotos-add-button" disabled={guardando} onClick={agregarFoto}>
+                    <Plus size={15} /> Agregar foto
+                  </button>
                 </div>
+                {errorFotos && <span className="producto-fotos-error">{errorFotos}</span>}
 
-                {urlImagen(formulario.imagen) && (
-                  <img
-                    className="producto-imagen-preview"
-                    src={urlImagen(formulario.imagen)}
-                    alt="Vista previa de la imagen"
-                    onLoad={() => setErrorVistaPreviaImagen(false)}
-                    onError={() => setErrorVistaPreviaImagen(true)}
-                  />
-                )}
-
-                {errorVistaPreviaImagen && (
-                  <span className="producto-imagen-error">
-                    No se pudo cargar la imagen. Revisa el enlace o el nombre.
-                  </span>
-                )}
+                <div className="producto-fotos-grid">
+                  {formulario.imagenes.map((foto, indice) => {
+                    const src = urlImagen(foto);
+                    const noCargada = Boolean(fotosNoCargadas[foto] || !src);
+                    return (
+                      <div className="producto-foto-card" key={`${foto}-${indice}`}>
+                        {!noCargada ? (
+                          <img
+                            className="producto-foto-preview"
+                            src={src}
+                            alt={`Foto ${indice + 1} de ${formulario.nombre || "producto"}`}
+                            onLoad={() => setFotosNoCargadas((actual) => ({ ...actual, [foto]: false }))}
+                            onError={() => setFotosNoCargadas((actual) => ({ ...actual, [foto]: true }))}
+                          />
+                        ) : (
+                          <div className="producto-foto-no-cargada">No se pudo cargar</div>
+                        )}
+                        {indice === 0 ? (
+                          <span className="producto-foto-principal">Principal</span>
+                        ) : (
+                          <button type="button" className="producto-foto-hacer-principal" disabled={guardando} onClick={() => moverFoto(indice, -indice)}>
+                            Hacer principal
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="producto-foto-quitar"
+                          title="Quitar foto"
+                          aria-label={`Quitar foto ${indice + 1}`}
+                          disabled={guardando}
+                          onClick={() => cambiarImagenes(formulario.imagenes.filter((_, i) => i !== indice))}
+                        >
+                          <X size={14} />
+                        </button>
+                        <div className="producto-foto-mover">
+                          <button type="button" title="Mover a la izquierda" aria-label="Mover a la izquierda" disabled={guardando || indice === 0} onClick={() => moverFoto(indice, -1)}>◀</button>
+                          <button type="button" title="Mover a la derecha" aria-label="Mover a la derecha" disabled={guardando || indice === formulario.imagenes.length - 1} onClick={() => moverFoto(indice, 1)}>▶</button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-
               <div className="producto-tallas-card">
                 <button
                   type="button"

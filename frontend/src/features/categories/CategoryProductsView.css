@@ -292,6 +292,15 @@ body.dark .category-catalog-section,
   margin: 0;
 }
 
+.product__category {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--dorado);
+  margin: 0;
+}
+
 .product__details {
   font-size: 0.85rem;
   color: var(--texto-suave);
@@ -576,6 +585,7 @@ body.dark .category-catalog-section,
 
   .catalog__products-grid {
     gap: 14px;
+    grid-template-columns: 1fr;
   }
 
   .product__img-wrap {

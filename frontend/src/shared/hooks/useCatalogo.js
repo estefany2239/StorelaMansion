@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { obtenerProductos } from '../services/api'
 import { urlImagen } from '../utils/imagenes'
-import { stockProducto, tallaVisible } from '../utils/catalogo'
+import { normalizarImagenesProducto, stockProducto, tallaVisible } from '../utils/catalogo'
 
 // Nombre de la categoría en Neon -> id que usa el catálogo del frontend
 const ID_CATEGORIA = {
@@ -20,6 +20,10 @@ const formatearPrecio = (valor) => '$' + Number(valor).toLocaleString('es-CO')
 // Cada fila es UNA variante real (id_variante + talla + color + stock).
 const adaptarVariante = (p) => {
   const categoria = sinTildes(p.categoria || '')
+  const galeria = normalizarImagenesProducto(p)
+  const imagenesProcesadas = galeria.imagenes.map(urlImagen).filter(Boolean)
+  const imagen = imagenesProcesadas[0] || urlImagen(galeria.imagen)
+  const imagenes = imagenesProcesadas.length ? imagenesProcesadas : (imagen ? [imagen] : [])
   return {
     id: p.id_variante,
     id_variante: p.id_variante,
@@ -43,7 +47,9 @@ const adaptarVariante = (p) => {
     // Precio numérico real de la variante (para filtros y ordenamientos).
     // `price` sigue siendo el string formateado que muestra la tarjeta.
     precio: Number.isFinite(Number(p.precio)) ? Number(p.precio) : null,
-    image: urlImagen(p.imagen),
+    image: imagen,
+    imagen,
+    imagenes,
   }
 }
 

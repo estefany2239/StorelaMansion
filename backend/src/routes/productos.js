@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
+import { expresionesImagenProducto, incluirImagenesProducto } from '../utils/imagenesProducto.js'
 
 const router = Router()
 
@@ -36,7 +37,9 @@ router.get('/', async (req, res) => {
     const { rows } = await pool.query(
       `SELECT v.id_variante, p.id_producto, p.nombre, p.precio::float8 AS precio,
               p.genero, c.nombre AS categoria, t.nombre AS talla,
-              co.nombre AS color, co.codigo_hex, v.stock, v.imagen
+              co.nombre AS color, co.codigo_hex, v.stock,
+              v.imagen AS imagen_variante,
+              ${await expresionesImagenProducto(pool)}
        FROM producto_variante v
        JOIN producto p ON p.id_producto = v.id_producto
        LEFT JOIN categoria c ON c.id_categoria = p.id_categoria
@@ -47,7 +50,7 @@ router.get('/', async (req, res) => {
       valores
     )
 
-    res.json(rows)
+    res.json(rows.map((row) => incluirImagenesProducto(row, row.imagen_variante)))
   } catch (error) {
     console.error('Error en /api/productos:', error.message)
     res.status(500).json({ error: 'No se pudieron cargar los productos' })

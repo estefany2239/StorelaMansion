@@ -8,13 +8,14 @@
 // onVerDetalle y la compra pasa por addToCart (misma lógica
 // que antes vivía inline en CategoryProductsView).
 import { useState } from "react";
-import { Eye, ShoppingBag, X } from "lucide-react";
+import { Eye, ShoppingBag, X, Image } from "lucide-react";
 import {
   getColorStyle,
+  getColoresUnicos,
   getTallasDisponibles,
   getVariantePorTalla,
-  getVariantesPorColor,
-  TALLAS_ESTANDAR
+  TALLAS_ESTANDAR,
+  nombreCategoria
 } from "../../shared/utils/catalogo";
 import { esAgotado } from "../../shared/components/cart/cantidad";
 import BotonFavorito from "../../shared/components/favoritos/BotonFavorito";
@@ -69,9 +70,11 @@ export default function TarjetaProductoCatalogo({
   return (
     <div className="catalog__product-card">
       <div className="product__img-wrap">
-        <div className="product__img-placeholder" aria-hidden="true">
-          <ShoppingBag size={30} />
-        </div>
+        {!tieneImagen && (
+          <div className="product__img-placeholder" aria-hidden="true">
+            <Image size={30} />
+          </div>
+        )}
         {tieneImagen && (
           <img
             className="product__img"
@@ -135,6 +138,9 @@ export default function TarjetaProductoCatalogo({
 
       <div className="product__info">
         <h4>{product.name}</h4>
+        {product.categoryId ? (
+          <p className="product__category">{nombreCategoria(product.categoryId)}</p>
+        ) : null}
         {/* Sin talla (perfumes, relojes, accesorios, etc.) no
             se muestra la línea "Talla:" */}
         {tallas.length > 1 ? (
@@ -148,11 +154,7 @@ export default function TarjetaProductoCatalogo({
         ) : null}
         {/* PUNTOS DE COLOR DE LOS DISPONIBLES EN EL GRUPO */}
         {(() => {
-          const colores = [];
-          const vistos = new Set();
-          const agregar = (c) => { if (c && !vistos.has(c)) { vistos.add(c); colores.push(c); } };
-          agregar(product.color);
-          getVariantesPorColor(product, catalogo).forEach((v) => agregar(v.color));
+          const colores = getColoresUnicos(product, catalogo).map(({ nombre }) => nombre);
           if (colores.length === 0) return null;
           return (
             <div className="product__color-dots">
