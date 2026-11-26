@@ -1,4 +1,5 @@
 .detalle-producto {
+  --detalle-foto-fondo: #ffffff;
   --pdp-texto: var(--texto, #182235);
   --pdp-fondo: var(--fondo, #fbf8f2);
   --pdp-superficie: var(--superficie, #fff);
@@ -71,28 +72,41 @@ body.dark-mode .detalle-producto,
   overflow: auto;
 }
 .detalle-producto .pdp-thumb {
-  width: 120px;
-  height: 120px;
-  flex: 0 0 120px;
-  padding: 0;
+  width: 96px;
+  height: 96px;
+  flex: 0 0 96px;
+  padding: 6px;
+  box-sizing: border-box;
   overflow: hidden;
   border: 2px solid transparent;
   border-radius: 14px;
-  background: #eee;
+  background: #fff;
   cursor: pointer;
 }
 .detalle-producto .pdp-thumb.active { border: 3px solid #d4af37; }
-.detalle-producto .pdp-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.detalle-producto .pdp-main-wrap { position: relative; min-width: 0; }
+.detalle-producto .pdp-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.detalle-producto .pdp-main-wrap {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  max-height: 640px;
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--detalle-foto-fondo);
+}
 .detalle-producto .pdp-main-image {
   display: block;
   width: 100%;
-  height: 480px;
-  object-fit: cover;
-  border: 0;
-  border-radius: 20px;
-  background: var(--pdp-superficie);
-  box-shadow: 0 8px 24px rgba(34, 25, 10, .09);
+  height: 100%;
+  margin: 0 auto;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0;
+  padding: 0;
+  background: var(--detalle-foto-fondo);
 }
 
 @keyframes pdpPhotoFade {
@@ -117,7 +131,7 @@ body.dark-mode .detalle-producto,
   cursor: pointer;
   transition: border-color .2s ease, color .2s ease, background-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
-.detalle-producto .pdp-expand { position: absolute; top: 16px; right: 16px; box-shadow: 0 2px 12px #0002; }
+.detalle-producto .pdp-expand { position: absolute; z-index: 2; top: 16px; right: 16px; box-shadow: 0 2px 12px #0002; }
 .detalle-producto .pdp-expand:hover,
 .detalle-producto .pdp-lightbox-close:hover {
   border-color: var(--pdp-dorado);
@@ -301,7 +315,7 @@ body.dark-mode .detalle-producto,
 .detalle-producto .pdp-benefits { display: flex; flex-direction: row; flex-wrap: wrap; gap: 20px; color: var(--pdp-texto); opacity: .72; }
 .detalle-producto .pdp-benefit { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .detalle-producto .pdp-lightbox { position: fixed; z-index: 2000; inset: 0; display: grid; place-items: center; padding: 40px; background: rgba(0, 0, 0, .88); }
-.detalle-producto .pdp-lightbox img { max-width: min(1100px, 95vw); max-height: 88vh; object-fit: contain; border-radius: 12px; }
+.detalle-producto .pdp-lightbox img { max-width: min(1100px, 90vw); max-height: 90vh; object-fit: contain; border-radius: 12px; }
 .detalle-producto .pdp-lightbox-close { position: absolute; top: 20px; right: 24px; }
 
 @media (max-width: 900px) {
@@ -309,14 +323,17 @@ body.dark-mode .detalle-producto,
   .detalle-producto .pdp-grid { grid-template-columns: 1fr; gap: 30px; }
   .detalle-producto .pdp-gallery { display: flex; flex-direction: column; gap: 14px; }
   .detalle-producto .pdp-main-wrap { order: 0; width: 100%; }
-  .detalle-producto .pdp-main-image { height: min(66vw, 480px); min-height: 280px; }
   .detalle-producto .pdp-thumbs { order: 1; flex-direction: row; width: 100%; max-height: none; overflow-x: auto; overflow-y: hidden; }
+}
+
+@media (max-width: 767px) {
+  .detalle-producto .pdp-main-wrap { aspect-ratio: 4 / 3; max-height: none; }
 }
 
 @media (max-width: 520px) {
   .detalle-producto { padding: 16px 14px 32px; }
   .detalle-producto .pdp-gallery { flex-direction: column; }
-  .detalle-producto .pdp-main-image { min-height: 250px; }
+  .detalle-producto .pdp-main-image { min-height: 0; }
   .detalle-producto .pdp-thumb { width: 88px; height: 88px; flex-basis: 88px; }
   .detalle-producto .pdp-purchase-row { grid-template-columns: minmax(110px, auto) minmax(0, 1fr); align-items: end; gap: 10px; }
   .detalle-producto .pdp-addtocart { grid-column: 1 / -1; width: 100%; min-width: 0; }

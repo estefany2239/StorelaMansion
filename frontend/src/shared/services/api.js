@@ -681,6 +681,41 @@ export async function crearVenta(datos) {
   })
 }
 
+// ----- Admin: Pedidos (selector para registrar pedido desde panel) -----
+
+// Busca productos activos con stock para el selector de pedido (Pedido:Crear).
+export async function buscarProductosPanel(texto) {
+  const params = new URLSearchParams({ q: texto })
+  return peticionAdmin(`/api/pedidos/panel/productos?${params}`, {
+    mensajeError: 'No se pudieron buscar los productos'
+  })
+}
+
+// Todas las variantes de un producto con stock y precio (Pedido:Crear).
+export async function obtenerVariantesPanel(idProducto) {
+  return peticionAdmin(`/api/pedidos/panel/productos/${idProducto}/variantes`, {
+    mensajeError: 'No se pudieron cargar las variantes'
+  })
+}
+
+// Crea un pedido desde el panel (Pedido:Crear). El precio lo toma el backend.
+export async function crearPedidoPanel(datos) {
+  return peticionAdmin('/api/pedidos/panel', {
+    metodo: 'POST',
+    cuerpo: datos,
+    mensajeError: 'No se pudo crear el pedido'
+  })
+}
+
+// Agrega productos a un pedido existente; el backend calcula los precios y el stock.
+export async function agregarItemsPedido(idPedido, datos) {
+  return peticionAdmin(`/api/pedidos/${idPedido}/items`, {
+    metodo: 'POST',
+    cuerpo: datos,
+    mensajeError: 'No se pudieron agregar productos al pedido'
+  })
+}
+
 /* =========================================================
    7. ADMIN: PRODUCTOS Y CATEGORÍAS
    ========================================================= */

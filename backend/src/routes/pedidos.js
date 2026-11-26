@@ -6,7 +6,6 @@ import {
   tallasProductoVenta,
   coloresProductoVenta,
   varianteProductoVenta,
-  clientesPanelVenta,
 } from '../services/catalogoVentas.js'
 import {
   verificarToken,
@@ -18,6 +17,7 @@ import {
 import {
   esContraEntrega,
   saldoPendiente,
+  recalcularVenta,
   montoMinimo,
   registrar,
   abonoPorClave,
@@ -26,7 +26,6 @@ import {
 import {
   ESTADOS,
   ESTADO_INICIAL,
-  ESTADO_EN_PREPARACION,
   ESTADO_CANCELADO,
   ESTADO_ENTREGADO,
   cambiarEstadoPedido,
@@ -402,6 +401,65 @@ const normalizarItems = (items) => {
   return cantidades
 }
 
+const bloquearVariantesPedido = async (client, cantidades) => {
+  const ids = [...cantidades.keys()].sort((a, b) => a - b)
+  const { rows } = await client.query(
+    `SELECT pv.id_variante, pv.stock, p.precio::float8 AS precio,
+            p.estado AS activo, p.nombre
+       FROM producto_variante pv
+       JOIN producto p ON p.id_producto = pv.id_producto
+      WHERE pv.id_variante = ANY($1::int[])
+      FOR UPDATE OF pv`,
+    [ids]
+  )
+  const variantes = new Map(rows.map((fila) => [fila.id_variante, fila]))
+  for (const id of ids) {
+    const variante = variantes.get(id)
+    if (!variante) throw new ErrorHttp(400, `La variante ${id} no existe`)
+    if (!variante.activo) throw new ErrorHttp(409, `El producto "${variante.nombre}" no está disponible`)
+    if (cantidades.get(id) > variante.stock) {
+      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}" (disponible: ${variante.stock})`)
+    }
+  }
+  return { ids, variantes }
+}
+
+const guardarItemsYDescontarStock = async (client, idPedido, cantidades, ids, variantes) => {
+  for (const id of ids) {
+    const variante = variantes.get(id)
+    const cantidad = cantidades.get(id)
+    const { rows: existentes } = await client.query(
+      `SELECT id_detalle FROM detalle_pedido
+        WHERE id_pedido = $1 AND id_variante = $2
+        FOR UPDATE`,
+      [idPedido, id]
+    )
+    if (existentes.length > 0) {
+      await client.query(
+        `UPDATE detalle_pedido
+            SET cantidad = cantidad + $1, precio_unitario = $2
+          WHERE id_detalle = $3`,
+        [cantidad, variante.precio, existentes[0].id_detalle]
+      )
+    } else {
+      await client.query(
+        `INSERT INTO detalle_pedido (id_pedido, id_variante, cantidad, precio_unitario)
+         VALUES ($1, $2, $3, $4)`,
+        [idPedido, id, cantidad, variante.precio]
+      )
+    }
+    const actualizado = await client.query(
+      `UPDATE producto_variante
+          SET stock = stock - $1
+        WHERE id_variante = $2 AND stock >= $1`,
+      [cantidad, id]
+    )
+    if (actualizado.rowCount === 0) {
+      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}"`)
+    }
+  }
+}
+
 const normalizarPago = (body) => {
   const metodo = String(body.metodo_pago || '').trim()
 
@@ -528,28 +586,7 @@ const crearPedidoTransaccion = async (client, {
   estadoPago = ESTADO_PAGO_PENDIENTE,
   origen = 'Tienda virtual',
 }) => {
-  const ids = [...cantidades.keys()].sort((a, b) => a - b)
-
-  const { rows: variantes } = await client.query(
-    `SELECT pv.id_variante, pv.stock, p.precio::float8 AS precio,
-            p.estado AS activo, p.nombre
-       FROM producto_variante pv
-       JOIN producto p ON p.id_producto = pv.id_producto
-      WHERE pv.id_variante = ANY($1::int[])
-      FOR UPDATE OF pv`,
-    [ids]
-  )
-  const mapa = new Map(variantes.map((v) => [v.id_variante, v]))
-
-  for (const id of ids) {
-    const variante = mapa.get(id)
-    const cantidad = cantidades.get(id)
-    if (!variante) throw new ErrorHttp(400, `La variante ${id} no existe`)
-    if (!variante.activo) throw new ErrorHttp(409, `El producto "${variante.nombre}" no está disponible`)
-    if (cantidad > variante.stock) {
-      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}" (disponible: ${variante.stock})`)
-    }
-  }
+  const { ids, variantes: mapa } = await bloquearVariantesPedido(client, cantidades)
 
   const subtotal = ids.reduce(
     (acumulado, id) => acumulado + mapa.get(id).precio * cantidades.get(id),
@@ -579,24 +616,7 @@ const crearPedidoTransaccion = async (client, {
   )
   const idPedido = pedidoRows[0].id_pedido
 
-  for (const id of ids) {
-    const variante = mapa.get(id)
-    const cantidad = cantidades.get(id)
-    await client.query(
-      `INSERT INTO detalle_pedido (id_pedido, id_variante, cantidad, precio_unitario)
-       VALUES ($1, $2, $3, $4)`,
-      [idPedido, id, cantidad, variante.precio]
-    )
-    const actualizado = await client.query(
-      `UPDATE producto_variante
-          SET stock = stock - $1
-        WHERE id_variante = $2 AND stock >= $1`,
-      [cantidad, id]
-    )
-    if (actualizado.rowCount === 0) {
-      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}"`)
-    }
-  }
+  await guardarItemsYDescontarStock(client, idPedido, cantidades, ids, mapa)
 
   const { rows: ventaRows } = await client.query(
     `INSERT INTO venta (id_pedido, id_cliente, nombre_cliente, id_vendedor,
@@ -942,8 +962,8 @@ router.post(
   }
 )
 
-// POST /:id/comprobantes/:idc/aprobar -> confirma el pago del pedido y deja
-// la venta Pagada (salvo Contra entrega, que se cobra al entregar).
+// POST /:id/comprobantes/:idc/aprobar -> confirma el pago sin cambiar el
+// estado logístico del pedido.
 router.post(
   '/:id/comprobantes/:idc/aprobar',
   requierePrivilegio('Pedidos', 'Actualizar'),
@@ -989,11 +1009,8 @@ router.post(
       }
 
       await client.query(
-        `UPDATE pedido
-            SET estado_pago = $1,
-                estado = CASE WHEN estado = $2 THEN $3 ELSE estado END
-          WHERE id_pedido = $4`,
-        [ESTADO_PAGO_CONFIRMADO, ESTADO_INICIAL, ESTADO_EN_PREPARACION, id]
+        'UPDATE pedido SET estado_pago = $1 WHERE id_pedido = $2',
+        [ESTADO_PAGO_CONFIRMADO, id]
       )
 
       // Contra entrega: el PRIMER abono (50 % redondeado a pesos) se calcula
@@ -1014,14 +1031,20 @@ router.post(
           })
         }
       } else {
-        await client.query(
-          `UPDATE venta
-              SET estado_pago = 'Pagada',
-                  fecha_pago = COALESCE(fecha_pago, CURRENT_DATE)
-            WHERE id_pedido = $1
-              AND estado_pago <> 'Pagada'`,
-          [id]
-        )
+        const saldoAlAprobar = await saldoPendiente(client, id)
+        if (saldoAlAprobar > 0) {
+          await registrar(client, {
+            idPedido: id,
+            registradoPor: req.usuario.id,
+            monto: saldoAlAprobar,
+            metodo: pedido.metodo_pago,
+            observacion: 'Pago total confirmado por comprobante',
+            idComprobante: idc,
+            claveIdempotencia: `comprobante:${idc}`,
+          })
+        } else {
+          await recalcularVenta(client, id)
+        }
       }
 
       await client.query('COMMIT')
@@ -1280,7 +1303,37 @@ router.get('/', requierePrivilegio('Pedidos', 'Consultar'), async (req, res) => 
 
 router.get('/panel/clientes', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
   try {
-    const rows = await clientesPanelVenta()
+    const busqueda = String(req.query.q ?? '')
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+    if (busqueda.length < 2) return res.json([])
+    const { rows } = await pool.query(
+      `SELECT u.id_usuario AS id,
+              TRIM(u.nombres || ' ' || u.apellidos) AS nombre,
+              u.tipo_documento,
+              u.documento,
+              u.correo,
+              u.telefono,
+              u.direccion
+         FROM usuario u
+         JOIN rol r ON r.id_rol = u.id_rol
+        WHERE r.nombre = 'Cliente'
+          AND u.estado = TRUE
+          AND STRPOS(
+                TRANSLATE(
+                  LOWER(CONCAT_WS(' ', TRIM(u.nombres || ' ' || u.apellidos),
+                    u.tipo_documento, u.documento, u.correo)),
+                  'áéíóúüñ', 'aeiouun'
+                ),
+                $1
+              ) > 0
+        ORDER BY nombre, u.id_usuario
+        LIMIT 20`,
+      [busqueda]
+    )
     res.json(rows)
   } catch (error) {
     console.error('Error en GET /api/pedidos/panel/clientes:', error.message)
@@ -1291,12 +1344,103 @@ router.get('/panel/clientes', requierePrivilegio('Pedidos', 'Crear'), async (req
 router.get('/panel/productos', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
   try {
     const texto = String(req.query.q ?? '').trim()
-    if (texto.replace(/s+/g, '').length < 2) return res.json([])
+    if (texto.replace(/\s+/g, '').length < 2) return res.json([])
     const rows = await buscarProductosVenta(texto)
-    res.json(rows)
+    const nombres = Array.from(new Set(rows.map((r) => r.nombre).filter(Boolean)))
+    let tipoPorNombre = {}
+    if (nombres.length > 0) {
+      const { rows: categorias } = await pool.query(
+        `SELECT nombre, id_categoria, COALESCE(tipo_talla, '') AS tipo_talla
+           FROM categoria
+          WHERE nombre = ANY($1)`,
+        [nombres]
+      )
+      for (const c of categorias) {
+        tipoPorNombre[c.nombre] = {
+          id_categoria: c.id_categoria,
+          nombre: c.nombre,
+          tipo_talla: c.tipo_talla || 'ninguna',
+        }
+      }
+    }
+    const ids = rows.map((r) => r.id_producto ?? r.id)
+    let imagenesPorId = new Map()
+    if (ids.length) {
+      try {
+        const { rows: fotos } = await pool.query(
+          `SELECT p.id_producto,
+                  COALESCE(
+                    NULLIF(p.imagenes->>0, ''),
+                    (SELECT NULLIF(pv.imagen, '')
+                       FROM producto_variante pv
+                      WHERE pv.id_producto = p.id_producto
+                        AND NULLIF(pv.imagen, '') IS NOT NULL
+                      ORDER BY pv.id_variante
+                      LIMIT 1)
+                  ) AS imagen,
+                  p.imagenes_por_color
+             FROM producto p
+            WHERE p.id_producto = ANY($1::int[])`,
+          [ids]
+        )
+        imagenesPorId = new Map(fotos.map((foto) => [foto.id_producto, foto]))
+      } catch (error) {
+        console.warn('No se pudieron resolver las imágenes de productos:', error.message)
+      }
+    }
+    const respuesta = rows.map((r) => {
+      const idProducto = r.id_producto ?? r.id
+      const fotos = imagenesPorId.get(idProducto)
+      return {
+        ...r,
+        imagen: fotos?.imagen || null,
+        imagenes_por_color: fotos?.imagenes_por_color || {},
+        categoria: tipoPorNombre[r.nombre] || null,
+      }
+    })
+    res.json(respuesta)
   } catch (error) {
     console.error('Error en GET /api/pedidos/panel/productos:', error.message)
     res.status(500).json({ error: 'No se pudieron buscar los productos' })
+  }
+})
+
+// GET /panel/productos/:id/variantes -> todas las variantes del producto con
+// su stock y precio (para el frontend: filtrar tallas/colores dependientes).
+router.get('/panel/productos/:id/variantes', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
+  const idProducto = Number.parseInt(req.params.id, 10)
+  if (Number.isNaN(idProducto) || idProducto <= 0) {
+    return res.status(400).json({ error: 'El id del producto no es válido' })
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT pv.id_variante,
+             pv.id_talla,
+             t.nombre AS talla,
+             pv.id_color,
+             c.nombre AS color,
+             pv.stock,
+             p.precio::float8 AS precio
+        FROM producto_variante pv
+        JOIN producto p
+          ON p.id_producto = pv.id_producto AND p.estado = TRUE
+        LEFT JOIN talla t ON t.id_talla = pv.id_talla
+        LEFT JOIN color c ON c.id_color = pv.id_color
+       WHERE pv.id_producto = $1
+       ORDER BY pv.id_variante`,
+      [idProducto]
+    )
+    res.json(rows.map((v) => ({
+      id_variante: v.id_variante,
+      talla: v.talla,
+      color: v.color,
+      stock: v.stock,
+      precio: v.precio,
+    })))
+  } catch (error) {
+    console.error('Error en GET /api/pedidos/panel/productos/:id/variantes:', error.message)
+    res.status(500).json({ error: 'No se pudieron cargar las variantes del producto' })
   }
 })
 
@@ -1668,6 +1812,32 @@ router.post('/:id/abonos', requierePrivilegio('Abonos', 'Crear'), async (req, re
 // Mapa en memoria para idempotencia del panel (clave -> id_pedido).
 // Persistente solo en el proceso; para producción conviene migrar a columna/tabla.
 const panelIdempotencia = new Map()
+const itemsIdempotencia = new Set()
+const itemsIdempotenciaEnCurso = new Map()
+
+const ejecutarItemsIdempotente = async (clave, idPedido, operacion) => {
+  if (!clave) return operacion()
+  const llave = `${idPedido}:${clave}`
+  while (true) {
+    if (itemsIdempotencia.has(llave)) return obtenerPedidoPorId(idPedido)
+    const enCurso = itemsIdempotenciaEnCurso.get(llave)
+    if (enCurso) {
+      await enCurso
+      continue
+    }
+    let liberar
+    const bloqueo = new Promise((resolve) => { liberar = resolve })
+    itemsIdempotenciaEnCurso.set(llave, bloqueo)
+    try {
+      const resultado = await operacion()
+      itemsIdempotencia.add(llave)
+      return resultado
+    } finally {
+      itemsIdempotenciaEnCurso.delete(llave)
+      liberar()
+    }
+  }
+}
 
 // POST /panel -> crea un pedido desde el panel (Pedidos:Crear).
 router.post('/panel', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
@@ -1808,6 +1978,114 @@ router.post('/panel', requierePrivilegio('Pedidos', 'Crear'), async (req, res) =
     res.status(500).json({ error: 'No se pudo crear el pedido' })
   } finally {
     client.release()
+  }
+})
+
+// Agrega productos a un pedido sin permitir cambios en sus datos o estado.
+router.post('/:id/items', requierePrivilegio('Pedidos', 'Actualizar'), async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Identificador de pedido inválido' })
+  }
+
+  let cantidades
+  try {
+    cantidades = normalizarItems(req.body?.items)
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message })
+    throw error
+  }
+  const clave = String(req.body?.clave_idempotencia || '').trim().slice(0, 80)
+
+  try {
+    const actualizado = await ejecutarItemsIdempotente(clave, id, async () => {
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        const { rows: pedidosBloqueados } = await client.query(
+          `SELECT id_pedido, estado, costo_envio, costo_envio_pendiente, estado_pago
+             FROM pedido
+            WHERE id_pedido = $1
+            FOR UPDATE`,
+          [id]
+        )
+        const pedido = pedidosBloqueados[0]
+        if (!pedido) throw new ErrorHttp(404, 'Pedido no encontrado')
+        if (!['Registrado', 'En preparación'].includes(pedido.estado)) {
+          throw new ErrorHttp(409, 'Solo se pueden agregar productos a pedidos en estado Registrado o En preparación')
+        }
+
+        const { ids, variantes } = await bloquearVariantesPedido(client, cantidades)
+        await guardarItemsYDescontarStock(client, id, cantidades, ids, variantes)
+
+        const { rows: subtotalRows } = await client.query(
+          `SELECT COALESCE(SUM(cantidad * precio_unitario), 0)::float8 AS subtotal
+             FROM detalle_pedido
+            WHERE id_pedido = $1`,
+          [id]
+        )
+        const subtotal = Number(subtotalRows[0]?.subtotal || 0)
+        const costoEnvio = pedido.costo_envio_pendiente
+          ? 0
+          : Number(pedido.costo_envio || 0)
+        const total = subtotal + costoEnvio
+        const { rows: abonadoRows } = await client.query(
+          'SELECT COALESCE(SUM(monto), 0)::float8 AS abonado FROM pago WHERE id_pedido = $1',
+          [id]
+        )
+        const abonado = Number(abonadoRows[0]?.abonado || 0)
+
+        await client.query(
+          `UPDATE pedido
+              SET subtotal = $2,
+                  total = $3,
+                  estado_pago = CASE
+                    WHEN $4 >= $3 THEN 'Pago confirmado'
+                    WHEN $4 > 0 THEN 'Pago parcial'
+                    WHEN estado_pago = 'Pago confirmado' THEN 'Pendiente'
+                    ELSE estado_pago
+                  END
+            WHERE id_pedido = $1`,
+          [id, subtotal, total, abonado]
+        )
+
+        const { rows: ventas } = await client.query(
+          'SELECT id_venta FROM venta WHERE id_pedido = $1 FOR UPDATE',
+          [id]
+        )
+        if (ventas[0]) {
+          const idVenta = ventas[0].id_venta
+          await client.query('UPDATE venta SET total = $2 WHERE id_venta = $1', [idVenta, total])
+          for (const idVariante of ids) {
+            await client.query(
+              'DELETE FROM detalle_venta WHERE id_venta = $1 AND id_variante = $2',
+              [idVenta, idVariante]
+            )
+            await client.query(
+              `INSERT INTO detalle_venta (id_venta, id_variante, cantidad, precio_unitario)
+               SELECT $1, id_variante, cantidad, precio_unitario
+                 FROM detalle_pedido
+                WHERE id_pedido = $2 AND id_variante = $3`,
+              [idVenta, id, idVariante]
+            )
+          }
+          await recalcularVenta(client, id)
+        }
+
+        await client.query('COMMIT')
+        return obtenerPedidoPorId(id)
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {})
+        throw error
+      } finally {
+        client.release()
+      }
+    })
+    return res.status(200).json(actualizado)
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message })
+    console.error('Error en POST /api/pedidos/:id/items:', error.message)
+    return res.status(500).json({ error: 'No se pudieron agregar productos al pedido' })
   }
 })
 

@@ -13,10 +13,13 @@ import {
   FileImage,
   ZoomIn,
   ImageOff,
-  Loader2
+  Loader2,
+  ShoppingBag,
+  Calendar
 } from "lucide-react";
 
 import "./Pedidos.css";
+import "./RegistroPedido.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
@@ -25,6 +28,7 @@ import useToast from "../hooks/useToast";
 import usePaginacionBackend from "../hooks/usePaginacionBackend";
 import HistorialAbonos from "../abonos/HistorialAbonos";
 import DetallePedido from "./DetallePedido";
+import FilaProductoPedido from "./FilaProductoPedido";
 
 import { tienePermiso } from "../utils/permisos";
 import { formatoCliente } from "../utils/ids";
@@ -41,7 +45,8 @@ import {
   rechazarComprobantePedido,
   obtenerAbonosPedido,
   registrarAbonoPedido,
-  obtenerConfiguracionAbonos
+  obtenerConfiguracionAbonos,
+  crearPedidoPanel
 } from "../../../shared/services/api";
 
 
@@ -56,6 +61,23 @@ const SIGUIENTE_ESTADO = {
 // muestra el resto de campos en solo lectura, para no ofrecer cambios que el
 // servidor ignora. Ponlo en true para reactivar la edición completa.
 const EDICION_COMPLETA_PEDIDO = false;
+const IVA_TASA_INCLUIDO = 0.19;
+
+const buscarClientesPedido = async (texto) => {
+  const params = new URLSearchParams({ q: texto });
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+  const respuesta = await fetch(`${apiUrl}/api/pedidos/panel/clientes?${params}`, {
+    headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` }
+  });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new Error(datos?.error || "No se pudieron buscar los clientes");
+  return Array.isArray(datos) ? datos : [];
+};
+
+const normalizarTextoBusqueda = (valor) => String(valor || "")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase();
 
 
 // Convierte un pedido del backend a la forma que usa esta pantalla.
@@ -144,6 +166,20 @@ const claseEstadoPago = (estadoPago) => {
   if (valor.includes("rechazado")) return "rechazado";
   if (valor.includes("pendiente")) return "pendiente";
   return "no-aplica";
+};
+
+const etiquetaEstadoPago = (estadoPago) =>
+  estadoPago === "Pendiente de verificación" ? "Pendiente" : estadoPago;
+
+const fechaHoyBogota = () => {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const parte = (tipo) => partes.find((item) => item.type === tipo)?.value;
+  return `${parte("year")}-${parte("month")}-${parte("day")}`;
 };
 
 const claseEstadoPagoMonto = (estadoPago) => {
@@ -518,24 +554,18 @@ export default function Pedidos({ vendedorId, user }) {
   // CARGA DE PEDIDOS DESDE EL BACKEND
   // =====================================================
 
-  const [conSaldo, setConSaldo] = useState(false);
   const cargarPaginaPedidos = useCallback(
-    ({ pagina, limite, busqueda, con_saldo }) => obtenerPedidos({
-      pagina, limite, busqueda, con_saldo: con_saldo ? 1 : undefined
-    }),
+    ({ pagina, limite, busqueda }) => obtenerPedidos({ pagina, limite, busqueda }),
     []
   );
   const listaPedidos = usePaginacionBackend(
     cargarPaginaPedidos,
-    { con_saldo: conSaldo ? 1 : 0 },
+    {},
     { limite: 6 }
   );
   const { busqueda, setBusqueda, pagina, setPagina } = listaPedidos;
   const refrescarPedidos = listaPedidos.recargar;
 
-  useEffect(() => {
-    listaPedidos.setFiltros({ con_saldo: conSaldo ? 1 : 0 });
-  }, [conSaldo]);
   useEffect(() => {
     setPedidos((listaPedidos.datos || []).map(mapearPedidoBackend));
     setCargandoPedidos(listaPedidos.cargando);
@@ -565,6 +595,11 @@ export default function Pedidos({ vendedorId, user }) {
 
   const [pedidoAbonos, setPedidoAbonos] =
     useState(null);
+
+  const [abonosPedido, setAbonosPedido] = useState([]);
+  const [totalesAbonosPedido, setTotalesAbonosPedido] = useState(null);
+  const [cargandoAbonosPedido, setCargandoAbonosPedido] = useState(false);
+  const [errorAbonosPedido, setErrorAbonosPedido] = useState("");
 
   // Historial real de pagos del pedido en el detalle
   // (GET /api/pedidos/:id/abonos, el más reciente primero).
@@ -606,14 +641,134 @@ export default function Pedidos({ vendedorId, user }) {
     id: "",
     idCliente: "",
     cliente: "",
-    fecha: "2026-09-07",
+    fecha: fechaHoyBogota(),
     estado: "Registrado",
     metodoPago: "Transferencia",
     direccion: "",
+    modalidad: "Pago anticipado",
+    entrega: "",
+    abono: "0",
     productos: []
   });
 
   const [errores, setErrores] = useState({});
+
+  const [consultaCliente, setConsultaCliente] = useState("");
+  const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
+  const [resultadosClientes, setResultadosClientes] = useState([]);
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [errorBusquedaClientes, setErrorBusquedaClientes] = useState("");
+  const [selectorClienteAbierto, setSelectorClienteAbierto] = useState(false);
+  const [indiceClienteActivo, setIndiceClienteActivo] = useState(-1);
+  const contenedorSelectorCliente = useRef(null);
+  const secuenciaBusquedaClientes = useRef(0);
+
+  useEffect(() => {
+    if (!mostrarModal || modoEdicion) return undefined;
+    const texto = consultaCliente.trim();
+    const secuencia = ++secuenciaBusquedaClientes.current;
+    if (texto.length < 2) {
+      setResultadosClientes([]);
+      setBuscandoClientes(false);
+      setErrorBusquedaClientes("");
+      return undefined;
+    }
+    setBuscandoClientes(true);
+    setErrorBusquedaClientes("");
+    const temporizador = setTimeout(async () => {
+      try {
+        const filas = await buscarClientesPedido(texto);
+        if (secuencia !== secuenciaBusquedaClientes.current) return;
+        setResultadosClientes(filas);
+        setIndiceClienteActivo(-1);
+      } catch (error) {
+        if (secuencia !== secuenciaBusquedaClientes.current) return;
+        setResultadosClientes([]);
+        setErrorBusquedaClientes(error?.message || "No se pudieron buscar los clientes");
+      } finally {
+        if (secuencia === secuenciaBusquedaClientes.current) setBuscandoClientes(false);
+      }
+    }, 250);
+    return () => clearTimeout(temporizador);
+  }, [consultaCliente, mostrarModal, modoEdicion]);
+
+  useEffect(() => {
+    const cerrarFuera = (evento) => {
+      if (!contenedorSelectorCliente.current?.contains(evento.target)) {
+        setSelectorClienteAbierto(false);
+      }
+    };
+    document.addEventListener("mousedown", cerrarFuera);
+    return () => document.removeEventListener("mousedown", cerrarFuera);
+  }, []);
+
+  const seleccionarClientePedido = (cliente) => {
+    setClienteSeleccionado(cliente);
+    setFormulario((actual) => ({
+      ...actual,
+      idCliente: String(cliente.id),
+      cliente: cliente.nombre || ""
+    }));
+    setConsultaCliente(cliente.nombre || "");
+    setSelectorClienteAbierto(false);
+    setIndiceClienteActivo(-1);
+    setErrores((actuales) => {
+      const siguientes = { ...actuales };
+      delete siguientes.idCliente;
+      delete siguientes.cliente;
+      return siguientes;
+    });
+  };
+
+  const manejarTecladoCliente = (evento) => {
+    if (evento.key === "Escape") {
+      setSelectorClienteAbierto(false);
+      return;
+    }
+    if (evento.key === "ArrowDown" && resultadosClientes.length) {
+      evento.preventDefault();
+      setSelectorClienteAbierto(true);
+      setIndiceClienteActivo((actual) => (actual + 1) % resultadosClientes.length);
+    } else if (evento.key === "ArrowUp" && resultadosClientes.length) {
+      evento.preventDefault();
+      setSelectorClienteAbierto(true);
+      setIndiceClienteActivo((actual) => (actual <= 0 ? resultadosClientes.length - 1 : actual - 1));
+    } else if (evento.key === "Enter" && selectorClienteAbierto && indiceClienteActivo >= 0) {
+      evento.preventDefault();
+      seleccionarClientePedido(resultadosClientes[indiceClienteActivo]);
+    }
+  };
+
+  const productosValidos = formulario.productos.length > 0 && formulario.productos.every((producto, indice) => {
+    if (!producto.id_variante) return false;
+    const cantidad = Number(producto.cantidad);
+    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > Number(producto.stock)) return false;
+    const varianteDuplicada = formulario.productos.slice(0, indice).some(
+      (fila) => String(fila.id_variante) === String(producto.id_variante)
+    );
+    const totalVariante = formulario.productos
+      .filter((fila) => String(fila.id_variante) === String(producto.id_variante))
+      .reduce((suma, fila) => suma + (Number(fila.cantidad) || 0), 0);
+    return !varianteDuplicada && totalVariante <= Number(producto.stock);
+  });
+
+  const unidadesPedido = formulario.productos.reduce(
+    (suma, producto) => suma + (Number(producto.cantidad) || 0), 0
+  );
+  const subtotalPedido = formulario.productos.reduce(
+    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
+  );
+  // Pedido guarda iva=0; este desglose referencial asume IVA incluido en precio.
+  const ivaIncluidoPedido = Math.round(subtotalPedido * IVA_TASA_INCLUIDO / (1 + IVA_TASA_INCLUIDO));
+  const abonoInicialPedido = Math.max(Number(formulario.abono) || 0, 0);
+  const saldoPendientePedido = Math.max(subtotalPedido - abonoInicialPedido, 0);
+
+  const limpiarErrorProductos = () => setErrores((actuales) => {
+    if (!actuales.productos) return actuales;
+    const siguientes = { ...actuales };
+    delete siguientes.productos;
+    return siguientes;
+  });
 
 
   // =====================================================
@@ -673,28 +828,6 @@ export default function Pedidos({ vendedorId, user }) {
     });
 
   };
-
-
-  // =====================================================
-  // ABONOS DE UN PEDIDO
-  // =====================================================
-
-  const obtenerAbonos = (pedido) =>
-    pedido?.abonos || [];
-
-
-  const totalAbonadoPedido =
-    obtenerAbonos(pedidoAbonos).reduce(
-      (suma, abono) =>
-        suma + Number(abono.valor),
-      0
-    );
-
-
-  const saldoPendientePedido =
-    (pedidoAbonos
-      ? Number(pedidoAbonos.total)
-      : 0) - totalAbonadoPedido;
 
 
   // =====================================================
@@ -863,6 +996,12 @@ export default function Pedidos({ vendedorId, user }) {
 
   const abrirAgregar = () => {
 
+    setConsultaCliente("");
+    setClienteSeleccionado(null);
+    setResultadosClientes([]);
+    setSelectorClienteAbierto(false);
+    setErrorBusquedaClientes("");
+
     const numero =
       String(
         pedidos.length + 1
@@ -877,13 +1016,19 @@ export default function Pedidos({ vendedorId, user }) {
 
       cliente: "",
 
-      fecha: "2026-09-07",
+      fecha: fechaHoyBogota(),
 
       estado: "Registrado",
 
       metodoPago: "Transferencia",
 
       direccion: "",
+
+      modalidad: "Pago anticipado",
+
+      entrega: "",
+
+      abono: "0",
 
       productos: []
 
@@ -933,6 +1078,12 @@ export default function Pedidos({ vendedorId, user }) {
 
       direccion: pedido.direccion,
 
+      modalidad: pedido.modalidad || "Pago anticipado",
+
+      entrega: pedido.direccion || "",
+
+      abono: "0",
+
       productos: pedido.productos
 
     });
@@ -980,39 +1131,27 @@ export default function Pedidos({ vendedorId, user }) {
   };
 
 
-  // =====================================================
-  // AGREGAR PRODUCTO
-  // =====================================================
-
   const agregarProducto = () => {
-
-    const nuevoProducto = {
-
-      nombre: "",
-
-      cantidad: 1,
-
-      talla: "",
-
-      color: "",
-
-      precio: 0
-
-    };
-
-
-    setFormulario(
-      (actual) => ({
-        ...actual,
-
-        productos: [
-          ...actual.productos,
-          nuevoProducto
-        ]
-
-      })
-    );
-
+    limpiarErrorProductos();
+    const idFila = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setFormulario((actual) => ({
+      ...actual,
+      productos: [...actual.productos, {
+        id_fila: idFila,
+        id_producto: null,
+        id_variante: null,
+        nombre: "",
+        codigo: "",
+        categoria: "",
+        cantidad: "1",
+        talla: "",
+        color: "",
+        precio: 0,
+        stock: 0
+      }]
+    }));
   };
 
 
@@ -1052,6 +1191,7 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const eliminarProducto = (index) => {
+    limpiarErrorProductos();
 
     setFormulario(
       (actual) => ({
@@ -1072,7 +1212,7 @@ export default function Pedidos({ vendedorId, user }) {
   // GUARDAR PEDIDO
   // =====================================================
 
-  const guardarPedido = () => {
+  const guardarPedido = async () => {
 
     const nuevosErrores = {};
 
@@ -1088,21 +1228,12 @@ export default function Pedidos({ vendedorId, user }) {
         nuevosErrores.cliente = "Selecciona un cliente válido.";
       }
 
-      if (!formulario.fecha) {
-        nuevosErrores.fecha = "Selecciona una fecha.";
-      }
-
-      if (!formulario.direccion) {
+      if (!formulario.entrega.trim()) {
         nuevosErrores.direccion = "Este campo es obligatorio.";
       }
 
-      const productoNombreLargo = formulario.productos.find(
-        (producto) => producto.nombre.trim().length > 20
-      );
-
-      if (productoNombreLargo) {
-        nuevosErrores.productos =
-          "El nombre de cada producto no puede superar los 20 caracteres.";
+      if (formulario.productos.length === 0) {
+        nuevosErrores.productos = "Agrega al menos un producto al pedido.";
       }
 
     }
@@ -1118,16 +1249,6 @@ export default function Pedidos({ vendedorId, user }) {
     }
 
 
-    const total =
-      formulario.productos.reduce(
-        (suma, producto) =>
-          suma +
-          Number(producto.precio) *
-          Number(producto.cantidad),
-        0
-      );
-
-
     if (modoEdicion) {
 
       setConfirmarEdicion(true);
@@ -1135,54 +1256,33 @@ export default function Pedidos({ vendedorId, user }) {
       return;
 
     } else {
-
-      const nuevoPedido = {
-
-        id: formulario.id,
-
-        vendedor_id: vendedorId,
-
-        idCliente:
-          formulario.idCliente,
-
-        cliente:
-          formulario.cliente,
-
-        fecha:
-          formulario.fecha,
-
-        estado:
-          formulario.estado,
-
-        metodoPago:
-          formulario.metodoPago,
-
-        direccion:
-          formulario.direccion,
-
-        productos:
-          formulario.productos,
-
-        total:
-          total,
-
-        abonos: []
-
-      };
-
-
-      setPedidos(
-        (actuales) => [
-          nuevoPedido,
-          ...actuales
-        ]
-      );
-      setBusqueda("");
-
-      mostrarToast("Pedido creado con éxito");
-
+      const claveIdempotencia = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      try {
+        await crearPedidoPanel({
+          id_cliente: Number(formulario.idCliente),
+          modalidad: formulario.modalidad,
+          entrega: formulario.entrega.trim(),
+          abono: Number(formulario.abono) || 0,
+          items: formulario.productos.map(({ id_variante, cantidad }) => ({
+            id_variante: Number(id_variante),
+            cantidad: Number(cantidad)
+          })),
+          clave_idempotencia: claveIdempotencia
+        });
+        await refrescarPedidos();
+        mostrarToast("Pedido creado con éxito");
+        setFormulario((actual) => ({ ...actual, fecha: fechaHoyBogota() }));
+        cerrarModal();
+      } catch (error) {
+        if (error?.status === 409) {
+          setErrores({ productos: error.message || "El stock cambió. Revisa las cantidades del pedido." });
+        }
+        mostrarToast(error?.message || "No se pudo crear el pedido", "error");
+      }
+      return;
     }
-
 
     cerrarModal();
 
@@ -1932,11 +2032,11 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const verAbonos = (pedido) => {
-
     setPedidoAbonos(pedido);
-
+    setAbonosPedido([]);
+    setTotalesAbonosPedido(null);
+    setErrorAbonosPedido("");
     setMostrarAbonos(true);
-
   };
 
 
@@ -1945,12 +2045,42 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const cerrarAbonos = () => {
-
     setMostrarAbonos(false);
-
     setPedidoAbonos(null);
-
   };
+
+  useEffect(() => {
+    if (!mostrarAbonos || !pedidoAbonos?.id) return undefined;
+    let activo = true;
+    setCargandoAbonosPedido(true);
+    setErrorAbonosPedido("");
+    obtenerAbonosPedido(pedidoAbonos.id)
+      .then((respuesta) => {
+        if (activo) {
+          setAbonosPedido(Array.isArray(respuesta?.abonos) ? respuesta.abonos : []);
+          setTotalesAbonosPedido(respuesta?.totales || null);
+        }
+      })
+      .catch((error) => {
+        if (!activo) return;
+        const mensaje = error?.message || "No se pudo cargar el historial de abonos";
+        setErrorAbonosPedido(mensaje);
+        mostrarToast(mensaje, "error");
+      })
+      .finally(() => {
+        if (activo) setCargandoAbonosPedido(false);
+      });
+    return () => { activo = false; };
+  }, [mostrarAbonos, pedidoAbonos, mostrarToast]);
+
+  useEffect(() => {
+    if (!mostrarAbonos) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === "Escape") cerrarAbonos();
+    };
+    window.addEventListener("keydown", cerrarConEscape);
+    return () => window.removeEventListener("keydown", cerrarConEscape);
+  }, [mostrarAbonos]);
 
 
   // =====================================================
@@ -2011,25 +2141,6 @@ export default function Pedidos({ vendedorId, user }) {
 
           )}
 
-
-          {/* FILTRO CON SALDO */}
-
-          {puedeConsultar && (
-
-          <button
-            type="button"
-            className={
-              "pedidos-filter-button" +
-              (conSaldo ? " activo" : "")
-            }
-            onClick={() =>
-              setConSaldo((valor) => !valor)
-            }
-          >
-            Con saldo
-          </button>
-
-          )}
 
           {/* AGREGAR */}
 
@@ -2148,7 +2259,7 @@ export default function Pedidos({ vendedorId, user }) {
                             pedido.estadoPago
                           )}`}
                         >
-                          {pedido.estadoPago}
+                          {etiquetaEstadoPago(pedido.estadoPago)}
                         </span>
                       )}
 
@@ -2307,7 +2418,7 @@ export default function Pedidos({ vendedorId, user }) {
                         pedido.estadoPagoEtiqueta
                       )}`}
                     >
-                      {pedido.estadoPagoEtiqueta}
+                      {etiquetaEstadoPago(pedido.estadoPagoEtiqueta)}
                     </span>
 
                   </td>
@@ -2513,11 +2624,13 @@ export default function Pedidos({ vendedorId, user }) {
 
         </table>
 
-        <Pagination
-          currentPage={pagina}
-          totalPages={listaPedidos.paginacion.totalPaginas}
-          onPageChange={setPagina}
-        />
+        {listaPedidos.paginacion.totalPaginas > 1 && (
+          <Pagination
+            currentPage={pagina}
+            totalPages={listaPedidos.paginacion.totalPaginas}
+            onPageChange={setPagina}
+          />
+        )}
 
       </div>
 
@@ -2528,20 +2641,23 @@ export default function Pedidos({ vendedorId, user }) {
 
        {mostrarModal && (
 
-        <div className="pedido-modal-overlay pedido-modal-overlay--registro">
+        <div className="pedido-modal-overlay pedido-modal-overlay--registro pedido-registro-overlay">
 
-          <div className="pedido-modal pedido-modal--registro">
+          <div className="pedido-modal pedido-modal--registro pedido-registro-modal">
 
 
-            <div className="pedido-modal-header">
+            <div className="pedido-modal-header pedido-registro-header">
 
-              <h3>
+              <div className="pedido-registro-title">
+                <span className="pedido-registro-title-icon"><ShoppingBag size={19} /></span>
+                <h3>
 
                 {modoEdicion
                   ? "Actualizar Pedido"
-                  : "Registrar Pedido"}
+                  : "Registrar pedido"}
 
-              </h3>
+                </h3>
+              </div>
 
 
               <button
@@ -2550,14 +2666,16 @@ export default function Pedidos({ vendedorId, user }) {
                 onClick={cerrarModal}
               >
 
-                <X size={21} />
+                <X size={19} />
 
               </button>
 
             </div>
 
 
-            <div className="pedido-modal-body">
+            <div className="pedido-modal-body pedido-registro-body">
+
+              <div className="pedido-registro-franja">
 
 
               {/* ESTADO */}
@@ -2610,17 +2728,16 @@ export default function Pedidos({ vendedorId, user }) {
               </div>
 
 
-              {/* ID CLIENTE + CLIENTE */}
-
-              <div className="pedido-form-row">
-
-                <div className="pedido-form-group">
+              {/* CLIENTE */}
+              {modoEdicion ? (
+                <div className="pedido-form-row">
+                  <div className="pedido-form-group">
 
                   <label>
                     ID CLIENTE
                   </label>
 
-                  <select
+                    <select
                     value={
                       formulario.idCliente
                     }
@@ -2680,7 +2797,7 @@ export default function Pedidos({ vendedorId, user }) {
                       )
                     )}
 
-                  </select>
+                    </select>
 
                   {errores.idCliente && (
                     <span className="error-text">
@@ -2688,10 +2805,9 @@ export default function Pedidos({ vendedorId, user }) {
                     </span>
                   )}
 
-                </div>
+                  </div>
 
-
-                <div className="pedido-form-group">
+                  <div className="pedido-form-group">
 
                   <label>
                     CLIENTE
@@ -2713,9 +2829,90 @@ export default function Pedidos({ vendedorId, user }) {
                     </span>
                   )}
 
+                  </div>
                 </div>
-
-              </div>
+              ) : (
+                <div className="pedido-form-group pedido-registro-cliente" ref={contenedorSelectorCliente}>
+                  <label htmlFor="pedido-registro-cliente">CLIENTE</label>
+                  {formulario.idCliente ? (
+                    <div className="pedido-registro-cliente-seleccionado">
+                      <input id="pedido-registro-cliente" type="text" value={formulario.cliente} readOnly />
+                      <button
+                        type="button"
+                        className="pedido-registro-cliente-cambiar"
+                        title="Cambiar cliente"
+                        aria-label="Cambiar cliente"
+                        onClick={() => {
+                          setFormulario((actual) => ({ ...actual, idCliente: "", cliente: "" }));
+                          setClienteSeleccionado(null);
+                          setConsultaCliente("");
+                          setResultadosClientes([]);
+                          setSelectorClienteAbierto(false);
+                        }}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      id="pedido-registro-cliente"
+                      type="text"
+                      value={consultaCliente}
+                      autoComplete="off"
+                      placeholder="Buscar por nombre, documento o correo"
+                      className={errores.idCliente || errores.cliente ? "input-error" : ""}
+                      aria-expanded={selectorClienteAbierto}
+                      aria-controls="pedido-registro-clientes-resultados"
+                      onChange={(evento) => {
+                        setConsultaCliente(evento.target.value);
+                        setSelectorClienteAbierto(evento.target.value.trim().length >= 2);
+                        setIndiceClienteActivo(-1);
+                      }}
+                      onFocus={() => {
+                        if (consultaCliente.trim().length >= 2) setSelectorClienteAbierto(true);
+                      }}
+                      onKeyDown={manejarTecladoCliente}
+                    />
+                  )}
+                  {formulario.idCliente ? (
+                    <small className="pedido-registro-cliente-meta">
+                      {[clienteSeleccionado?.documento && `Documento: ${clienteSeleccionado.tipo_documento || ""} ${clienteSeleccionado.documento}`,
+                        clienteSeleccionado?.correo && `Correo: ${clienteSeleccionado.correo}`].filter(Boolean).join(" · ")}
+                    </small>
+                  ) : (
+                    selectorClienteAbierto && (
+                      <div id="pedido-registro-clientes-resultados" className="pedido-registro-clientes-resultados" role="listbox">
+                        {buscandoClientes ? (
+                          <div className="pedido-registro-cliente-estado">Buscando…</div>
+                        ) : errorBusquedaClientes ? (
+                          <div className="pedido-registro-cliente-estado error">{errorBusquedaClientes}</div>
+                        ) : consultaCliente.trim().length < 2 ? (
+                          <div className="pedido-registro-cliente-estado">Escribe al menos 2 caracteres.</div>
+                        ) : resultadosClientes.length === 0 ? (
+                          <div className="pedido-registro-cliente-estado">Sin resultados</div>
+                        ) : resultadosClientes.map((cliente, indice) => (
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={indice === indiceClienteActivo}
+                            className={`pedido-registro-cliente-resultado${indice === indiceClienteActivo ? " activo" : ""}`}
+                            key={cliente.id}
+                            onMouseDown={(evento) => evento.preventDefault()}
+                            onMouseEnter={() => setIndiceClienteActivo(indice)}
+                            onClick={() => seleccionarClientePedido(cliente)}
+                          >
+                            <strong>{cliente.nombre}</strong>
+                            <small>{[cliente.documento && `${cliente.tipo_documento || "Documento"} ${cliente.documento}`, cliente.correo].filter(Boolean).join(" · ")}</small>
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  )}
+                  {(errores.idCliente || errores.cliente) && (
+                    <span className="error-text">{errores.idCliente || errores.cliente}</span>
+                  )}
+                </div>
+              )}
 
 
               {/* FECHA + MÉTODO */}
@@ -2728,20 +2925,17 @@ export default function Pedidos({ vendedorId, user }) {
                     FECHA
                   </label>
 
-                  <input
-                    type="date"
-                    value={
-                      formulario.fecha
-                    }
-                    className={`input ${errores.fecha ? "input-error" : ""}`}
-                    disabled={soloEstadoEditable}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "fecha",
-                        e.target.value
-                      )
-                    }
-                  />
+                  <div className="pedido-registro-date">
+                    <Calendar size={16} />
+                    <input
+                      type="date"
+                      value={formulario.fecha}
+                      max={fechaHoyBogota()}
+                      className={`input ${errores.fecha ? "input-error" : ""}`}
+                      disabled={soloEstadoEditable}
+                      onChange={(e) => cambiarCampo("fecha", e.target.value)}
+                    />
+                  </div>
 
                   {errores.fecha && (
                     <span className="error-text">
@@ -2755,34 +2949,25 @@ export default function Pedidos({ vendedorId, user }) {
                 <div className="pedido-form-group">
 
                   <label>
-                    MÉTODO DE PAGO
+                    MODALIDAD
                   </label>
 
                   <select
                     value={
-                      formulario.metodoPago
+                      formulario.modalidad
                     }
                     disabled={soloEstadoEditable}
                     onChange={(e) =>
                       cambiarCampo(
-                        "metodoPago",
+                        "modalidad",
                         e.target.value
                       )
                     }
                   >
 
-                    <option value="Transferencia">
-                      Transferencia
+                    <option value="Pago anticipado">
+                      Pago anticipado
                     </option>
-
-                    {/* Crédito se retiró del checkout: esta opción solo
-                        aparece para seguir mostrando (en lectura) los
-                        pedidos históricos creados con ese método. */}
-                    {formulario.metodoPago === "Crédito" && (
-                      <option value="Crédito">
-                        Crédito
-                      </option>
-                    )}
 
                     <option value="Contra entrega">
                       Contra entrega
@@ -2807,13 +2992,13 @@ export default function Pedidos({ vendedorId, user }) {
                   type="text"
                   placeholder="Dirección completa"
                   value={
-                    formulario.direccion
+                    formulario.entrega
                   }
                   className={`input ${errores.direccion ? "input-error" : ""}`}
                   readOnly={soloEstadoEditable}
                   onChange={(e) =>
                     cambiarCampo(
-                      "direccion",
+                      "entrega",
                       e.target.value
                     )
                   }
@@ -2828,27 +3013,42 @@ export default function Pedidos({ vendedorId, user }) {
               </div>
 
 
+              {!modoEdicion && (
+                <div className="pedido-form-group">
+                  <label>ABONO (COP)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="input"
+                    value={formulario.abono}
+                    onChange={(e) => cambiarCampo("abono", e.target.value.replace(/[^0-9]/g, ""))}
+                  />
+                </div>
+              )}
+
+              </div>
+
+
               {/* DETALLES */}
 
-              <div className="pedido-details-header">
+              <div className="pedido-registro-resumen-grid">
+              <section className="pedido-registro-card">
+              <div className="pedido-details-header pedido-registro-card-head">
 
-                 <label>
-                   Detalles del Pedido
-                 </label>
+                 <div className="pedido-registro-card-title">
+                   <ShoppingBag size={17} />
+                   <h4>PRODUCTOS DEL PEDIDO</h4>
+                 </div>
 
-
-                {!soloEstadoEditable && (
-
+                 {!modoEdicion && (
                    <button
                      type="button"
-                     className="pedido-add-product"
+                     className="pedido-add-product pedido-registro-add-product"
                      onClick={agregarProducto}
                    >
-
                      Agregar producto
                    </button>
-
-                )}
+                 )}
 
               </div>
 
@@ -2859,7 +3059,7 @@ export default function Pedidos({ vendedorId, user }) {
                 </span>
               )}
 
-              {formulario.productos.length ===
+              {modoEdicion ? (formulario.productos.length ===
                 0 ? (
 
                 <div className="pedido-no-products">
@@ -2876,7 +3076,7 @@ export default function Pedidos({ vendedorId, user }) {
                     (producto, index) => (
 
                       <div
-                        className="pedido-product-edit"
+                        className="pedido-product-edit pedido-registro-linea-edicion"
                         key={index}
                       >
 
@@ -2885,25 +3085,6 @@ export default function Pedidos({ vendedorId, user }) {
                           <span className="pedido-product-edit-number">
                             Producto #{index + 1}
                           </span>
-
-                          {!soloEstadoEditable && (
-
-                            <button
-                              type="button"
-                              className="pedido-product-delete"
-                              title="Eliminar producto"
-                              onClick={() =>
-                                eliminarProducto(
-                                  index
-                                )
-                              }
-                            >
-
-                              <Trash2 size={16} />
-
-                            </button>
-
-                          )}
 
                         </div>
 
@@ -2921,7 +3102,6 @@ export default function Pedidos({ vendedorId, user }) {
                               value={
                                 producto.nombre
                               }
-                              maxLength={20}
                               placeholder="Nombre del producto"
                               readOnly={soloEstadoEditable}
                               onChange={(e) =>
@@ -3053,26 +3233,19 @@ export default function Pedidos({ vendedorId, user }) {
                           </div>
 
 
-                          <div className="pedido-product-edit-subtotal">
-
-                            <label>
-                              SUBTOTAL
-                            </label>
-
-                            <strong>
-
-                              {formatearPrecio(
-                                Number(
-                                  producto.precio
-                                ) *
-                                Number(
-                                  producto.cantidad
-                                )
-                              )}
-
-                            </strong>
-
-                          </div>
+                          {!soloEstadoEditable && (
+                            <div className="pedido-registro-quitar-wrap">
+                              <button
+                                type="button"
+                                className="pedido-registro-quitar"
+                                title="Quitar producto"
+                                aria-label="Quitar producto"
+                                onClick={() => eliminarProducto(index)}
+                              >
+                                <Trash2 size={17} />
+                              </button>
+                            </div>
+                          )}
 
                         </div>
 
@@ -3083,35 +3256,51 @@ export default function Pedidos({ vendedorId, user }) {
 
                 </div>
 
+              )) : (
+                <div className="pedido-products-list">
+                  {formulario.productos.length === 0 ? (
+                    <div className="pedido-no-products">Sin detalles. Agrega un producto.</div>
+                  ) : formulario.productos.map((producto, index) => (
+                    <FilaProductoPedido
+                      key={producto.id_fila}
+                      producto={producto}
+                      productos={formulario.productos}
+                      indice={index}
+                      onChange={(actualizado) => {
+                        limpiarErrorProductos();
+                        setFormulario((actual) => ({
+                          ...actual,
+                          productos: actual.productos.map((fila, posicion) => posicion === index ? actualizado : fila)
+                        }));
+                      }}
+                      onRemove={() => eliminarProducto(index)}
+                      onToast={mostrarToast}
+                    />
+                  ))}
+                </div>
               )}
 
+              </section>
 
-              {/* TOTAL */}
 
-              <div className="pedido-total-box">
-
-                <span>
-                  Total
-                </span>
-
-                <strong>
-
-                  {formatearPrecio(
-                    formulario.productos.reduce(
-                      (suma, producto) =>
-                        suma +
-                        Number(
-                          producto.precio
-                        ) *
-                        Number(
-                          producto.cantidad
-                        ),
-                      0
-                    )
-                  )}
-
-                </strong>
-
+              <aside className="pedido-registro-card pedido-registro-resumen">
+                <div className="pedido-registro-card-title pedido-registro-resumen-title">
+                  <FileText size={17} />
+                  <h4>Resumen del pedido</h4>
+                </div>
+                <div className="pedido-registro-resumen-rows">
+                  <div><span>Productos en el pedido</span><strong>{unidadesPedido}</strong></div>
+                  <div><span>Subtotal</span><strong>{formatearPrecio(subtotalPedido)}</strong></div>
+                  <div><span>IVA incluido ({Math.round(IVA_TASA_INCLUIDO * 100)}%)</span><strong>{formatearPrecio(ivaIncluidoPedido)}</strong></div>
+                  <div><span>Abono</span><strong>{formatearPrecio(abonoInicialPedido)}</strong></div>
+                  <div><span>Saldo pendiente</span><strong>{formatearPrecio(saldoPendientePedido)}</strong></div>
+                </div>
+                <div className="pedido-registro-total">
+                  <span>MONTO TOTAL</span>
+                  <strong>{formatearPrecio(subtotalPedido)}</strong>
+                </div>
+                <small className="pedido-registro-nota">IVA referencial incluido en el precio; no se suma otra vez al total.</small>
+              </aside>
               </div>
 
 
@@ -3120,11 +3309,11 @@ export default function Pedidos({ vendedorId, user }) {
 
             {/* FOOTER */}
 
-            <div className="pedido-modal-footer">
+            <div className="pedido-modal-footer pedido-registro-footer">
 
               <button
                 type="button"
-                className="pedido-cancel-button"
+                className="pedido-cancel-button pedido-registro-cancel-button"
                 onClick={cerrarModal}
               >
 
@@ -3135,8 +3324,9 @@ export default function Pedidos({ vendedorId, user }) {
 
               <button
                 type="button"
-                className="pedido-create-button"
+                className="pedido-create-button pedido-registro-create-button"
                 onClick={guardarPedido}
+                disabled={!modoEdicion && !productosValidos}
               >
 
                 {modoEdicion
@@ -3181,9 +3371,43 @@ export default function Pedidos({ vendedorId, user }) {
             formatearPrecio={formatearPrecio}
             formatearFecha={formatearFecha}
             claseEstadoPago={claseEstadoPago}
+            etiquetaEstadoPago={etiquetaEstadoPago}
             montoPagoEsperado={montoPagoEsperado}
           />
         )}
+
+      {mostrarAbonos && pedidoAbonos && (
+        <div
+          className="pedido-modal-overlay pedido-abonos-overlay"
+          onClick={(evento) => { if (evento.target === evento.currentTarget) cerrarAbonos(); }}
+        >
+          <section className="pedido-modal pedido-abonos-modal" role="dialog" aria-modal="true" aria-labelledby="pedido-abonos-title">
+            <header className="pedido-modal-header">
+              <h3 id="pedido-abonos-title">Abonos del pedido #{pedidoAbonos.id}</h3>
+              <button type="button" className="pedido-modal-close" onClick={cerrarAbonos} aria-label="Cerrar">
+                <X size={21} />
+              </button>
+            </header>
+            <div className="pedido-modal-body">
+              <div className="pedido-abonos-resumen">
+                <div><span>Total del pedido</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.total ?? pedidoAbonos.total) || 0)}</strong></div>
+                <div><span>Total abonado</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.total_abonado ?? pedidoAbonos.totalPagado) || 0)}</strong></div>
+                <div><span>Saldo pendiente</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.saldo_pendiente ?? pedidoAbonos.saldo) || 0)}</strong></div>
+              </div>
+              {cargandoAbonosPedido ? (
+                <p className="pedido-abonos-estado">Cargando...</p>
+              ) : errorAbonosPedido ? (
+                <p className="pedido-abonos-estado pedido-abonos-error">{errorAbonosPedido}</p>
+              ) : (
+                <HistorialAbonos abonos={abonosPedido} />
+              )}
+            </div>
+            <footer className="pedido-abonos-footer">
+              <button type="button" className="detail-cerrar-button" onClick={cerrarAbonos}>Cerrar</button>
+            </footer>
+          </section>
+        </div>
+      )}
       {/* =================================================
           MODAL COMPROBANTE DE PAGO
       ================================================= */}

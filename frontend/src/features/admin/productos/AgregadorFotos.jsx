@@ -24,8 +24,13 @@ export default function AgregadorFotos({
   const [error, setError] = useState('')
   const [noCargadas, setNoCargadas] = useState({})
   const [subidas, setSubidas] = useState([])
+  const [procesando, setProcesando] = useState(false)
   const inputRef = useRef(null)
   const procesandoRef = useRef(false)
+  // Keep the upload context owned by this gallery instance. Read it when the
+  // upload starts so a rerender cannot leave an event handler using stale props.
+  const contextoSubidaRef = useRef({ categoria, producto, color, galleryKey })
+  contextoSubidaRef.current = { categoria, producto, color, galleryKey }
   const fotosRef = useRef(normalizarFotos(fotos))
   const subidasRef = useRef([])
 
@@ -64,31 +69,54 @@ export default function AgregadorFotos({
   }
 
   const subirArchivos = async (archivos) => {
-    if (procesandoRef.current) return
+    if (procesandoRef.current) {
+      const mensaje = 'Ya hay una subida en curso en este bloque.'
+      console.warn(`[AgregadorFotos] subida ignorada: procesandoRef=true; galería=${galleryKey}`)
+      setError(mensaje)
+      return
+    }
+    const contextoSubida = contextoSubidaRef.current
     const seleccion = Array.from(archivos || [])
-    if (!seleccion.length) return
-    if (!categoria?.trim() || !producto?.trim()) {
-      setError('Elige la categoría y escribe el nombre del producto para subir fotos')
+    if (!seleccion.length) {
+      const mensaje = 'No se recibió ningún archivo. Vuelve a elegir una imagen.'
+      console.warn(`[AgregadorFotos] subida cancelada: lista de archivos vacía; galería=${contextoSubida.galleryKey}`)
+      setError(mensaje)
+      return
+    }
+    if (!contextoSubida.categoria?.trim() || !contextoSubida.producto?.trim()) {
+      const mensaje = 'Elige la categoría y escribe el nombre del producto para subir fotos'
+      console.warn(`[AgregadorFotos] subida cancelada: contexto incompleto (categoria=${JSON.stringify(contextoSubida.categoria)}, producto=${JSON.stringify(contextoSubida.producto)}, color=${JSON.stringify(contextoSubida.color)}, galería=${JSON.stringify(contextoSubida.galleryKey)})`)
+      setError(mensaje)
+      return
+    }
+    if (fotosRef.current.length >= 6) {
+      const mensaje = 'Máximo 6 fotos por bloque.'
+      console.warn(`[AgregadorFotos] subida cancelada: límite de 6 fotos alcanzado; galería=${contextoSubida.galleryKey}`)
+      setError(mensaje)
       return
     }
     procesandoRef.current = true
-    onUploadingChange?.(galleryKey, true)
+    setProcesando(true)
     let fotosActuales = [...fotosRef.current]
     setError('')
     try {
+      onUploadingChange?.(contextoSubida.galleryKey, true)
       for (const archivo of seleccion) {
         const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
         const preview = URL.createObjectURL(archivo)
         if (fotosActuales.length >= 6) {
-          setSubidas((actuales) => [...actuales, { id, nombre: archivo.name, preview, progreso: 0, error: 'Puedes agregar máximo 6 fotos.' }])
+          const mensaje = 'Máximo 6 fotos por bloque.'
+          console.warn(`[AgregadorFotos] archivo rechazado: límite de 6 fotos alcanzado; archivo=${JSON.stringify(archivo.name)}, galería=${contextoSubida.galleryKey}`)
+          setError(mensaje)
+          setSubidas((actuales) => [...actuales, { id, nombre: archivo.name, preview, progreso: 0, error: mensaje }])
           continue
         }
         setSubidas((actuales) => [...actuales, { id, nombre: archivo.name, preview, progreso: 0, error: '' }])
         try {
           const secureUrl = await subirImagenCloudinary(archivo, {
-            categoria,
-            color,
-            producto,
+            categoria: contextoSubida.categoria,
+            color: contextoSubida.color,
+            producto: contextoSubida.producto,
             onProgreso: (progreso) => setSubidas((actuales) => actuales.map((subida) =>
               subida.id === id ? { ...subida, progreso } : subida
             )),
@@ -107,16 +135,27 @@ export default function AgregadorFotos({
           setSubidas((actuales) => actuales.filter((subida) => subida.id !== id))
         } catch (uploadError) {
           const mensaje = uploadError?.message || 'No se pudo subir esta foto.'
-          setError(mensaje.includes('Falta configurar Cloudinary') ? 'Falta configurar Cloudinary' : '')
+          console.warn(`[AgregadorFotos] fallo al subir archivo=${JSON.stringify(archivo.name)} galería=${contextoSubida.galleryKey}: ${mensaje}`, uploadError)
+          setError(mensaje)
           setSubidas((actuales) => actuales.map((subida) => subida.id === id
             ? { ...subida, error: mensaje }
             : subida
           ))
         }
       }
+    } catch (errorSubida) {
+      const mensaje = errorSubida?.message || 'No se pudo iniciar la subida de fotos.'
+      console.warn(`[AgregadorFotos] error inesperado en el flujo de subida; galería=${contextoSubida.galleryKey}: ${mensaje}`, errorSubida)
+      setError(mensaje)
     } finally {
       procesandoRef.current = false
-      onUploadingChange?.(galleryKey, false)
+      setProcesando(false)
+      try {
+        onUploadingChange?.(contextoSubida.galleryKey, false)
+      } catch (errorNotificacion) {
+        console.warn(`[AgregadorFotos] no se pudo notificar el fin de subida; galería=${contextoSubida.galleryKey}`, errorNotificacion)
+        setError('La carga terminó, pero no se pudo actualizar el estado del formulario.')
+      }
     }
   }
 
@@ -140,11 +179,11 @@ export default function AgregadorFotos({
           placeholder="Pega un enlace o nombre de archivo"
           aria-label={`Enlace o nombre de la foto para ${titulo}`}
           value={fotoPendiente}
-          disabled={disabled || fotos.length >= 6 || procesandoRef.current}
+          disabled={disabled || fotos.length >= 6 || procesando}
           onChange={(evento) => { setFotoPendiente(evento.target.value); setError('') }}
           onKeyDown={(evento) => { if (evento.key === 'Enter') { evento.preventDefault(); agregarFoto() } }}
         />
-        <button type="button" className="producto-fotos-add-button" disabled={disabled || procesandoRef.current} onClick={agregarFoto}>
+        <button type="button" className="producto-fotos-add-button" disabled={disabled || procesando} onClick={agregarFoto}>
           <Plus size={15} /> Agregar foto
         </button>
         <input
@@ -153,13 +192,25 @@ export default function AgregadorFotos({
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
-          onChange={(evento) => { subirArchivos(evento.target.files); evento.target.value = '' }}
+          onChange={(evento) => {
+            const archivos = Array.from(evento.currentTarget.files || [])
+            evento.currentTarget.value = ''
+            void subirArchivos(archivos)
+          }}
         />
         <button
           type="button"
           className="producto-fotos-add-button producto-fotos-upload-button"
-          disabled={disabled || procesandoRef.current || fotos.length >= 6 || !categoria?.trim() || !producto?.trim()}
-          onClick={() => inputRef.current?.click()}
+          disabled={disabled || procesando || fotos.length >= 6 || !categoria?.trim() || !producto?.trim()}
+          onClick={() => {
+            if (!inputRef.current) {
+              const mensaje = 'No se pudo abrir el selector de archivos.'
+              console.warn(`[AgregadorFotos] click de subida ignorado: inputRef vacío; galería=${galleryKey}`)
+              setError(mensaje)
+              return
+            }
+            inputRef.current.click()
+          }}
         >
           <Upload size={15} /> Subir foto
         </button>
@@ -167,7 +218,9 @@ export default function AgregadorFotos({
       {(!categoria?.trim() || !producto?.trim()) && (
         <span className="producto-fotos-error">Elige la categoría y escribe el nombre del producto para subir fotos</span>
       )}
-      {error && <span className="producto-fotos-error">{error}</span>}
+      {fotos.length >= 6 && <span className="producto-fotos-error">Máximo 6 fotos por bloque.</span>}
+      {procesando && <span role="status" className="producto-fotos-error">Subiendo fotos…</span>}
+      {error && <span role="alert" className="producto-fotos-error">{error}</span>}
 
       <div className="producto-fotos-grid">
         {subidas.map((subida) => (

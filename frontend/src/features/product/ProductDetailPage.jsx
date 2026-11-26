@@ -89,6 +89,7 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
   const mostrarRating = typeof product.rating !== "undefined" && product.rating !== null;
   const todasLasImagenes = obtenerFotosDeColor(product, colorSeleccionado, { optimizarCloudinary: false });
   const imagenes = todasLasImagenes.filter((foto) => !fotosFallidas[foto]);
+  const fotoActiva = imagenPrincipal || imagenes[0] || '';
   const manejarErrorImagen = (foto, evento, ancho = 1000) => {
     const imagen = evento.currentTarget;
     const srcOptimizado = urlImagen(foto, { ancho });
@@ -121,7 +122,7 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
         <div className="pdp-grid">
           <div className="pdp-gallery">
             <div className="pdp-main-wrap">
-              {(imagenPrincipal || imagenes[0]) && <img key={`${normalizarColorNombre(colorSeleccionado)}-${imagenPrincipal || imagenes[0]}`} className="pdp-main-image" src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} />}
+              {fotoActiva && <img key={`${normalizarColorNombre(colorSeleccionado)}-${fotoActiva}`} className="pdp-main-image" src={urlImagen(fotoActiva, { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(fotoActiva, evento, 1000)} />}
               <button className="pdp-expand" type="button" aria-label="Ampliar imagen" onClick={() => setVisorAbierto(true)}><Maximize2 size={20} /></button>
             </div>
             <div className="pdp-thumbs">

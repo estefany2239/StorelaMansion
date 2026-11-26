@@ -213,9 +213,10 @@ export default function Productos({ user }) {
   const cambiarFotosPorColor = (color, fotos) => {
     setFormulario((actual) => {
       const imagenes_por_color = { ...(actual.imagenes_por_color || {}) };
+      const clave = color.trim();
       const claveExistente = Object.keys(imagenes_por_color)
-        .find((nombre) => normalizarClaveColor(nombre) === normalizarClaveColor(color));
-      const clave = claveExistente || color.trim();
+        .find((nombre) => nombre !== clave && normalizarClaveColor(nombre) === normalizarClaveColor(color));
+      if (claveExistente) delete imagenes_por_color[claveExistente];
       const lista = normalizarFotosFormulario(fotos);
       if (lista.length) imagenes_por_color[clave] = lista;
       else delete imagenes_por_color[clave];

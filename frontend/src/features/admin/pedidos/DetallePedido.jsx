@@ -24,6 +24,7 @@ export default function DetallePedido({
   enviarAbonoDetalle,
   formatearPrecio,
   formatearFecha,
+  etiquetaEstadoPago,
   montoPagoEsperado,
 }) {
 
@@ -266,6 +267,9 @@ export default function DetallePedido({
           {(pedidoSeleccionado.estadoPago === "Pendiente de verificación" ||
             pedidoSeleccionado.estadoPago === "Pago rechazado") && (
             <div className="detalle-payment-verification">
+              <p className="detalle-payment-amount">
+                Estado del pago: <strong>{etiquetaEstadoPago(pedidoSeleccionado.estadoPago)}</strong>
+              </p>
               <p className="detalle-payment-amount">
                 Monto a registrar:{" "}
                 <strong>

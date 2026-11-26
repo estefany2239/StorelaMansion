@@ -1550,42 +1550,6 @@
 
 
 /* =========================================================
-   FILTRO CON SALDO
-   ========================================================= */
-
-.pedidos-filter-button {
-  height: 45px;
-
-  padding: 0 16px;
-
-  border: 1px solid #d8dce2;
-
-  border-radius: 9px;
-
-  background: #ffffff;
-
-  color: #333333;
-
-  font-size: 14px;
-
-  font-weight: 600;
-
-  cursor: pointer;
-}
-
-.pedidos-filter-button.activo {
-  background: var(--admin-cta-gold, #d4af37);
-
-  color: #111111;
-
-  border-color: var(--admin-cta-gold, #d4af37);
-}
-
-.pedidos-filter-button:hover {
-  border-color: var(--admin-gold);
-}
-
-/* =========================================================
    MODALIDAD / ABONADO / SALDO / ESTADO DEL PAGO (LISTA)
    ========================================================= */
 
@@ -1949,20 +1913,6 @@
 /* =========================================================
    DARK MODE - LISTA PAGOS
    ========================================================= */
-
-.admin-container.admin-dark .pedidos-filter-button {
-  background: var(--admin-card);
-
-  border-color: rgba(212, 175, 55, 0.20);
-
-  color: var(--admin-text);
-}
-
-.admin-container.admin-dark .pedidos-filter-button.activo {
-  background: var(--admin-cta-gold, #d4af37);
-
-  color: #111111;
-}
 
 .admin-container.admin-dark .pedido-modalidad {
   color: var(--admin-text-secondary);
@@ -3763,4 +3713,52 @@
   .pedido-modal--registro .pedido-create-button {
     min-width: 100%;
   }
+}
+/* Historial de abonos abierto desde la tabla de pedidos. */
+.pedido-abonos-overlay {
+  z-index: 1100;
+}
+
+.pedido-abonos-modal {
+  width: min(760px, 100%);
+  max-height: min(86vh, 900px);
+  overflow: auto;
+  background: var(--admin-card);
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .2);
+}
+
+.pedido-abonos-modal .pedido-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--admin-card);
+}
+
+.pedido-abonos-resumen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.pedido-abonos-resumen > div {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-bg);
+}
+
+.pedido-abonos-resumen span { color: var(--admin-text-secondary); font-size: 13px; }
+.pedido-abonos-resumen strong { color: var(--admin-text); font-size: 17px; }
+.pedido-abonos-estado { padding: 20px 0; color: var(--admin-text-secondary); }
+.pedido-abonos-error { color: var(--admin-danger, #b42318); }
+.pedido-abonos-footer { display: flex; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--admin-border); }
+
+@media (max-width: 600px) {
+  .pedido-abonos-resumen { grid-template-columns: 1fr; }
 }
