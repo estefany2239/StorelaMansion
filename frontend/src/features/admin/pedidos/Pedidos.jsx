@@ -46,7 +46,8 @@ import {
   obtenerAbonosPedido,
   registrarAbonoPedido,
   obtenerConfiguracionAbonos,
-  crearPedidoPanel
+  crearPedidoPanel,
+  agregarItemsPedido
 } from "../../../shared/services/api";
 
 
@@ -98,7 +99,7 @@ const mapearPedidoBackend = (pedido) => {
           ]
         : [];
 
-  const abonos = [...pagos].reverse().map((pago) => ({
+  const abonos = [...(pagos || [])].reverse().map((pago) => ({
     fecha: pago.fecha || pedido.fecha,
     valor: Number(pago.monto) || 0,
     metodoPago: pago.metodo || "",
@@ -109,7 +110,7 @@ const mapearPedidoBackend = (pedido) => {
   const totalAbonado = Number(pedido.total_abonado);
   const totalPagado = Number.isFinite(totalAbonado)
     ? totalAbonado
-    : abonos.reduce((suma, abono) => suma + abono.valor, 0);
+    : (abonos || []).reduce((suma, abono) => suma + abono.valor, 0);
   const saldoBackend = Number(pedido.saldo_pendiente);
   const saldo = Number.isFinite(saldoBackend)
     ? saldoBackend
@@ -648,7 +649,8 @@ export default function Pedidos({ vendedorId, user }) {
     modalidad: "Pago anticipado",
     entrega: "",
     abono: "0",
-    productos: []
+    productos: [],
+    productosNuevos: []
   });
 
   const [errores, setErrores] = useState({});
@@ -746,22 +748,28 @@ export default function Pedidos({ vendedorId, user }) {
     const varianteDuplicada = formulario.productos.slice(0, indice).some(
       (fila) => String(fila.id_variante) === String(producto.id_variante)
     );
-    const totalVariante = formulario.productos
+    const totalVariante = (formulario.productos || [])
       .filter((fila) => String(fila.id_variante) === String(producto.id_variante))
       .reduce((suma, fila) => suma + (Number(fila.cantidad) || 0), 0);
     return !varianteDuplicada && totalVariante <= Number(producto.stock);
   });
 
-  const unidadesPedido = formulario.productos.reduce(
+  const unidadesPedido = (formulario.productos || []).reduce(
     (suma, producto) => suma + (Number(producto.cantidad) || 0), 0
   );
-  const subtotalPedido = formulario.productos.reduce(
+  const subtotalPedido = (formulario.productos || []).reduce(
     (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
   );
   // Pedido guarda iva=0; este desglose referencial asume IVA incluido en precio.
   const ivaIncluidoPedido = Math.round(subtotalPedido * IVA_TASA_INCLUIDO / (1 + IVA_TASA_INCLUIDO));
   const abonoInicialPedido = Math.max(Number(formulario.abono) || 0, 0);
   const saldoPendientePedido = Math.max(subtotalPedido - abonoInicialPedido, 0);
+  const productosNuevos = formulario.productosNuevos || [];
+  const subtotalNuevosPedido = (formulario.productosNuevos || []).reduce(
+    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
+  );
+  const nuevoTotalPedido = subtotalPedido + subtotalNuevosPedido;
+  const nuevoSaldoPedido = Math.max(nuevoTotalPedido - abonoInicialPedido, 0);
 
   const limpiarErrorProductos = () => setErrores((actuales) => {
     if (!actuales.productos) return actuales;
@@ -1030,7 +1038,9 @@ export default function Pedidos({ vendedorId, user }) {
 
       abono: "0",
 
-      productos: []
+      productos: [],
+
+      productosNuevos: []
 
     });
 
@@ -1084,7 +1094,9 @@ export default function Pedidos({ vendedorId, user }) {
 
       abono: "0",
 
-      productos: pedido.productos
+      productos: pedido.productos,
+
+      productosNuevos: []
 
     });
 
@@ -1155,6 +1167,51 @@ export default function Pedidos({ vendedorId, user }) {
   };
 
 
+  const agregarProductoNuevo = () => {
+    limpiarErrorProductos();
+    const idFila = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setFormulario((actual) => ({
+      ...actual,
+      productosNuevos: [
+        ...actual.productosNuevos,
+        {
+          id_fila: idFila,
+          id_producto: null,
+          id_variante: null,
+          nombre: "",
+          codigo: "",
+          categoria: "",
+          cantidad: "1",
+          talla: "",
+          color: "",
+          precio: 0,
+          stock: 0
+        }
+      ]
+    }));
+  };
+
+  const eliminarProductoNuevo = (idFila) => {
+    limpiarErrorProductos();
+    setFormulario((actual) => ({
+      ...actual,
+      productosNuevos: (actual.productosNuevos || []).filter(
+        (producto) => producto.id_fila !== idFila
+      )
+    }));
+  };
+
+  const actualizarProductoNuevo = (idFila, campo, valor) => {
+    setFormulario((actual) => ({
+      ...actual,
+      productosNuevos: (actual.productosNuevos || []).map((producto) =>
+        producto.id_fila === idFila ? { ...producto, [campo]: valor } : producto
+      )
+    }));
+  };
+
   // =====================================================
   // ACTUALIZAR PRODUCTO
   // =====================================================
@@ -1212,6 +1269,31 @@ export default function Pedidos({ vendedorId, user }) {
   // GUARDAR PEDIDO
   // =====================================================
 
+  const agregarProductosEdit = async () => {
+    if (!formulario.id || (formulario.productosNuevos || []).length === 0) {
+      return;
+    }
+    const items = (formulario.productosNuevos || [])
+      .map(({ id_variante, cantidad }) => ({
+        id_variante: Number(id_variante),
+        cantidad: Number(cantidad)
+      }))
+      .filter((item) => item.id_variante && item.cantidad > 0);
+    if (items.length === 0) {
+      mostrarToast("Agrega un producto válido antes de guardar.", "error");
+      return;
+    }
+    try {
+      await agregarItemsPedido(formulario.id, { items });
+      await refrescarPedidos();
+      mostrarToast("Productos agregados al pedido con éxito");
+      setFormulario((actual) => ({ ...actual, productosNuevos: [] }));
+      setConfirmarEdicion(false);
+    } catch (error) {
+      mostrarToast(error?.message || "No se pudieron agregar los productos", "error");
+    }
+  };
+
   const guardarPedido = async () => {
 
     const nuevosErrores = {};
@@ -1265,7 +1347,7 @@ export default function Pedidos({ vendedorId, user }) {
           modalidad: formulario.modalidad,
           entrega: formulario.entrega.trim(),
           abono: Number(formulario.abono) || 0,
-          items: formulario.productos.map(({ id_variante, cantidad }) => ({
+          items: (formulario.productos || []).map(({ id_variante, cantidad }) => ({
             id_variante: Number(id_variante),
             cantidad: Number(cantidad)
           })),
@@ -1312,7 +1394,7 @@ export default function Pedidos({ vendedorId, user }) {
     }
 
     const total =
-      formulario.productos.reduce(
+      (formulario.productos || []).reduce(
         (suma, producto) =>
           suma +
           Number(producto.precio) *
@@ -2653,7 +2735,7 @@ export default function Pedidos({ vendedorId, user }) {
                 <h3>
 
                 {modoEdicion
-                  ? "Actualizar Pedido"
+                  ? `Editar pedido #${formulario.id}`
                   : "Registrar pedido"}
 
                 </h3>
@@ -2678,7 +2760,7 @@ export default function Pedidos({ vendedorId, user }) {
               <div className="pedido-registro-franja">
 
 
-              {/* ESTADO */}
+              {!modoEdicion && (
 
               <div className="pedido-form-row">
 
@@ -2692,7 +2774,7 @@ export default function Pedidos({ vendedorId, user }) {
                     value={
                       formulario.estado
                     }
-                    disabled={modoEdicion && !puedeCambiarEstado}
+                      disabled={soloEstadoEditable}
                     onChange={(e) =>
                       cambiarCampo(
                         "estado",
@@ -2726,6 +2808,7 @@ export default function Pedidos({ vendedorId, user }) {
                 </div>
 
               </div>
+              )}
 
 
               {/* CLIENTE */}
@@ -2932,7 +3015,7 @@ export default function Pedidos({ vendedorId, user }) {
                       value={formulario.fecha}
                       max={fechaHoyBogota()}
                       className={`input ${errores.fecha ? "input-error" : ""}`}
-                      disabled={soloEstadoEditable}
+                      disabled={modoEdicion && !puedeCambiarEstado}
                       onChange={(e) => cambiarCampo("fecha", e.target.value)}
                     />
                   </div>
@@ -3043,8 +3126,8 @@ export default function Pedidos({ vendedorId, user }) {
                  {!modoEdicion && (
                    <button
                      type="button"
-                     className="pedido-add-product pedido-registro-add-product"
-                     onClick={agregarProducto}
+                      className="pedido-add-product pedido-registro-add-product" 
+                      onClick={modoEdicion ? agregarProductoNuevo : agregarProducto}
                    >
                      Agregar producto
                    </button>
@@ -3270,7 +3353,7 @@ export default function Pedidos({ vendedorId, user }) {
                         limpiarErrorProductos();
                         setFormulario((actual) => ({
                           ...actual,
-                          productos: actual.productos.map((fila, posicion) => posicion === index ? actualizado : fila)
+                          productos: (actual.productos || []).map((fila, posicion) => posicion === index ? actualizado : fila)
                         }));
                       }}
                       onRemove={() => eliminarProducto(index)}
@@ -3290,14 +3373,16 @@ export default function Pedidos({ vendedorId, user }) {
                 </div>
                 <div className="pedido-registro-resumen-rows">
                   <div><span>Productos en el pedido</span><strong>{unidadesPedido}</strong></div>
-                  <div><span>Subtotal</span><strong>{formatearPrecio(subtotalPedido)}</strong></div>
+                  <div><span>Total actual</span><strong>{formatearPrecio(subtotalPedido)}</strong></div>
+                  <div><span>Productos nuevos</span><strong>{formatearPrecio(subtotalNuevosPedido)}</strong></div>
+                  <div><span>Nuevo total</span><strong>{formatearPrecio(nuevoTotalPedido)}</strong></div>
                   <div><span>IVA incluido ({Math.round(IVA_TASA_INCLUIDO * 100)}%)</span><strong>{formatearPrecio(ivaIncluidoPedido)}</strong></div>
-                  <div><span>Abono</span><strong>{formatearPrecio(abonoInicialPedido)}</strong></div>
-                  <div><span>Saldo pendiente</span><strong>{formatearPrecio(saldoPendientePedido)}</strong></div>
+                  <div><span>Abonado</span><strong>{formatearPrecio(abonoInicialPedido)}</strong></div>
+                  <div><span>Nuevo saldo</span><strong>{formatearPrecio(nuevoSaldoPedido)}</strong></div>
                 </div>
                 <div className="pedido-registro-total">
                   <span>MONTO TOTAL</span>
-                  <strong>{formatearPrecio(subtotalPedido)}</strong>
+                  <strong>{formatearPrecio(nuevoTotalPedido)}</strong>
                 </div>
                 <small className="pedido-registro-nota">IVA referencial incluido en el precio; no se suma otra vez al total.</small>
               </aside>
@@ -3325,12 +3410,12 @@ export default function Pedidos({ vendedorId, user }) {
               <button
                 type="button"
                 className="pedido-create-button pedido-registro-create-button"
-                onClick={guardarPedido}
-                disabled={!modoEdicion && !productosValidos}
+                onClick={modoEdicion ? agregarProductosEdit : guardarPedido}
+                disabled={modoEdicion ? productosNuevos.length === 0 : !productosValidos}
               >
 
                 {modoEdicion
-                  ? "Guardar cambios"
+                  ? "Agregar productos"
                   : "Crear pedido"}
 
               </button>
