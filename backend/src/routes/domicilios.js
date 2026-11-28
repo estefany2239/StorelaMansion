@@ -514,7 +514,8 @@ router.patch('/:id/costo-envio', requierePrivilegio('Domicilios', 'Actualizar'),
     const { rows: abonado } = await client.query(
       `SELECT COALESCE(SUM(monto), 0)::float8 AS monto
          FROM pago
-        WHERE id_pedido = $1`,
+        WHERE id_pedido = $1
+          AND id_venta IS NULL`,
       [pedido.id_pedido]
     )
     const montoAbonado = abonado[0]?.monto || 0
@@ -535,6 +536,7 @@ router.patch('/:id/costo-envio', requierePrivilegio('Domicilios', 'Actualizar'),
       `UPDATE venta
           SET total = $1
         WHERE id_pedido = $2
+          AND es_adicional = FALSE
           AND estado <> 'Anulada'`,
       [nuevoTotal, pedido.id_pedido]
     )

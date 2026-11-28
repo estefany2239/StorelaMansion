@@ -52,7 +52,7 @@ export async function cambiarEstadoPedido({ db = null, id, estado, registradoPor
       `SELECT p.id_pedido, p.estado, p.total, p.estado_pago,
               COALESCE(
                 p.metodo_pago,
-                (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido ORDER BY id_pago LIMIT 1)
+                (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL ORDER BY id_pago LIMIT 1)
               ) AS metodo_pago
          FROM pedido p
         WHERE p.id_pedido = $1
@@ -112,14 +112,46 @@ export async function cambiarEstadoPedido({ db = null, id, estado, registradoPor
         )
       }
 
-      // La venta asociada queda anulada sin volver a tocar el stock.
+      // La venta principal queda anulada sin volver a tocar el stock (su
+      // detalle es copia de detalle_pedido, ya devuelto arriba).
       await client.query(
         `UPDATE venta
             SET estado = 'Anulada'
           WHERE id_pedido = $1
+            AND es_adicional = FALSE
             AND estado <> 'Anulada'`,
         [id]
       )
+
+      // Ventas adicionales del pedido: solo las que se anulan AHORA (las ya
+      // anuladas no salen en RETURNING) devuelven el stock de su
+      // detalle_venta, así no hay doble devolución. El pedido está bloqueado
+      // FOR UPDATE, por lo que no se pueden crear adicionales a la vez.
+      const { rows: adicionalesAnuladas } = await client.query(
+        `UPDATE venta
+            SET estado = 'Anulada'
+          WHERE id_pedido = $1
+            AND es_adicional = TRUE
+            AND estado <> 'Anulada'
+          RETURNING id_venta`,
+        [id]
+      )
+      if (adicionalesAnuladas.length > 0) {
+        const { rows: lineas } = await client.query(
+          `SELECT id_variante, SUM(cantidad)::int AS cantidad
+             FROM detalle_venta
+            WHERE id_venta = ANY($1::int[])
+            GROUP BY id_variante
+            ORDER BY id_variante`,
+          [adicionalesAnuladas.map((v) => v.id_venta)]
+        )
+        for (const linea of lineas) {
+          await client.query(
+            'UPDATE producto_variante SET stock = stock + $1 WHERE id_variante = $2',
+            [linea.cantidad, linea.id_variante]
+          )
+        }
+      }
     }
 
     // Contra entrega: al entregar se cobra el saldo REAL pendiente (total
@@ -129,7 +161,7 @@ export async function cambiarEstadoPedido({ db = null, id, estado, registradoPor
     // métodos (Transferencia; históricamente Crédito) no registran nada aquí.
     if (estado === ESTADO_ENTREGADO) {
       const { rows: pagosRows } = await client.query(
-        'SELECT metodo FROM pago WHERE id_pedido = $1 ORDER BY id_pago LIMIT 1',
+        'SELECT metodo FROM pago WHERE id_pedido = $1 AND id_venta IS NULL ORDER BY id_pago LIMIT 1',
         [id]
       )
       const esCE = esContraEntrega(pedido.metodo_pago || pagosRows[0]?.metodo || '')

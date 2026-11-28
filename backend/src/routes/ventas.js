@@ -48,10 +48,13 @@ const SELECT_VENTA = `
          v.metodo_pago,
          v.estado,
          v.total::float8 AS total,
-         pe.subtotal::float8 AS subtotal,
-         pe.descuento::float8 AS descuento,
-         pe.iva::float8 AS iva,
-         pe.costo_envio::float8 AS costo_envio,
+         -- Una venta adicional no hereda los montos del pedido enlazado:
+         -- su subtotal es su propio total, sin descuento, IVA ni envío.
+         CASE WHEN v.es_adicional THEN v.total ELSE pe.subtotal END::float8 AS subtotal,
+         CASE WHEN v.es_adicional THEN 0 ELSE pe.descuento END::float8 AS descuento,
+         CASE WHEN v.es_adicional THEN 0 ELSE pe.iva END::float8 AS iva,
+         CASE WHEN v.es_adicional THEN NULL ELSE pe.costo_envio END::float8 AS costo_envio,
+         v.es_adicional,
          v.id_vendedor,
          TRIM(u.nombres || ' ' || u.apellidos) AS vendedor,
          v.origen,
@@ -90,7 +93,13 @@ const SELECT_VENTA = `
               '[]'::json
             ) AS abonos
        FROM pago pa
+      -- Venta principal de un pedido: pagos del pedido (id_venta IS NULL).
+      -- Venta adicional: solo los pagos con su id_venta.
       WHERE pa.id_pedido = v.id_pedido
+        AND (
+          (v.es_adicional = FALSE AND pa.id_venta IS NULL)
+          OR (v.es_adicional = TRUE AND pa.id_venta = v.id_venta)
+        )
    ) ab ON TRUE
 `
 

@@ -63,6 +63,7 @@ const sanearNombre = (nombre) => {
 const COLUMNAS_HISTORIAL = `
   c.id_comprobante AS id,
   c.id_pedido,
+  c.id_venta,
   c.subido_por,
   c.tipo_mime,
   c.tamano_bytes,
@@ -78,9 +79,12 @@ const COLUMNAS_HISTORIAL = `
   c.referencia_externa
 `
 
+// idVenta (opcional): el comprobante pertenece a una venta adicional del
+// pedido; se guarda con id_pedido Y id_venta. Sin idVenta es del pedido.
 export async function guardar(
   {
     idPedido,
+    idVenta = null,
     subidoPor,
     contenido,
     tipoMime,
@@ -93,9 +97,9 @@ export async function guardar(
     `INSERT INTO comprobante_pago
        (id_pedido, subido_por, contenido, tipo_mime, tamano_bytes,
         nombre_original, estado, intento, ubicacion_almacenamiento,
-        referencia_externa)
-     VALUES ($1, $2, $3, $4, $5, $6, 'Pendiente', $7, 'neon', NULL)
-     RETURNING id_comprobante AS id, id_pedido, subido_por, tipo_mime,
+        referencia_externa, id_venta)
+     VALUES ($1, $2, $3, $4, $5, $6, 'Pendiente', $7, 'neon', NULL, $8)
+     RETURNING id_comprobante AS id, id_pedido, id_venta, subido_por, tipo_mime,
                tamano_bytes, nombre_original, estado, motivo_rechazo,
                revisado_por AS revisor_id, revisado_en AS fecha_revision,
                creado_en AS fecha_carga, intento,
@@ -108,15 +112,19 @@ export async function guardar(
       contenido.length,
       sanearNombre(nombreOriginal),
       intento,
+      idVenta,
     ]
   )
 
   return rows[0]
 }
 
+// Con idComprobante devuelve ese comprobante del pedido (sea del pedido o de
+// una de sus ventas adicionales). Sin idComprobante lista el historial: del
+// pedido (id_venta IS NULL) o, con idVenta, el de esa venta adicional.
 export async function leer(
   idPedido,
-  { idComprobante = null, incluirContenido = false } = {},
+  { idComprobante = null, incluirContenido = false, idVenta = null } = {},
   db = pool
 ) {
   const contenido = incluirContenido ? ', c.contenido' : ''
@@ -135,22 +143,33 @@ export async function leer(
     return rows[0] || null
   }
 
+  if (idVenta !== null && idVenta !== undefined) {
+    const { rows } = await db.query(
+      `${base} AND c.id_venta = $2 ORDER BY c.creado_en DESC, c.id_comprobante DESC`,
+      [idPedido, idVenta]
+    )
+    return rows
+  }
+
   const { rows } = await db.query(
-    `${base} ORDER BY c.creado_en DESC, c.id_comprobante DESC`,
+    `${base} AND c.id_venta IS NULL ORDER BY c.creado_en DESC, c.id_comprobante DESC`,
     [idPedido]
   )
   return rows
 }
 
-export async function resumen(idPedido, db = pool) {
+// Intentos / pendiente / aprobado: del pedido (id_venta IS NULL) o, con
+// idVenta, solo de esa venta adicional.
+export async function resumen(idPedido, db = pool, { idVenta = null } = {}) {
+  const porVenta = idVenta !== null && idVenta !== undefined
   const { rows } = await db.query(
     `SELECT COUNT(*)::int AS intentos,
             COALESCE(MAX(intento), 0)::int AS intento_maximo,
             COALESCE(BOOL_OR(estado = 'Pendiente'), FALSE) AS pendiente,
             COALESCE(BOOL_OR(estado = 'Aprobado'), FALSE) AS aprobado
        FROM comprobante_pago
-      WHERE id_pedido = $1`,
-    [idPedido]
+      WHERE ${porVenta ? 'id_venta = $1' : 'id_pedido = $1 AND id_venta IS NULL'}`,
+    [porVenta ? idVenta : idPedido]
   )
 
   const fila = rows[0]
@@ -170,6 +189,7 @@ export async function leerParaRevision(idPedido, idComprobante, db = pool) {
   const { rows } = await db.query(
     `SELECT c.id_comprobante AS id,
             c.id_pedido,
+            c.id_venta,
             c.estado,
             c.motivo_rechazo,
             c.intento,
@@ -192,7 +212,7 @@ export async function marcarAprobado(idPedido, idComprobante, revisadoPor, db = 
       WHERE id_pedido = $1
         AND id_comprobante = $2
         AND estado = 'Pendiente'
-      RETURNING id_comprobante AS id, id_pedido, estado,
+      RETURNING id_comprobante AS id, id_pedido, id_venta, estado,
                 revisado_por AS revisor_id, revisado_en AS fecha_revision`,
     [idPedido, idComprobante, revisadoPor]
   )
@@ -215,7 +235,7 @@ export async function marcarRechazado(
       WHERE id_pedido = $1
         AND id_comprobante = $2
         AND estado = 'Pendiente'
-      RETURNING id_comprobante AS id, id_pedido, estado, motivo_rechazo,
+      RETURNING id_comprobante AS id, id_pedido, id_venta, estado, motivo_rechazo,
                 revisado_por AS revisor_id, revisado_en AS fecha_revision`,
     [idPedido, idComprobante, revisadoPor, motivo]
   )
