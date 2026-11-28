@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 
 import {
   Plus,
@@ -110,6 +110,7 @@ const mapearVentaBackend = (venta) => {
     idVenta: venta.id,
     idPedido: venta.id_pedido ?? null,
     numeroPedido: venta.numero_pedido ?? venta.id_pedido ?? null,
+    esAdicional: Boolean(venta.es_adicional),
     cliente: venta.cliente || "—",
     clienteNombre: venta.cliente_nombre || venta.cliente || "—",
     clienteCorreo: venta.cliente_correo || "",
@@ -1051,6 +1052,9 @@ export default function Ventas({ user }) {
                   <tr key={venta.id}>
                     <td>
                       <strong className="venta-id">{venta.id}</strong>
+                      {venta.esAdicional && (
+                        <span className="venta-adicional-tag">Adicional</span>
+                      )}
                       {venta.estado === "Anulada" && (
                         <span className="venta-anulada-tag">Anulada</span>
                       )}
@@ -1896,6 +1900,11 @@ export default function Ventas({ user }) {
             </div>
 
             <div className="venta-modal-body">
+              {(ventaSeleccionada.esAdicional || ventaSeleccionada.idPedido) && (
+                <p className="venta-enlazada-pedido">
+                  Enlazada al pedido #{ventaSeleccionada.numeroPedido ?? ventaSeleccionada.idPedido}
+                </p>
+              )}
               <div className="venta-form-row">
                 <div className="venta-info-group">
                   <label>NÚMERO DE VENTA</label>

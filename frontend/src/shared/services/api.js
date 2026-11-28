@@ -398,8 +398,13 @@ export async function rechazarPagoPedido(id) {
 
 // Sube el comprobante de pago de un pedido. El FormData fija el
 // Content-Type multipart (con su boundary); no se debe enviar a mano.
-export async function subirComprobantePedido(id, archivo) {
+// `idVenta` (opcional) asocia el comprobante a una venta adicional del pedido.
+export async function subirComprobantePedido(id, archivo, { idVenta } = {}) {
   const formData = new FormData()
+  // id_venta va antes del archivo para que multer lo tenga en req.body.
+  if (idVenta !== undefined && idVenta !== null) {
+    formData.append('id_venta', String(idVenta))
+  }
   formData.append('comprobante', archivo)
 
   let respuesta
@@ -707,11 +712,17 @@ export async function crearPedidoPanel(datos) {
   })
 }
 
-// Agrega productos a un pedido existente; el backend calcula los precios y el stock.
-export async function agregarItemsPedido(idPedido, datos) {
-  return peticionAdmin(`/api/pedidos/${idPedido}/items`, {
+// Crea una venta adicional enlazada a un pedido Registrado con los productos
+// agregados. El backend toma precios y stock; el pedido original no cambia.
+// pago: 'ninguno' | 'aprobado' (con metodoPago).
+export async function crearVentaAdicional(idPedido, { items, pago = 'ninguno', metodoPago } = {}) {
+  return peticionAdmin(`/api/pedidos/${idPedido}/ventas-adicionales`, {
     metodo: 'POST',
-    cuerpo: datos,
+    cuerpo: {
+      items,
+      pago,
+      ...(pago === 'aprobado' ? { metodo_pago: metodoPago } : {})
+    },
     mensajeError: 'No se pudieron agregar productos al pedido'
   })
 }

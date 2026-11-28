@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Pencil,
   X,
-  Trash2,
   Receipt,
   FileText,
   FileImage,
@@ -47,8 +46,15 @@ import {
   registrarAbonoPedido,
   obtenerConfiguracionAbonos,
   crearPedidoPanel,
-  agregarItemsPedido
+  crearVentaAdicional,
+  subirComprobantePedido,
+  obtenerPedido
 } from "../../../shared/services/api";
+import { validarComprobante } from "../../store/data/pedidosCliente";
+
+// Mismos medios que acepta el backend para pagos registrados por el personal
+// (formulario de abonos).
+const METODOS_PAGO_NUEVA_VENTA = ["Efectivo", "Transferencia", "Nequi", "Bancolombia", "QR"];
 
 
 const SIGUIENTE_ESTADO = {
@@ -75,10 +81,6 @@ const buscarClientesPedido = async (texto) => {
   return Array.isArray(datos) ? datos : [];
 };
 
-const normalizarTextoBusqueda = (valor) => String(valor || "")
-  .normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "")
-  .toLowerCase();
 
 
 // Convierte un pedido del backend a la forma que usa esta pantalla.
@@ -156,7 +158,27 @@ const mapearPedidoBackend = (pedido) => {
     })),
     abonos,
     totalPagado,
-    saldo
+    saldo,
+    // Ventas adicionales enlazadas (productos agregados después). Solo
+    // informativo: no cambian total, abonado ni saldo del pedido.
+    ventasAdicionales: (Array.isArray(pedido.ventas_adicionales) ? pedido.ventas_adicionales : []).map((venta) => ({
+      idVenta: venta.id_venta,
+      codigo: venta.codigo || `V-${String(venta.id_venta).padStart(5, "0")}`,
+      total: Number(venta.total) || 0,
+      estado: venta.estado || "",
+      estadoPago: venta.estado_pago || "Pendiente",
+      tieneComprobantePendiente: Boolean(venta.tiene_comprobante_pendiente),
+      productos: (venta.items || []).map((item) => ({
+        nombre: item.nombre,
+        cantidad: item.cantidad,
+        talla: tallaVisible(item.talla),
+        color: item.color || "-",
+        precio: Number(item.precio_unitario) || 0
+      }))
+    })),
+    totalGeneral: Number.isFinite(Number(pedido.total_general))
+      ? Number(pedido.total_general)
+      : total
   };
 };
 
@@ -444,7 +466,7 @@ function ComprobanteMiniatura({ pedidoId, comprobante, onAbrir }) {
 }
 
 
-export default function Pedidos({ vendedorId, user }) {
+export default function Pedidos({ user }) {
 
   // =====================================================
   // PERMISOS (los botones sin permiso se ocultan)
@@ -495,7 +517,7 @@ export default function Pedidos({ vendedorId, user }) {
   const [pedidoPagoAccion, setPedidoPagoAccion] =
     useState(null);
 
-  const [pagoEnProceso, setPagoEnProceso] =
+  const [, setPagoEnProceso] =
     useState(false);
 
   const { toast, mostrarToast } = useToast();
@@ -649,11 +671,30 @@ export default function Pedidos({ vendedorId, user }) {
     modalidad: "Pago anticipado",
     entrega: "",
     abono: "0",
-    productos: [],
-    productosNuevos: []
+    productos: []
   });
 
   const [errores, setErrores] = useState({});
+
+  // Editar pedido = agregar productos que forman una VENTA ADICIONAL
+  // enlazada al pedido (el pedido original no cambia).
+  const [productosNuevos, setProductosNuevos] = useState([]);
+  const [pagoNuevaVenta, setPagoNuevaVenta] = useState("ninguno");
+  const [metodoPagoNuevaVenta, setMetodoPagoNuevaVenta] = useState(METODOS_PAGO_NUEVA_VENTA[0]);
+  const [archivoNuevaVenta, setArchivoNuevaVenta] = useState(null);
+  const [errorArchivoNuevaVenta, setErrorArchivoNuevaVenta] = useState("");
+  const [guardandoNuevaVenta, setGuardandoNuevaVenta] = useState(false);
+  // Al cambiar, las filas nuevas vuelven a consultar las existencias.
+  const [versionStockNuevos, setVersionStockNuevos] = useState(0);
+  const guardandoNuevaVentaRef = useRef(false);
+
+  const reiniciarVentaAdicional = () => {
+    setProductosNuevos([]);
+    setPagoNuevaVenta("ninguno");
+    setMetodoPagoNuevaVenta(METODOS_PAGO_NUEVA_VENTA[0]);
+    setArchivoNuevaVenta(null);
+    setErrorArchivoNuevaVenta("");
+  };
 
   const [consultaCliente, setConsultaCliente] = useState("");
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
@@ -763,13 +804,36 @@ export default function Pedidos({ vendedorId, user }) {
   // Pedido guarda iva=0; este desglose referencial asume IVA incluido en precio.
   const ivaIncluidoPedido = Math.round(subtotalPedido * IVA_TASA_INCLUIDO / (1 + IVA_TASA_INCLUIDO));
   const abonoInicialPedido = Math.max(Number(formulario.abono) || 0, 0);
-  const saldoPendientePedido = Math.max(subtotalPedido - abonoInicialPedido, 0);
-  const productosNuevos = formulario.productosNuevos || [];
-  const subtotalNuevosPedido = (formulario.productosNuevos || []).reduce(
-    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
-  );
+  // Resumen de Registrar pedido (allí nunca hubo filas nuevas: mismo
+  // resultado que antes).
+  const subtotalNuevosPedido = 0;
   const nuevoTotalPedido = subtotalPedido + subtotalNuevosPedido;
   const nuevoSaldoPedido = Math.max(nuevoTotalPedido - abonoInicialPedido, 0);
+
+  // Venta adicional: Σ precio × cantidad de las filas nuevas (referencial;
+  // el backend recalcula el precio desde la variante).
+  const valorNuevaVenta = (productosNuevos || []).reduce(
+    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
+  );
+  const totalPedidoEditado = Number(
+    pedidos.find((pedido) => pedido.id === formulario.id)?.total ?? subtotalPedido
+  ) || 0;
+  const pedidoAdmiteAgregar = modoEdicion && formulario.estado === "Registrado";
+  // Todas las filas nuevas deben estar completas: variante elegida, cantidad
+  // entera dentro del stock y sin repetir variante entre filas nuevas.
+  const productosNuevosValidos = (productosNuevos || []).length > 0 &&
+    (productosNuevos || []).every((producto) => {
+      if (!producto.id_variante) return false;
+      const cantidad = Number(producto.cantidad);
+      if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > Number(producto.stock)) return false;
+      return (productosNuevos || []).filter(
+        (fila) => String(fila.id_variante) === String(producto.id_variante)
+      ).length === 1;
+    });
+  const comprobanteNuevaVentaValido =
+    pagoNuevaVenta !== "comprobante" || (Boolean(archivoNuevaVenta) && !errorArchivoNuevaVenta);
+  const puedeGuardarNuevaVenta =
+    pedidoAdmiteAgregar && productosNuevosValidos && comprobanteNuevaVentaValido && !guardandoNuevaVenta;
 
   const limpiarErrorProductos = () => setErrores((actuales) => {
     if (!actuales.productos) return actuales;
@@ -1038,11 +1102,11 @@ export default function Pedidos({ vendedorId, user }) {
 
       abono: "0",
 
-      productos: [],
-
-      productosNuevos: []
+      productos: []
 
     });
+
+    reiniciarVentaAdicional();
 
 
     setErrores({});
@@ -1094,11 +1158,11 @@ export default function Pedidos({ vendedorId, user }) {
 
       abono: "0",
 
-      productos: pedido.productos,
-
-      productosNuevos: []
+      productos: pedido.productos
 
     });
+
+    reiniciarVentaAdicional();
 
 
     setErrores({});
@@ -1172,75 +1236,50 @@ export default function Pedidos({ vendedorId, user }) {
     const idFila = typeof crypto !== "undefined" && crypto.randomUUID
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    setFormulario((actual) => ({
-      ...actual,
-      productosNuevos: [
-        ...actual.productosNuevos,
-        {
-          id_fila: idFila,
-          id_producto: null,
-          id_variante: null,
-          nombre: "",
-          codigo: "",
-          categoria: "",
-          cantidad: "1",
-          talla: "",
-          color: "",
-          precio: 0,
-          stock: 0
-        }
-      ]
-    }));
+    setProductosNuevos((actuales) => [
+      ...(actuales || []),
+      {
+        id_fila: idFila,
+        id_producto: null,
+        id_variante: null,
+        nombre: "",
+        codigo: "",
+        categoria: "",
+        cantidad: "1",
+        talla: "",
+        color: "",
+        precio: 0,
+        stock: 0
+      }
+    ]);
   };
 
   const eliminarProductoNuevo = (idFila) => {
     limpiarErrorProductos();
-    setFormulario((actual) => ({
-      ...actual,
-      productosNuevos: (actual.productosNuevos || []).filter(
-        (producto) => producto.id_fila !== idFila
-      )
-    }));
+    setProductosNuevos((actuales) =>
+      (actuales || []).filter((producto) => producto.id_fila !== idFila)
+    );
   };
 
-  const actualizarProductoNuevo = (idFila, campo, valor) => {
-    setFormulario((actual) => ({
-      ...actual,
-      productosNuevos: (actual.productosNuevos || []).map((producto) =>
-        producto.id_fila === idFila ? { ...producto, [campo]: valor } : producto
+  const reemplazarProductoNuevo = (idFila, actualizado) => {
+    limpiarErrorProductos();
+    setProductosNuevos((actuales) =>
+      (actuales || []).map((producto) =>
+        producto.id_fila === idFila ? actualizado : producto
       )
-    }));
+    );
+  };
+
+  const seleccionarArchivoNuevaVenta = (evento) => {
+    const archivo = evento.target.files?.[0] || null;
+    setArchivoNuevaVenta(archivo);
+    setErrorArchivoNuevaVenta(archivo ? validarComprobante(archivo) : "");
   };
 
   // =====================================================
   // ACTUALIZAR PRODUCTO
   // =====================================================
 
-  const actualizarProducto = (
-    index,
-    campo,
-    valor
-  ) => {
-
-    setFormulario(
-      (actual) => ({
-        ...actual,
-
-        productos:
-          actual.productos.map(
-            (producto, i) =>
-              i === index
-                ? {
-                    ...producto,
-                    [campo]: valor
-                  }
-                : producto
-          )
-
-      })
-    );
-
-  };
 
 
   // =====================================================
@@ -1269,28 +1308,73 @@ export default function Pedidos({ vendedorId, user }) {
   // GUARDAR PEDIDO
   // =====================================================
 
+  // Crea la VENTA ADICIONAL con las filas nuevas. Solo se envían variante y
+  // cantidad (el precio lo pone el backend). El backend no tiene clave de
+  // idempotencia: el ref + el botón bloqueado evitan el doble clic.
   const agregarProductosEdit = async () => {
-    if (!formulario.id || (formulario.productosNuevos || []).length === 0) {
+    if (guardandoNuevaVentaRef.current || !formulario.id || !puedeGuardarNuevaVenta) {
       return;
     }
-    const items = (formulario.productosNuevos || [])
-      .map(({ id_variante, cantidad }) => ({
-        id_variante: Number(id_variante),
-        cantidad: Number(cantidad)
-      }))
-      .filter((item) => item.id_variante && item.cantidad > 0);
-    if (items.length === 0) {
-      mostrarToast("Agrega un producto válido antes de guardar.", "error");
-      return;
-    }
+    const items = (productosNuevos || []).map(({ id_variante, cantidad }) => ({
+      id_variante: Number(id_variante),
+      cantidad: Number(cantidad)
+    }));
+    const idPedido = formulario.id;
+    const modoPago = pagoNuevaVenta;
+    const archivo = archivoNuevaVenta;
+
+    guardandoNuevaVentaRef.current = true;
+    setGuardandoNuevaVenta(true);
     try {
-      await agregarItemsPedido(formulario.id, { items });
-      await refrescarPedidos();
-      mostrarToast("Productos agregados al pedido con éxito");
-      setFormulario((actual) => ({ ...actual, productosNuevos: [] }));
-      setConfirmarEdicion(false);
+      const respuesta = await crearVentaAdicional(idPedido, {
+        items,
+        pago: modoPago === "aprobado" ? "aprobado" : "ninguno",
+        metodoPago: metodoPagoNuevaVenta
+      });
+      const venta = respuesta?.venta || {};
+      const codigo = venta.codigo || (venta.id_venta ? `V-${String(venta.id_venta).padStart(5, "0")}` : "");
+
+      // La venta ya existe: un fallo del comprobante solo se avisa.
+      let comprobanteFallo = false;
+      if (modoPago === "comprobante" && archivo && venta.id_venta) {
+        try {
+          await subirComprobantePedido(idPedido, archivo, { idVenta: venta.id_venta });
+        } catch {
+          comprobanteFallo = true;
+        }
+      }
+
+      if (comprobanteFallo) {
+        mostrarToast("La venta se creó, pero no se pudo subir el comprobante", "error");
+      } else {
+        mostrarToast(`Productos agregados al pedido${codigo ? ` (venta ${codigo})` : ""}`);
+      }
+
+      reiniciarVentaAdicional();
+      cerrarModal();
+
+      try {
+        await refrescarPedidos();
+      } catch {
+        // La venta ya quedó guardada; un fallo de recarga no la revierte.
+      }
+
+      if (mostrarDetalle && pedidoSeleccionado?.id === String(idPedido)) {
+        try {
+          const actualizado = await obtenerPedido(idPedido);
+          setPedidoSeleccionado(mapearPedidoBackend(actualizado));
+        } catch {
+          // El detalle se actualiza al volver a abrirlo.
+        }
+      }
     } catch (error) {
+      // El modal queda abierto con las filas intactas; las filas vuelven a
+      // consultar las existencias por si el stock cambió.
       mostrarToast(error?.message || "No se pudieron agregar los productos", "error");
+      setVersionStockNuevos((actual) => actual + 1);
+    } finally {
+      guardandoNuevaVentaRef.current = false;
+      setGuardandoNuevaVenta(false);
     }
   };
 
@@ -1365,8 +1449,6 @@ export default function Pedidos({ vendedorId, user }) {
       }
       return;
     }
-
-    cerrarModal();
 
   };
 
@@ -3142,204 +3224,141 @@ export default function Pedidos({ vendedorId, user }) {
                 </span>
               )}
 
-              {modoEdicion ? (formulario.productos.length ===
-                0 ? (
-
-                <div className="pedido-no-products">
-
-                  Sin detalles. Agrega un producto.
-
-                </div>
-
-              ) : (
-
-                <div className="pedido-products-list">
-
-                  {formulario.productos.map(
-                    (producto, index) => (
-
-                      <div
-                        className="pedido-product-edit pedido-registro-linea-edicion"
-                        key={index}
-                      >
-
-                        <div className="pedido-product-edit-head">
-
-                          <span className="pedido-product-edit-number">
-                            Producto #{index + 1}
-                          </span>
-
-                        </div>
-
-
-                        <div className="pedido-product-edit-fields">
-
-                          <div className="pedido-product-edit-field nombre">
-
-                            <label>
-                              NOMBRE
-                            </label>
-
-                            <input
-                              type="text"
-                              value={
-                                producto.nombre
-                              }
-                              placeholder="Nombre del producto"
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "nombre",
-                                  e.target.value.replace(
-                                    /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                                    ""
-                                  )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              CANTIDAD
-                            </label>
-
-                            <input
-                              type="number"
-                              min="1"
-                              value={
-                                producto.cantidad
-                              }
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "cantidad",
-                                  e.target.value.replace(
-                                    /[^0-9]/g,
-                                    ""
-                                  )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              TALLA
-                            </label>
-
-                            <input
-                              type="text"
-                              value={
-                                producto.talla
-                              }
-                              placeholder="Talla"
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "talla",
-                                  e.target.value
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              COLOR
-                            </label>
-
-                            <input
-                              type="text"
-                              value={
-                                producto.color
-                              }
-                              placeholder="Color"
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "color",
-                                  e.target.value.replace(
-                                    /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                                    ""
-                                  )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              PRECIO (COP)
-                            </label>
-
-                            <input
-                              type="number"
-                              min="0"
-                              value={
-                                producto.precio
-                              }
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "precio",
-                                  e.target.value
-                                    .replace(
-                                      /[^0-9.]/g,
-                                      ""
-                                    )
-                                    .replace(
-                                      /(\..*)\./g,
-                                      "$1"
-                                    )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          {!soloEstadoEditable && (
-                            <div className="pedido-registro-quitar-wrap">
-                              <button
-                                type="button"
-                                className="pedido-registro-quitar"
-                                title="Quitar producto"
-                                aria-label="Quitar producto"
-                                onClick={() => eliminarProducto(index)}
-                              >
-                                <Trash2 size={17} />
-                              </button>
-                            </div>
-                          )}
-
-                        </div>
-
-                      </div>
-
-                    )
+              {modoEdicion ? (
+                <>
+                  {!pedidoAdmiteAgregar && (
+                    <div className="pedido-registro-aviso">
+                      Este pedido ya no admite agregar productos
+                    </div>
                   )}
 
-                </div>
+                  {/* Productos que ya tiene el pedido: solo lectura */}
+                  {(formulario.productos || []).length === 0 ? (
+                    <div className="pedido-no-products">Este pedido no tiene productos.</div>
+                  ) : (
+                    <div className="pedido-products-list">
+                      {(formulario.productos || []).map((producto, index) => (
+                        <article
+                          className="pedido-product-edit pedido-registro-linea pedido-registro-linea-existente"
+                          key={`existente-${index}`}
+                        >
+                          <div className="pedido-registro-product-thumb" aria-hidden="true">
+                            {producto.imagen ? (
+                              <img src={producto.imagen} alt="" loading="lazy" />
+                            ) : (
+                              <ShoppingBag size={22} />
+                            )}
+                          </div>
+                          <div className="pedido-registro-linea-content">
+                            <div className="pedido-product-edit-head pedido-registro-linea-head">
+                              <span className="pedido-product-edit-number">{producto.nombre}</span>
+                            </div>
+                            <div className="pedido-registro-existente-meta">
+                              <span>Talla: <strong>{producto.talla || "-"}</strong></span>
+                              <span>Color: <strong>{producto.color || "-"}</strong></span>
+                              <span>Cantidad: <strong>{producto.cantidad}</strong></span>
+                              <span>Precio: <strong>{formatearPrecio(Number(producto.precio) || 0)}</strong></span>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
 
-              )) : (
+                  {pedidoAdmiteAgregar && (
+                    <div className="pedido-registro-nuevos">
+                      <div className="pedido-details-header pedido-registro-card-head">
+                        <div className="pedido-registro-card-title">
+                          <Plus size={17} />
+                          <h4>PRODUCTOS AGREGADOS (NUEVA VENTA)</h4>
+                        </div>
+                        <button
+                          type="button"
+                          className="pedido-add-product pedido-registro-add-product"
+                          onClick={agregarProductoNuevo}
+                          disabled={guardandoNuevaVenta}
+                        >
+                          Agregar producto
+                        </button>
+                      </div>
+
+                      {(productosNuevos || []).length > 0 && (
+                        <div className="pedido-products-list">
+                          {(productosNuevos || []).map((producto, index) => (
+                            <FilaProductoPedido
+                              key={producto.id_fila}
+                              producto={producto}
+                              productos={productosNuevos || []}
+                              indice={index}
+                              versionStock={versionStockNuevos}
+                              onChange={(actualizado) => reemplazarProductoNuevo(producto.id_fila, actualizado)}
+                              onRemove={() => eliminarProductoNuevo(producto.id_fila)}
+                              onToast={mostrarToast}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Pago opcional de la nueva venta */}
+                      <div className="pedido-registro-pago-nueva">
+                        <label className="pedido-registro-pago-titulo">PAGO DE LA NUEVA VENTA</label>
+                        <div className="pedido-registro-pago-opciones" role="radiogroup">
+                          {[
+                            ["ninguno", "Sin pago por ahora"],
+                            ["comprobante", "Subir comprobante"],
+                            ["aprobado", "Aprobar pago ahora"]
+                          ].map(([valor, etiqueta]) => (
+                            <label className="pedido-registro-pago-opcion" key={valor}>
+                              <input
+                                type="radio"
+                                name="pago-nueva-venta"
+                                value={valor}
+                                checked={pagoNuevaVenta === valor}
+                                disabled={guardandoNuevaVenta}
+                                onChange={() => setPagoNuevaVenta(valor)}
+                              />
+                              <span>{etiqueta}</span>
+                            </label>
+                          ))}
+                        </div>
+
+                        {pagoNuevaVenta === "comprobante" && (
+                          <div className="pedido-form-group">
+                            <label htmlFor="pedido-nueva-venta-comprobante">COMPROBANTE</label>
+                            <input
+                              id="pedido-nueva-venta-comprobante"
+                              type="file"
+                              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                              disabled={guardandoNuevaVenta}
+                              onChange={seleccionarArchivoNuevaVenta}
+                            />
+                            <small className="pedido-registro-nota">JPEG, PNG, WEBP o PDF; máximo 2 MB.</small>
+                            {errorArchivoNuevaVenta && (
+                              <span className="error-text">{errorArchivoNuevaVenta}</span>
+                            )}
+                          </div>
+                        )}
+
+                        {pagoNuevaVenta === "aprobado" && (
+                          <div className="pedido-form-group">
+                            <label htmlFor="pedido-nueva-venta-metodo">MÉTODO DE PAGO</label>
+                            <select
+                              id="pedido-nueva-venta-metodo"
+                              value={metodoPagoNuevaVenta}
+                              disabled={guardandoNuevaVenta}
+                              onChange={(e) => setMetodoPagoNuevaVenta(e.target.value)}
+                            >
+                              {METODOS_PAGO_NUEVA_VENTA.map((metodo) => (
+                                <option key={metodo} value={metodo}>{metodo}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
                 <div className="pedido-products-list">
                   {formulario.productos.length === 0 ? (
                     <div className="pedido-no-products">Sin detalles. Agrega un producto.</div>
@@ -3366,6 +3385,23 @@ export default function Pedidos({ vendedorId, user }) {
               </section>
 
 
+              {modoEdicion ? (
+              <aside className="pedido-registro-card pedido-registro-resumen">
+                <div className="pedido-registro-card-title pedido-registro-resumen-title">
+                  <FileText size={17} />
+                  <h4>Resumen</h4>
+                </div>
+                <div className="pedido-registro-resumen-rows">
+                  <div><span>Total del pedido</span><strong>{formatearPrecio(totalPedidoEditado)}</strong></div>
+                  <div><span>Nueva venta (productos agregados)</span><strong>{formatearPrecio(valorNuevaVenta)}</strong></div>
+                </div>
+                <div className="pedido-registro-total">
+                  <span>VALOR DE LA NUEVA VENTA</span>
+                  <strong>{formatearPrecio(valorNuevaVenta)}</strong>
+                </div>
+                <small className="pedido-registro-nota">Estos productos forman una venta nueva enlazada a este pedido; el total del pedido no cambia.</small>
+              </aside>
+              ) : (
               <aside className="pedido-registro-card pedido-registro-resumen">
                 <div className="pedido-registro-card-title pedido-registro-resumen-title">
                   <FileText size={17} />
@@ -3386,6 +3422,7 @@ export default function Pedidos({ vendedorId, user }) {
                 </div>
                 <small className="pedido-registro-nota">IVA referencial incluido en el precio; no se suma otra vez al total.</small>
               </aside>
+              )}
               </div>
 
 
@@ -3400,25 +3437,35 @@ export default function Pedidos({ vendedorId, user }) {
                 type="button"
                 className="pedido-cancel-button pedido-registro-cancel-button"
                 onClick={cerrarModal}
+                disabled={modoEdicion && guardandoNuevaVenta}
               >
 
-                Cancelar
+                {modoEdicion && !pedidoAdmiteAgregar ? "Cerrar" : "Cancelar"}
 
               </button>
 
 
-              <button
-                type="button"
-                className="pedido-create-button pedido-registro-create-button"
-                onClick={modoEdicion ? agregarProductosEdit : guardarPedido}
-                disabled={modoEdicion ? productosNuevos.length === 0 : !productosValidos}
-              >
-
-                {modoEdicion
-                  ? "Agregar productos"
-                  : "Crear pedido"}
-
-              </button>
+              {modoEdicion ? (
+                pedidoAdmiteAgregar && (
+                  <button
+                    type="button"
+                    className="pedido-create-button pedido-registro-create-button"
+                    onClick={agregarProductosEdit}
+                    disabled={!puedeGuardarNuevaVenta}
+                  >
+                    {guardandoNuevaVenta ? "Guardando…" : "Agregar productos"}
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  className="pedido-create-button pedido-registro-create-button"
+                  onClick={guardarPedido}
+                  disabled={!productosValidos}
+                >
+                  Crear pedido
+                </button>
+              )}
 
             </div>
 

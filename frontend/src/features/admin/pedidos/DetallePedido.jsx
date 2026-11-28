@@ -250,6 +250,87 @@ export default function DetallePedido({
             })}
           </div>
 
+          {/* Ventas adicionales enlazadas (productos agregados después).
+              Solo informativo: no cambia total, abonado ni saldo del pedido. */}
+          {(pedidoSeleccionado.ventasAdicionales || []).length > 0 && (
+            <div className="detalle-ventas-adicionales">
+              {(pedidoSeleccionado.ventasAdicionales || []).map((venta) => {
+                const pagada = venta.estadoPago === "Pagada";
+                const anulada = venta.estado === "Anulada";
+                return (
+                  <div className="detalle-venta-adicional" key={venta.idVenta}>
+                    <div className="detalle-venta-adicional-head">
+                      <span className="detalle-venta-adicional-tag">
+                        Agregado · {venta.codigo}
+                      </span>
+                      <span className="detalle-venta-adicional-valor">
+                        {formatearPrecio(venta.total)}
+                        <span
+                          className={`detalle-venta-adicional-estado ${
+                            anulada ? "anulada" : pagada ? "pagada" : "pendiente"
+                          }`}
+                        >
+                          {anulada ? "Anulada" : pagada ? "Pagada" : "Pendiente"}
+                        </span>
+                      </span>
+                    </div>
+                    {venta.tieneComprobantePendiente && !pagada && !anulada && (
+                      <div className="detalle-venta-adicional-aviso">
+                        Comprobante pendiente de revisión
+                      </div>
+                    )}
+                    <div className="detalle-products">
+                      {(venta.productos || []).map((producto, index) => (
+                        <div className="detalle-product-card" key={index}>
+                          <div className="detalle-product-main">
+                            <strong className="detalle-product-name">
+                              {producto.nombre}
+                            </strong>
+                            <span className="detalle-product-meta">
+                              Cantidad: {producto.cantidad}
+                              {producto.talla ? ` • Talla: ${producto.talla}` : ""}
+                              {" • "}Color: {producto.color}
+                            </span>
+                            <span className="detalle-product-price">
+                              Precio unitario: {formatearPrecio(producto.precio)}
+                            </span>
+                          </div>
+                          <div className="detalle-product-subtotal">
+                            <span className="detalle-product-subtotal-label">
+                              Subtotal
+                            </span>
+                            <strong className="detalle-product-subtotal-value">
+                              {formatearPrecio(
+                                Number(producto.precio) * Number(producto.cantidad)
+                              )}
+                            </strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div className="detalle-ventas-adicionales-totales">
+                <div>
+                  <span>Ventas adicionales</span>
+                  <strong>
+                    {formatearPrecio(
+                      (pedidoSeleccionado.ventasAdicionales || [])
+                        .filter((venta) => venta.estado !== "Anulada")
+                        .reduce((suma, venta) => suma + (Number(venta.total) || 0), 0)
+                    )}
+                  </strong>
+                </div>
+                <div>
+                  <span>Total general</span>
+                  <strong>{formatearPrecio(pedidoSeleccionado.totalGeneral ?? pedidoSeleccionado.total)}</strong>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Historial de abonos */}
           <div className="detalle-historial-wrap" style={{ marginTop: 16 }}>
             {cargandoPagos ? (

@@ -3230,6 +3230,91 @@
   border-color: var(--admin-gold);
 }
 
+/* Ventas adicionales enlazadas al pedido (solo informativo) */
+.pedido-modal--detalle .detalle-ventas-adicionales {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+.pedido-modal--detalle .detalle-venta-adicional {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pedido-modal--detalle .detalle-venta-adicional-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pedido-modal--detalle .detalle-venta-adicional-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid rgba(153, 101, 21, .24);
+  border-radius: 999px;
+  background: #f7f0dc;
+  color: var(--admin-gold-dark, #996515);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .3px;
+}
+.pedido-modal--detalle .detalle-venta-adicional-valor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.pedido-modal--detalle .detalle-venta-adicional-estado {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.pedido-modal--detalle .detalle-venta-adicional-estado.pagada { background: rgba(16, 185, 129, .12); color: #047857; }
+.pedido-modal--detalle .detalle-venta-adicional-estado.pendiente { background: rgba(245, 158, 11, .14); color: #b45309; }
+.pedido-modal--detalle .detalle-venta-adicional-estado.anulada { background: rgba(239, 68, 68, .12); color: #b91c1c; }
+.pedido-modal--detalle .detalle-venta-adicional-aviso {
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pedido-modal--detalle .detalle-ventas-adicionales-totales {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--detalle-tint);
+  font-size: 13px;
+}
+.pedido-modal--detalle .detalle-ventas-adicionales-totales > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--admin-text-muted);
+}
+.pedido-modal--detalle .detalle-ventas-adicionales-totales strong { color: var(--admin-text); }
+
+.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-tag,
+[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-tag {
+  border-color: rgba(212, 175, 55, .3);
+  background: rgba(212, 175, 55, .12);
+  color: var(--admin-gold, #d4af37);
+}
+.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.pagada,
+[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.pagada { color: #34d399; }
+.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.pendiente,
+.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-aviso,
+[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.pendiente,
+[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-aviso { color: #fbbf24; }
+.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.anulada,
+[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.anulada { color: #f87171; }
+
 /* Responsive */
 @media (max-width: 900px) {
   .pedido-modal-overlay--detalle {

@@ -52,6 +52,9 @@ export default function FilaProductoPedido({
   onChange,
   onRemove,
   onToast,
+  // Opcional: al cambiar, la fila vuelve a consultar las variantes del
+  // producto elegido para refrescar existencias (p. ej. tras un 409).
+  versionStock = 0,
 }) {
   const [consulta, setConsulta] = useState(producto.nombre || "");
   const [resultados, setResultados] = useState([]);
@@ -178,6 +181,21 @@ export default function FilaProductoPedido({
       });
     }
   }, [variantes, talla, color, tieneTalla, tieneColor, producto, reportarCambio]);
+
+  const versionStockInicial = useRef(versionStock);
+  const idProductoActual = producto.id_producto;
+  useEffect(() => {
+    if (versionStock === versionStockInicial.current || !idProductoActual) return undefined;
+    versionStockInicial.current = versionStock;
+    const secuencia = ++secuenciaVariantes.current;
+    obtenerVariantesPanel(idProductoActual)
+      .then((filas) => {
+        if (secuencia !== secuenciaVariantes.current) return;
+        setVariantes(Array.isArray(filas) ? filas : []);
+      })
+      .catch(() => {});
+    return undefined;
+  }, [versionStock, idProductoActual]);
 
   const seleccionarProducto = async (resultado) => {
     const secuencia = ++secuenciaVariantes.current;
@@ -308,7 +326,7 @@ export default function FilaProductoPedido({
   );
   let errorFila = "";
   if (producto.id_variante && filasVariante.length > 1) {
-    errorFila = "Esta variante ya estÃ¡ en otra fila del pedido";
+    errorFila = "Esta variante ya está en otra fila del pedido";
   } else if (
     producto.id_variante &&
     (Number(producto.cantidad) > Number(producto.stock) || cantidadTotalVariante > Number(producto.stock))
@@ -334,7 +352,7 @@ export default function FilaProductoPedido({
           {!producto.id_producto
             ? "Selecciona producto"
             : cargandoVariantes
-              ? "Cargandoâ€¦"
+              ? "Cargando…"
               : aplica
                 ? "Seleccionar"
                 : "No aplica"}
@@ -444,7 +462,7 @@ export default function FilaProductoPedido({
 
       <div className="fila-producto-mensajes" aria-live="polite">
         {producto.id_variante && <small>{Number(producto.stock) || 0} unidades disponibles</small>}
-        {cargandoVariantes && <small>Cargando variantesâ€¦</small>}
+        {cargandoVariantes && <small>Cargando variantes…</small>}
         {error && <span className="error-text">{error}</span>}
         {errorFila && <span className="error-text">{errorFila}</span>}
       </div>

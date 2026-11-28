@@ -1057,10 +1057,29 @@ router.post('/:id/pago/rechazar', requierePrivilegio('Pedidos', 'Cambiar estado'
   }
 })
 
+// Subida de comprobantes: el Cliente sube los de su pedido (y los de sus
+// ventas adicionales). El personal solo puede subir el de una venta adicional
+// (con id_venta) y necesita Pedidos:Actualizar. Va después de multer porque
+// id_venta puede llegar en el cuerpo multipart.
+const autorizarSubidaComprobante = (req, res, next) => {
+  if (req.usuario?.rol === 'Cliente') return next()
+
+  let idVenta
+  try {
+    idVenta = leerIdVentaOpcional(req)
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message, campo: error.campo })
+  }
+  if (idVenta === undefined) {
+    return res.status(403).json({ error: 'No tienes permisos para acceder a este recurso' })
+  }
+  return requierePrivilegio('Pedidos', 'Actualizar')(req, res, next)
+}
+
 router.post(
   '/:id/comprobantes',
-  soloRoles('Cliente'),
   recibirComprobante,
+  autorizarSubidaComprobante,
   async (req, res) => {
     const id = Number.parseInt(req.params.id, 10)
     if (Number.isNaN(id)) {
@@ -1083,7 +1102,8 @@ router.post(
       if (!pedido) {
         throw new ErrorHttp(404, 'Pedido no encontrado')
       }
-      if (pedido.id_usuario !== req.usuario.id) {
+      // El personal ya pasó por autorizarSubidaComprobante (solo con id_venta).
+      if (req.usuario.rol === 'Cliente' && pedido.id_usuario !== req.usuario.id) {
         throw new ErrorHttp(403, 'No tienes permisos para acceder a este recurso')
       }
       if (pedido.estado === ESTADO_CANCELADO) {
