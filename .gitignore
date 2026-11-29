@@ -33,3 +33,14 @@ backend/_*.mjs
 backend/test-*.mjs
 # Cache de Vite
 .vite/
+
+# Build alternativo, archivos subidos y temporales
+build/
+uploads/
+backend/uploads/
+tmp/
+temp/
+*.tmp
+*.temp
+*.swp
+coverage/
