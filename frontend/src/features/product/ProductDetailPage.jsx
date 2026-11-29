@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShoppingBag, Truck, ShieldCheck, Star, Maximize2, X } from "lucide-react";
-import { getColoresUnicos, getTallasDisponibles, getVariantePorTalla, getVarianteBase, getColorStyle, normalizarColorNombre, obtenerFotosDeColor } from '../../shared/utils/catalogo';
+import { getColoresUnicos, getTallasDisponibles, getVariantePorTalla, getVarianteBase, getVarianteDeColor, getColorStyle, normalizarColorNombre, obtenerFotosDeColor } from '../../shared/utils/catalogo';
 import { esAgotado } from '../../shared/components/cart/cantidad';
 import CantidadControl from '../../shared/components/cart/CantidadControl';
 import BotonFavorito from '../../shared/components/favoritos/BotonFavorito';
@@ -41,7 +41,10 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
 
   // Variante real de la talla seleccionada: de aquí salen id, stock,
   // imagen y etiqueta que viajan al carrito.
+  // Siempre del COLOR elegido: getVariantePorTalla podía caer en una
+  // variante de otro color cuando ese color no tenía la talla.
   const varianteSel =
+    getVarianteDeColor(productoColor, colorSeleccionado || product?.color, tallaSel, catalogoCompleto) ||
     (tallaSel != null && getVariantePorTalla(productoColor, tallaSel, catalogoCompleto)) ||
     getVarianteBase(productoColor, catalogoCompleto) ||
     product;

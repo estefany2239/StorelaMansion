@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  ArrowLeft,
+  AlertCircle,
   Eye,
   EyeOff,
   KeyRound,
@@ -8,10 +8,7 @@ import {
 } from "lucide-react";
 
 import { cambiarContrasena } from "../../../shared/services/api";
-
-import "./Login.css";
-
-const authBg = new URL("../../../assets/img/img.png", import.meta.url).href;
+import AuthLayout from "../../../shared/components/auth/AuthLayout";
 
 // Pantalla "Establecer nueva contraseña". Se muestra después de iniciar
 // sesión con la contraseña temporal de una invitación (el backend marca
@@ -57,99 +54,106 @@ export default function CambiarContrasena({
     }
   };
 
+  const botonOjo = (
+    <button
+      type="button"
+      className="auth-ui__ojo"
+      onClick={() => setVerContrasenas(!verContrasenas)}
+      aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+      aria-pressed={verContrasenas}
+    >
+      {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
+    </button>
+  );
+
   return (
-    <div className="auth-page" style={{ backgroundImage: `url(${authBg})` }}>
-      <div className="auth-overlay" />
+    <AuthLayout
+      titulo="Establecer nueva contraseña"
+      subtitulo={`Hola ${usuario?.nombre ?? ""}. Usa tu contraseña temporal para crear una contraseña propia y completar tu activación.`}
+      onVolver={onCancelar}
+      textoVolver="Cerrar sesión"
+    >
+      <form onSubmit={handleSubmit} className="auth-ui__form">
+        {/* Asocia la nueva contraseña con la cuenta en el gestor de
+            contraseñas del navegador. */}
+        {usuario?.correo && (
+          <input
+            type="email"
+            name="username"
+            autoComplete="username"
+            value={usuario.correo}
+            readOnly
+            hidden
+          />
+        )}
 
-      <button className="auth__back-btn" onClick={onCancelar}>
-        <ArrowLeft size={18} />
-        Cerrar sesión
-      </button>
-
-      <div className="auth-container">
-        <div className="auth-card">
-
-          <div className="auth__brand">
-            <h1 className="auth__logo">LA MANSI<span className="auth__logo-accent">ÓN</span></h1>
-            <span className="auth__subtitle">STORE</span>
+        <div className="auth-ui__campo">
+          <label htmlFor="cambiar-actual">Contraseña temporal</label>
+          <div className="auth-ui__input auth-ui__input--pw">
+            <KeyRound size={18} className="auth-ui__icono" aria-hidden="true" />
+            <input
+              id="cambiar-actual"
+              name="current-password"
+              type={verContrasenas ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Contraseña que recibiste"
+              value={contrasenaActual}
+              onChange={(e) => setContrasenaActual(e.target.value)}
+              required
+            />
           </div>
-
-          <div className="auth__header">
-            <div className="auth__icon-wrapper">
-              <KeyRound size={20} className="auth__gold-icon" />
-            </div>
-            <h2>Establecer nueva contraseña</h2>
-            <p>
-              Hola {usuario?.nombre}. Usa tu contraseña temporal para crear
-              una contraseña propia y completar tu activación.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="auth__form">
-
-            <div className="auth-field">
-              <label>CONTRASEÑA TEMPORAL</label>
-              <div className="auth-input-wrap">
-                <KeyRound size={16} className="auth-input-icon" />
-                <input
-                  type={verContrasenas ? "text" : "password"}
-                  placeholder="Contraseña que recibiste"
-                  value={contrasenaActual}
-                  onChange={(e) => setContrasenaActual(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="auth-field">
-              <label>NUEVA CONTRASEÑA</label>
-              <div className="auth-input-wrap">
-                <KeyRound size={16} className="auth-input-icon" />
-                <input
-                  type={verContrasenas ? "text" : "password"}
-                  placeholder="Mínimo 8 caracteres"
-                  value={contrasenaNueva}
-                  onChange={(e) => setContrasenaNueva(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-toggle-pw"
-                  onClick={() => setVerContrasenas(!verContrasenas)}
-                >
-                  {verContrasenas ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="auth-field">
-              <label>CONFIRMAR NUEVA CONTRASEÑA</label>
-              <div className="auth-input-wrap">
-                <KeyRound size={16} className="auth-input-icon" />
-                <input
-                  type={verContrasenas ? "text" : "password"}
-                  placeholder="Repite la nueva contraseña"
-                  value={confirmacion}
-                  onChange={(e) => setConfirmacion(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            {error && <div className="auth-error">{error}</div>}
-
-            <button
-              type="submit"
-              className="auth-submit-btn"
-              disabled={enviando}
-            >
-              {enviando ? "Guardando..." : "Guardar contraseña"} <ArrowRight size={18} />
-            </button>
-
-          </form>
-
         </div>
-      </div>
-    </div>
+
+        <div className="auth-ui__campo">
+          <label htmlFor="cambiar-nueva">Nueva contraseña</label>
+          <div className="auth-ui__input auth-ui__input--pw">
+            <KeyRound size={18} className="auth-ui__icono" aria-hidden="true" />
+            <input
+              id="cambiar-nueva"
+              name="new-password"
+              type={verContrasenas ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+              value={contrasenaNueva}
+              onChange={(e) => setContrasenaNueva(e.target.value)}
+              required
+            />
+            {botonOjo}
+          </div>
+        </div>
+
+        <div className="auth-ui__campo">
+          <label htmlFor="cambiar-confirmar">Confirmar nueva contraseña</label>
+          <div className="auth-ui__input auth-ui__input--pw">
+            <KeyRound size={18} className="auth-ui__icono" aria-hidden="true" />
+            <input
+              id="cambiar-confirmar"
+              name="confirm-password"
+              type={verContrasenas ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="Repite la nueva contraseña"
+              value={confirmacion}
+              onChange={(e) => setConfirmacion(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        {error && (
+          <div className="auth-ui__error" role="alert">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          className="auth-ui__enviar"
+          disabled={enviando}
+        >
+          {enviando ? "Guardando..." : "Guardar contraseña"} <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

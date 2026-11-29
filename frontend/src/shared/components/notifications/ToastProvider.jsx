@@ -29,9 +29,13 @@ export function ToastProvider({ children }) {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
-  const notify = useCallback((message, type = "info") => {
+  // opciones.duracion (ms) permite avisos breves (p. ej. "Agregado al
+  // carrito"); sin ella se usa la duración de siempre.
+  const notify = useCallback((message, type = "info", opciones = {}) => {
     const id = (idRef.current += 1);
-    setToasts((prev) => [...prev, { id, message, type }]);
+    const duracion =
+      Number(opciones?.duracion) > 0 ? Number(opciones.duracion) : DURACION;
+    setToasts((prev) => [...prev, { id, message, type, duracion }]);
     return id;
   }, []);
 
@@ -51,12 +55,12 @@ export function ToastProvider({ children }) {
 }
 
 function Toast({ toast, onClose }) {
-  const { id, message, type } = toast;
+  const { id, message, type, duracion = DURACION } = toast;
 
   useEffect(() => {
-    const temporizador = setTimeout(() => onClose(id), DURACION);
+    const temporizador = setTimeout(() => onClose(id), duracion);
     return () => clearTimeout(temporizador);
-  }, [id, onClose]);
+  }, [id, onClose, duracion]);
 
   const Icono =
     type === "success" ? CheckCircle2 : type === "error" ? AlertTriangle : Info;

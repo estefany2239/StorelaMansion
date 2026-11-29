@@ -359,6 +359,24 @@ export async function crearPedido(pedido) {
   return procesarRespuesta(respuesta, 'No se pudo crear el pedido')
 }
 
+// Tarifa de envío para el checkout (pública). Solo informativa: el backend
+// recalcula el envío al crear el pedido.
+export async function obtenerTarifaEnvio({ departamento, ciudad, subtotal }, { signal } = {}) {
+  const params = new URLSearchParams({
+    departamento: String(departamento || ''),
+    ciudad: String(ciudad || ''),
+    subtotal: String(Number(subtotal) || 0)
+  })
+  let respuesta
+  try {
+    respuesta = await fetch(`${API_URL}/api/envio/tarifa?${params.toString()}`, { signal })
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    throw new Error('No se pudo conectar con el servidor', { cause: error })
+  }
+  return procesarRespuesta(respuesta, 'No se pudo calcular el costo de envío')
+}
+
 export async function obtenerMisPedidos() {
   const respuesta = await fetch(`${API_URL}/api/pedidos/mis`, {
     headers: authHeaders()
@@ -463,6 +481,39 @@ export async function aprobarComprobantePedido(id, idComprobante) {
     {
       metodo: 'POST',
       mensajeError: 'No se pudo aprobar el comprobante'
+    }
+  )
+}
+
+// Pago válido pero incompleto: registra el monto recibido y deja el
+// comprobante en 'Parcial' (el cliente sube un complemento).
+export async function aprobarParcialComprobantePedido(id, idComprobante, monto, nota) {
+  return peticionAdmin(
+    `/api/pedidos/${id}/comprobantes/${idComprobante}/aprobar-parcial`,
+    {
+      metodo: 'POST',
+      cuerpo: { monto, nota },
+      mensajeError: 'No se pudo aprobar parcialmente el comprobante'
+    }
+  )
+}
+
+// Comprobante que no se puede validar: queda en 'Corrección solicitada' con
+// su motivo y el cliente sube uno nuevo. Con registrarAbono = true registra
+// además un abono por el monto recibido.
+export async function solicitarCorreccionComprobantePedido(
+  id,
+  idComprobante,
+  { motivo, registrarAbono = false, monto = null }
+) {
+  return peticionAdmin(
+    `/api/pedidos/${id}/comprobantes/${idComprobante}/solicitar-correccion`,
+    {
+      metodo: 'POST',
+      cuerpo: registrarAbono
+        ? { motivo, registrar_abono: true, monto }
+        : { motivo, registrar_abono: false },
+      mensajeError: 'No se pudo solicitar la corrección del comprobante'
     }
   )
 }

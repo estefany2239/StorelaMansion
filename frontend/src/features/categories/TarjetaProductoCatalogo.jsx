@@ -15,6 +15,7 @@ import {
   getTallasDisponibles,
   getVariantePorTalla,
   getVarianteBase,
+  getVarianteDeColor,
   getVariantesPorColor,
   normalizarColorNombre,
   obtenerFotosDeColor,
@@ -52,7 +53,11 @@ export default function TarjetaProductoCatalogo({
   const variantesColor = getVariantesPorColor(product, catalogo).filter(
     (variante) => normalizarColorNombre(variante.color) === normalizarColorNombre(colorSeleccionado)
   );
-  const varianteBaseColor = getVarianteBase(productoColor, catalogo) || product;
+  // Variante del color elegido (nunca la primera de otro color).
+  const varianteBaseColor =
+    getVarianteDeColor(product, colorSeleccionado, null, catalogo) ||
+    getVarianteBase(productoColor, catalogo) ||
+    product;
 
   // Tallas reales del grupoId: si hay más de una se muestra el selector
   const tallas = getTallasDisponibles(productoColor, catalogo);
@@ -70,7 +75,9 @@ export default function TarjetaProductoCatalogo({
     // Se agrega la fila real de esa talla/color (id_variante
     // y stock verdaderos), no solo la etiqueta de la talla.
     const variante =
-      getVariantePorTalla(productoColor, size, catalogo) || varianteBaseColor;
+      getVarianteDeColor(product, colorSeleccionado, size, catalogo) ||
+      getVariantePorTalla(productoColor, size, catalogo) ||
+      varianteBaseColor;
     addToCart({ ...variante, size: variante.size || size });
   };
 

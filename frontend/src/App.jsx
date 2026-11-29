@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ArrowLeft, ArrowRight, Lock, Trash2 } from "lucide-react";
 
 import SplashScreen from "./shared/components/splash/SplashScreen";
+import { debeMostrarSplash } from "./shared/components/splash/splashSesion";
 
 import NavbarCategoria from "./features/categories/NavbarCategoria";
 import Landing from "./public/Landing";
@@ -30,7 +31,7 @@ import PaginaCategoria from "./features/categories/PaginaCategoria";
 import TodosProductosView from "./features/categories/TodosProductosView";
 import ProductDetailPage from "./features/product/ProductDetailPage";
 import { useCatalogo, refrescarCatalogo, suscribirCatalogo } from "./shared/hooks/useCatalogo";
-import { buscarVariantePorId, getVarianteBase, tallaVisible } from "./shared/utils/catalogo";
+import { buscarVariantePorId, datosVisualesVariante, getVarianteBase, tallaVisible } from "./shared/utils/catalogo";
 import { claveCategoria, obtenerPublicoDirecto } from "./features/categories/categoriasConfig";
 import { obtenerPerfil } from "./shared/services/api";
 import FavoritosProvider from "./shared/hooks/FavoritosProvider";
@@ -40,6 +41,7 @@ import MisPedidos from "./features/store/pages/MisPedidos";
 import MisFavoritos from "./features/store/pages/MisFavoritos";
 import Configuracion from "./features/store/pages/Configuracion";
 import CompraExitosa from "./features/store/pages/CompraExitosa";
+import TerminosCondiciones from "./features/store/pages/TerminosCondiciones";
 import {
   pedidosClienteIniciales,
   pedidosDeCliente
@@ -62,6 +64,9 @@ const obtenerPrecio = (precio) => {
 };
 
 const formatoPrecio = (valor) => `$${valor.toLocaleString("es-CO")} COP`;
+
+// Ruta pública de la página de Términos y Condiciones.
+const RUTA_TERMINOS = "/terminos-y-condiciones";
 
 // Resuelve un "destacado" del home a un producto real del catálogo (base de
 // datos): la lógica vive en shared/utils/destacados.js y también la usa
@@ -91,7 +96,7 @@ export default function App() {
   const notify = useNotify();
 
   // Catálogo real (base de datos) reutilizado por destacados y catálogo.
-  const { catalogo } = useCatalogo();
+  const { catalogo, cargando: cargandoCatalogo } = useCatalogo();
 
   // Categorías reales (GET /api/categorias con respaldo local): la landing
   // nueva solo envía el nombre de la categoría; aquí se resuelve al objeto
@@ -113,11 +118,25 @@ export default function App() {
       return "login";
     }
 
+    // Ruta pública /terminos-y-condiciones (no requiere sesión).
+    if (window.location.pathname.replace(/\/+$/, "") === RUTA_TERMINOS) {
+      return "terminos";
+    }
+
     const guardado = cargarUsuarioSesion();
     if (guardado?.cambioContrasena) return "cambiar-contrasena";
     return guardado && tieneAccesoPanel(guardado) ? "admin" : "home";
   });
   const [selectedCategory, setSelectedCategory] = useState(null);
+
+  // La URL refleja la página de términos: al salir de ella se vuelve a "/"
+  // para que recargar no reabra los términos.
+  useEffect(() => {
+    const enTerminos = window.location.pathname.replace(/\/+$/, "") === RUTA_TERMINOS;
+    if (currentView !== "terminos" && enTerminos) {
+      window.history.replaceState({}, "", "/");
+    }
+  }, [currentView]);
 
   // Género con el que se abre CategoryProductsView al pulsar
   // "Ver productos" en una tarjeta de la plantilla de categoría.
@@ -131,26 +150,15 @@ export default function App() {
   // SPLASH SCREEN
   // ==========================================
 
-  const [mostrarSplash, setMostrarSplash] = useState(true);
+  // Solo al entrar por primera vez en la sesión a la tienda pública
+  // ("home"): nunca en el panel (sesión con permisos), ni en
+  // /terminos-y-condiciones, el login por enlace o el cambio de
+  // contraseña, ni al navegar dentro de la tienda (se decide una vez).
+  const [mostrarSplash, setMostrarSplash] = useState(
+    () => currentView === "home" && debeMostrarSplash()
+  );
 
-  const [splashSaliendo, setSplashSaliendo] = useState(false);
-
-  useEffect(() => {
-
-    const salir = setTimeout(() => {
-      setSplashSaliendo(true);
-    }, 2200);
-
-    const retirar = setTimeout(() => {
-      setMostrarSplash(false);
-    }, 2800);
-
-    return () => {
-      clearTimeout(salir);
-      clearTimeout(retirar);
-    };
-
-  }, []);
+  const retirarSplash = useCallback(() => setMostrarSplash(false), []);
 
 
   // ==========================================
@@ -309,14 +317,18 @@ export default function App() {
             : null;
         const quantity = cantidadParaCarrito(cantidadAcumulada, stock);
         const talla = tallaVisible(variante.size ?? item.size);
+        // Color, hex y foto de ESTA variante (no la foto principal del
+        // producto, que es la que trae variante.image).
+        const visual = datosVisualesVariante(variante);
 
         const actualizado = {
           ...(previa || item),
           id: variante.id ?? idVariante,
           id_variante: variante.id_variante ?? variante.id ?? idVariante,
           name: variante.name || item.name,
-          color: variante.color || item.color || "",
-          image: variante.image || item.image,
+          color: visual.color || item.color || "",
+          color_hex: visual.color_hex || item.color_hex || "",
+          image: visual.image || item.image,
           price: variante.price || item.price,
           stock,
           quantity,
@@ -344,6 +356,7 @@ export default function App() {
             linea.stock !== original.stock ||
             (linea.size || "") !== (original.size || "") ||
             (linea.color || "") !== (original.color || "") ||
+            (linea.color_hex || "") !== (original.color_hex || "") ||
             linea.name !== original.name ||
             linea.image !== original.image ||
             linea.price !== original.price
@@ -626,11 +639,22 @@ export default function App() {
 
     const idVariante = base.id_variante ?? base.id;
     const talla = tallaVisible(base.size);
+    // Cada línea guarda el color, el hex y la foto de la variante elegida
+    // (antes se guardaba variante.image, que es la foto principal del
+    // producto, y el circulito usaba el NOMBRE del color como CSS).
+    const visual = datosVisualesVariante(base, product);
+    // No se guardan en localStorage las galerías completas del producto.
+    const resto = { ...base };
+    delete resto.variantes;
+    delete resto.imagenes;
+    delete resto.imagenes_por_color;
     const linea = {
-      ...base,
+      ...resto,
       id: base.id ?? idVariante,
       id_variante: idVariante,
-      color: base.color || "",
+      color: visual.color,
+      color_hex: visual.color_hex,
+      image: visual.image || base.image || "",
     };
 
     if (talla) linea.size = talla;
@@ -680,6 +704,7 @@ export default function App() {
           id_variante: idVariante,
           name: linea.name || item.name,
           color: linea.color || item.color || "",
+          color_hex: linea.color_hex || item.color_hex || "",
           image: linea.image || item.image,
           price: linea.price || item.price,
           stock: hayStock(linea.stock)
@@ -776,7 +801,15 @@ export default function App() {
     // (addToCart ya avisó con el toast).
     if (!addToCart(product)) return;
 
-    setIsCartOpen(true);
+    // El carrito NO se abre solo: se avisa con un toast breve y el contador
+    // del ícono se actualiza. El cliente lo abre desde el ícono.
+    notify(
+      product?.name
+        ? `Agregado al carrito: ${product.name}`
+        : "Agregado al carrito",
+      "success",
+      { duracion: 2000 }
+    );
 
     // Pide el stock otra vez al backend: si cambió, el efecto de
     // sincronización recorta cantidades y avisa qué producto cambió.
@@ -1036,7 +1069,8 @@ export default function App() {
       {mostrarSplash && (
 
         <SplashScreen
-          saliendo={splashSaliendo}
+          listo={!cargandoCatalogo}
+          onTerminar={retirarSplash}
         />
 
       )}
@@ -1248,6 +1282,30 @@ export default function App() {
           addToCart={handleAddToCart}
         />
 
+      )}
+
+
+      {/* ======================================
+          TÉRMINOS Y CONDICIONES (PÚBLICO)
+      ====================================== */}
+
+      {currentView === "terminos" && (
+        <TerminosCondiciones
+          tema={theme === "dark" ? "oscuro" : "claro"}
+          user={user}
+          onAlternarTema={toggleTheme}
+          onIrALogin={irALogin}
+          onNavigate={(vista) => setCurrentView(vista)}
+          onLogout={() => { notify("Sesión cerrada", "success"); handleLogout(); }}
+          onNavigateSection={irASeccion}
+          onVerCategoria={handleVerCategoria}
+          cartCount={cantidadCarrito}
+          onCartClick={() => setIsCartOpen(true)}
+          onIrATienda={() => {
+            setCurrentView("home");
+            window.scrollTo({ top: 0 });
+          }}
+        />
       )}
 
 

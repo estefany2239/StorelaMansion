@@ -44,6 +44,10 @@ const adaptarVariante = (p) => {
     gender: p.genero,
     size: tallaVisible(p.talla),
     color: p.color || '',
+    // Hex real del color (tabla color) y foto propia de la variante: el
+    // carrito los usa para mostrar el circulito y la foto de ESTA variante.
+    codigo_hex: p.codigo_hex || '',
+    imagen_variante: p.imagen_variante ? urlImagen(p.imagen_variante) : '',
     // Stock real de la variante (producto_variante.stock). Viaja en el
     // producto y se copia a cada línea del carrito para respetar el tope.
     // Sin dato (null/undefined/vacío) queda null y no se aplica tope local.

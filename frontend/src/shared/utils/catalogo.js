@@ -485,6 +485,75 @@ export const buscarVariantePorId = (catalogo, idVariante) => {
   return null;
 };
 
+// 11b. Variante EXACTA de un color (y talla, si aplica). A diferencia de
+//      getVariantePorTalla nunca cae en una variante de OTRO color: si el
+//      color elegido no tiene esa talla devuelve la primera variante de ese
+//      color. Devuelve null solo si el color no existe en el producto.
+export const getVarianteDeColor = (producto, color, talla, catalogoCompleto) => {
+  if (!producto) return null;
+  const clave = normalizarColorNombre(color);
+  const variantes = variantesDe(producto, catalogoCompleto).filter(Boolean);
+  const delColor = clave
+    ? variantes.filter((item) => normalizarColorNombre(item.color) === clave)
+    : variantes;
+  if (delColor.length === 0) return null;
+
+  const objetivo = tallaVisible(talla);
+  if (objetivo) {
+    const exacta = delColor.find(
+      (item) => normalizarTalla(tallaVisible(item.size)) === normalizarTalla(objetivo)
+    );
+    if (exacta) return exacta;
+  }
+  return delColor.find((item) => !tallaVisible(item.size)) || delColor[0];
+};
+
+const HEX_VALIDO = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+// Hex de un color: el codigo_hex real de la tabla color si es válido; si
+// no, el de la paleta de apoyo por nombre.
+export const hexDeColor = (nombre, codigoHex) => {
+  const hex = String(codigoHex || '').trim();
+  if (HEX_VALIDO.test(hex)) return hex;
+  if (HEX_VALIDO.test(`#${hex}`)) return `#${hex}`;
+  return getColorHex(nombre);
+};
+
+// Estilo del circulito de color de una línea del carrito. Tolera líneas
+// viejas de localStorage sin color_hex (usa el nombre).
+export const estiloColorLinea = (linea) => {
+  const hex = String(linea?.color_hex || '').trim();
+  if (HEX_VALIDO.test(hex)) return { backgroundColor: hex };
+  return getColorStyle(linea?.color);
+};
+
+// Datos visuales que guarda una línea del carrito para ESA variante: nombre
+// del color, su hex y su foto (galería del color -> imagen propia de la
+// variante -> imagen principal del producto).
+export const datosVisualesVariante = (variante, grupo = null) => {
+  const color = String(variante?.color || '').trim();
+  const fuenteFotos = variante?.imagenes_por_color ? variante : grupo || variante;
+  const fotoColor = color
+    ? obtenerFotosDeColor(
+        { ...fuenteFotos, imagenes: [], imagen: '' },
+        color,
+        { optimizarCloudinary: false }
+      )[0]
+    : '';
+  const image =
+    fotoColor ||
+    variante?.imagen_variante ||
+    variante?.image ||
+    variante?.imagen ||
+    grupo?.image ||
+    '';
+  return {
+    color,
+    color_hex: color ? hexDeColor(color, variante?.codigo_hex) : '',
+    image,
+  };
+};
+
 // 12. Stock de un producto agrupado: suma las variantes. Si alguna no
 //     informa stock se deja en null para no bloquear la compra por error.
 export const stockProducto = (producto) => {
