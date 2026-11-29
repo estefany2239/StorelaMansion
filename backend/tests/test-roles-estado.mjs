@@ -2,8 +2,8 @@
 //
 // Comprobaciones:
 //   1) Rol temporal: se crea, se desactiva y se reactiva (interruptor operativo)
-//   2) Administrador y Cliente: PATCH /estado -> 403 (rol del sistema)
-//   3) Administrador y Cliente: DELETE -> 403 (rol del sistema)
+//   2) Administrador: PATCH /estado -> 409 (acceso total); Cliente -> 403
+//   3) Administrador: DELETE -> 409 (acceso total); Cliente -> 403
 //   4) Administrador y Cliente: su estado sigue Activo tras los intentos
 //   5) Vendedor: PATCH /estado (Activo) -> distinto de 403 (sigue operativo)
 //   6) Login: usuario temporal de administrador -> 200; clave errónea -> 401;
@@ -164,8 +164,8 @@ const main = async () => {
     body: { estado: 'Inactivo' },
   })
   comprobar(
-    '2b) Desactivar Administrador -> 403',
-    rAdmin.status === 403 && String(rAdmin.data?.error || '').includes('no se puede desactivar'),
+    '2b) Desactivar Administrador -> 409 (acceso total)',
+    rAdmin.status === 409 && String(rAdmin.data?.error || '').includes('acceso total'),
     `status=${rAdmin.status} ${rAdmin.data?.error || ''}`
   )
 
@@ -181,8 +181,8 @@ const main = async () => {
 
   const dAdmin = await pedir('DELETE', `/admin/roles/${adminRol.id}`, { token: admin.token })
   comprobar(
-    '3a) Eliminar Administrador -> 403',
-    dAdmin.status === 403 && String(dAdmin.data?.error || '').includes('no se puede eliminar'),
+    '3a) Eliminar Administrador -> 409 (acceso total)',
+    dAdmin.status === 409 && String(dAdmin.data?.error || '').includes('acceso total'),
     `status=${dAdmin.status} ${dAdmin.data?.error || ''}`
   )
 

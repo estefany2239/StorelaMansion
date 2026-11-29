@@ -72,13 +72,13 @@ const TARJETAS_ESTANDAR = [
 // usan como respaldo provisional la foto del banner (config.foto/per.jpeg).
 const TARJETAS_PERFUMES = [
   {
-    publico: "hombre",
+    publico: "masculino",
     etiqueta: "Perfumes masculinos",
     descripcion: "Fragancias con carácter para él.",
     foto: perfumeImg
   },
   {
-    publico: "mujer",
+    publico: "femenino",
     etiqueta: "Perfumes femeninos",
     descripcion: "Fragancias elegantes para ella.",
     foto: perfumeImg
@@ -89,13 +89,13 @@ const TARJETAS_PERFUMES = [
 // Solo se ajustan los textos de etiqueta y descripción.
 const TARJETAS_RELOJES = [
   {
-    publico: "hombre",
+    publico: "masculino",
     etiqueta: "Relojes masculinos",
     descripcion: "Relojes con presencia para él.",
     foto: modaMasculinaImg
   },
   {
-    publico: "mujer",
+    publico: "femenino",
     etiqueta: "Relojes femeninos",
     descripcion: "Relojes con estilo para ella.",
     foto: modaFemeninaImg

@@ -259,14 +259,24 @@ export const TIPOS_COMPROBANTE_PERMITIDOS = [
 export const ETIQUETAS_ESTADO_COMPROBANTE = {
   Pendiente: "Pendiente de revisión",
   Aprobado: "Aprobado",
-  Rechazado: "Rechazado"
+  Rechazado: "Rechazado",
+  Parcial: "Pago parcial",
+  "Corrección solicitada": "Corrección solicitada"
 };
 
 export const CLASES_ESTADO_COMPROBANTE = {
   Pendiente: "pendiente",
   Aprobado: "confirmado",
-  Rechazado: "rechazado"
+  Rechazado: "rechazado",
+  Parcial: "pendiente",
+  "Corrección solicitada": "correccion"
 };
+
+export const ESTADO_CORRECCION = "Corrección solicitada";
+
+// Estados del pedido en los que se acepta el complemento de un pago parcial
+// (mismo criterio que el backend).
+const ESTADOS_COMPLEMENTO = ["Registrado", "En preparación", "Despachado"];
 
 export const validarComprobante = (archivo) => {
   if (!archivo) return "Selecciona un comprobante.";
@@ -289,6 +299,8 @@ export const normalizarComprobante = (comprobante = {}) => ({
   estado: comprobante.estado || "",
   intento: Number(comprobante.intento) || 0,
   motivoRechazo: comprobante.motivo_rechazo || "",
+  montoAprobado: Number(comprobante.monto_aprobado) || 0,
+  notaRevision: comprobante.nota_revision || "",
   fechaCarga: comprobante.fecha_carga || "",
   fechaRevision: comprobante.fecha_revision || "",
   nombreOriginal: comprobante.nombre_original || "",
@@ -313,11 +325,24 @@ export const normalizarHistorialComprobantes = (historial) => {
 };
 
 export const permiteNuevoComprobante = (estadoBackend, historial) => {
-  if (estadoBackend !== "Registrado") return false;
-
   const lista = Array.isArray(historial) ? historial : [];
   const ultimo = lista[0];
-  if (!ultimo || ultimo.estado !== "Rechazado") return false;
+  if (!ultimo) return false;
+
+  // Tras un rechazo: solo con el pedido Registrado. Tras un pago parcial se
+  // acepta el complemento mientras el pedido no esté Entregado ni Cancelado.
+  if (ultimo.estado === "Rechazado") {
+    if (estadoBackend !== "Registrado") return false;
+  } else if (
+    ultimo.estado === "Parcial" ||
+    ultimo.estado === ESTADO_CORRECCION
+  ) {
+    // Corrección solicitada: el cliente sube el comprobante corregido con
+    // el mismo criterio que el complemento de un pago parcial.
+    if (!ESTADOS_COMPLEMENTO.includes(estadoBackend)) return false;
+  } else {
+    return false;
+  }
 
   const tienePendienteOAprobado = lista.some(
     (comprobante) =>
@@ -326,12 +351,21 @@ export const permiteNuevoComprobante = (estadoBackend, historial) => {
   );
   if (tienePendienteOAprobado) return false;
 
-  const intentos = lista.reduce(
-    (maximo, comprobante) => Math.max(maximo, comprobante.intento || 0),
-    lista.length
+  // Los comprobantes 'Parcial' fueron pagos válidos y una 'Corrección
+  // solicitada' pide un comprobante nuevo: ninguno consume intentos.
+  const intentos = lista.filter(
+    (comprobante) =>
+      comprobante.estado !== "Parcial" &&
+      comprobante.estado !== ESTADO_CORRECCION
+  ).length;
+
+  // Tope absoluto del número de intento (mismo que el backend).
+  const intentoMaximo = Math.max(
+    0,
+    ...lista.map((comprobante) => Number(comprobante.intento) || 0)
   );
 
-  return intentos < MAX_INTENTOS_COMPROBANTE;
+  return intentos < MAX_INTENTOS_COMPROBANTE && intentoMaximo < 10;
 };
 
 export const getTotalAbonado = (pedido) =>

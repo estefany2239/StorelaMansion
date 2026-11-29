@@ -60,12 +60,23 @@
    MODO OSCURO GLOBAL
    ========================================================= */
 .admin-container.admin-dark {
-  --admin-bg: #1c1c1c;
-  --admin-card: #262626;
-  --admin-sidebar: #202020;
+  /* Paleta oscura única (ver también AdminDarkPalette.css) */
+  --admin-bg: #161616;            /* fondo de página */
+  --admin-card: #1e1e1e;          /* tarjetas / modales */
+  --admin-surface-2: #262626;     /* segunda capa / superficie elevada */
+  --admin-field-bg: #1a1a1a;      /* inputs, selects, buscadores */
+  --admin-field-border: #3a3a3a;
+  --admin-placeholder: #7f7f7f;
+  --admin-gold-soft: rgba(212, 175, 55, 0.12);
+  --admin-gold-soft-border: rgba(212, 175, 55, 0.32);
+  --admin-code-text: #e8c35a;
+  --admin-selection: rgba(212, 175, 55, 0.12);
+  --admin-selected-text: #e8c35a;
+  --admin-separator: #2c2c2c;
+  --admin-sidebar: #1b1b1b;
   --admin-text: #f2f2f2;
-  --admin-text-secondary: #c9c9c9;
-  --admin-text-muted: #9a9a9a;
+  --admin-text-secondary: #a8a8a8;
+  --admin-text-muted: #a0a0a0;
   --admin-gold: #d4af37;
   --admin-gold-light: #e7c75c;
   --admin-gold-dark: #a98718;
@@ -75,13 +86,12 @@
   --admin-btn-primary: #d4af37;
   --admin-btn-primary-hover: #e7c75c;
   --admin-border: #333333;
-  --admin-hover: #303030;
+  --admin-hover: #2c2c2c;
   --admin-grad: linear-gradient(135deg, var(--admin-cta-gold), var(--admin-cta-gold-light));
   --admin-on-gold: #1c1c1c;
-  --admin-surface-2: #2e2e2e;
   --admin-overlay: rgba(0, 0, 0, 0.62);
   --admin-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-  --admin-sidebar-bg: #1f1f1f;
+  --admin-sidebar-bg: #1b1b1b;
   --admin-sidebar-border: #333333;
   --admin-sidebar-hover: rgba(212, 175, 55, 0.08);
   --admin-sidebar-active: rgba(212, 175, 55, 0.12);
@@ -90,8 +100,8 @@
   --admin-sidebar-active-icon: var(--admin-gold);
   --admin-sidebar-submenu-line: var(--admin-border);
   --admin-sidebar-label: var(--admin-gold-light);
-  background: #1c1c1c;
-  color: #f2f2f2;
+  background: var(--admin-bg);
+  color: var(--admin-text);
 }
 
 
@@ -515,8 +525,8 @@
    ========================================================= */
 .admin-container.admin-dark .admin-main,
 .admin-container.admin-dark .admin-content {
-  background: #000000;
-  color: #ffffff;
+  background: var(--admin-bg);
+  color: var(--admin-text);
 }
 
 /* =========================================================
@@ -525,9 +535,9 @@
 .admin-container.admin-dark .card,
 .admin-container.admin-dark .modal,
 .admin-container.admin-dark .table-container {
-  background: #000000;
-  color: #ffffff;
-  border-color: #333333;
+  background: var(--admin-card);
+  color: var(--admin-text);
+  border-color: var(--admin-border);
 }
 
 /* =========================================================
@@ -536,14 +546,14 @@
 .admin-container.admin-dark input,
 .admin-container.admin-dark select,
 .admin-container.admin-dark textarea {
-  background-color: #000000;
-  color: #ffffff;
-  border-color: #3a3a3a;
+  background-color: var(--admin-field-bg);
+  color: var(--admin-text);
+  border-color: var(--admin-field-border);
 }
 
 .admin-container.admin-dark input::placeholder,
 .admin-container.admin-dark textarea::placeholder {
-  color: #8a8a8a;
+  color: var(--admin-placeholder);
 }
 
 /* =========================================================
@@ -555,35 +565,35 @@
 .admin-container.admin-dark h4,
 .admin-container.admin-dark h5,
 .admin-container.admin-dark h6 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark p {
-  color: #b7b7b7;
+  color: var(--admin-text-secondary);
 }
 
 /* =========================================================
    TABLAS GENERALES EN DARK
    ========================================================= */
 .admin-container.admin-dark table {
-  color: #ffffff;
+  color: var(--admin-text);
   border-color: #333333;
 }
 
 .admin-container.admin-dark th {
-  background: #202020;
+  background: var(--admin-surface-2);
   color: #d4af37;
-  border-color: #333333;
+  border-color: var(--admin-border);
 }
 
 .admin-container.admin-dark td {
-  background: #000000;
-  color: #eeeeee;
-  border-color: #2e2e2e;
+  background: transparent;
+  color: var(--admin-text);
+  border-color: var(--admin-separator);
 }
 
 .admin-container.admin-dark tbody tr:hover td {
-  background: #1e1e1e;
+  background: var(--admin-hover);
 }
 
 /* =========================================================

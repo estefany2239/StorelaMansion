@@ -10,6 +10,12 @@ import {
   Shield,
   CheckCircle,
   XCircle,
+  Circle,
+  Hash,
+  BadgeCheck,
+  Users,
+  KeyRound,
+  LayoutGrid,
 } from "lucide-react";
 
 import { tienePermiso } from "../utils/permisos";
@@ -27,6 +33,7 @@ import "./Roles.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal, { DetalleDato, DetalleEstado, DetalleSeccion, tonoEstado } from "../shared/DetalleModal";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
 
 /* =====================================================
@@ -45,7 +52,10 @@ const MODULOS = [
   "Ventas",
   "Clientes",
   "Pedidos",
+  "Abonos",
   "Domicilios",
+  "Proveedores",
+  "Compras",
 ];
 
 const PRIVILEGIOS = [
@@ -54,6 +64,35 @@ const PRIVILEGIOS = [
   "Actualizar",
   "Eliminar",
 ];
+
+/* Orden de las acciones que no son CRUD (las desconocidas
+   van al final, en orden alfabético) */
+
+const ORDEN_EXTRAS = [
+  "Cambiar estado",
+  "Confirmar",
+  "Registrar pago",
+  "Registrar recepcion",
+  "Aplicar saldo",
+  "Cerrar",
+  "Anular",
+];
+
+const posicionExtra = (privilegio) => {
+  const indice = ORDEN_EXTRAS.indexOf(privilegio);
+  return indice === -1 ? ORDEN_EXTRAS.length : indice;
+};
+
+/* El rol Administrador siempre tiene acceso total
+   (el backend lo garantiza y no deja quitarle permisos) */
+
+const ROL_ADMINISTRADOR = "Administrador";
+
+const esRolAdministrador = (rol) =>
+  String(rol?.nombre || "").trim() === ROL_ADMINISTRADOR;
+
+const NOTA_ADMIN_ACCESO_TOTAL =
+  "El rol Administrador siempre tiene acceso total: sus permisos no se pueden modificar.";
 
 /* Privilegio marcado por defecto al activar un módulo */
 
@@ -100,9 +139,13 @@ const ordenarPrivilegios = (privilegios = []) => {
   const ordenados = PRIVILEGIOS.filter((privilegio) =>
     privilegios.includes(privilegio)
   );
-  const extras = privilegios.filter(
-    (privilegio) => !PRIVILEGIOS.includes(privilegio)
-  );
+  const extras = privilegios
+    .filter((privilegio) => !PRIVILEGIOS.includes(privilegio))
+    .sort(
+      (a, b) =>
+        posicionExtra(a) - posicionExtra(b) ||
+        String(a).localeCompare(String(b), "es")
+    );
   return [...ordenados, ...extras];
 };
 
@@ -161,13 +204,6 @@ const desdeApi = (rol) => ({
   ...rol,
   permisos: estructuraDesdeLista(rol.permisos),
 });
-
-const totalPrivilegios = (permisos = []) =>
-  permisos.reduce(
-    (total, permiso) =>
-      total + (permiso.privilegios?.length || 0),
-    0
-  );
 
 
 export default function Roles({ user }) {
@@ -279,10 +315,56 @@ export default function Roles({ user }) {
     (item) => item.privilegios || []
   );
 
-  const columnasDetalle =
+  const columnasBase =
     privilegiosCatalogo.length > 0
-      ? ordenarPrivilegios([...new Set(privilegiosCatalogo)])
+      ? [...new Set(privilegiosCatalogo)]
       : COLUMNAS_DETALLE;
+
+  /* Matriz del detalle: filas = módulos del catálogo + los del
+     rol; columnas = acciones del catálogo + las del rol (así un
+     permiso asignado nunca queda fuera de la tabla y el total
+     coincide con las marcas visibles) */
+
+  const matrizDetalle = (rol) => {
+    const permisosRol = rol?.permisos || [];
+
+    const filas = ordenarModulos([
+      ...new Set([
+        ...(catalogo?.modulos || []).map((item) => item.nombre),
+        ...permisosRol.map((permiso) => permiso.modulo),
+      ]),
+    ]);
+
+    const columnas = ordenarPrivilegios([
+      ...new Set([
+        ...columnasBase,
+        ...permisosRol.flatMap((permiso) => permiso.privilegios || []),
+      ]),
+    ]);
+
+    const privilegiosDe = (modulo) =>
+      permisosRol.find((permiso) => permiso.modulo === modulo)
+        ?.privilegios || [];
+
+    const marcas = filas.reduce(
+      (total, modulo) =>
+        total +
+        columnas.filter((privilegio) =>
+          privilegiosDe(modulo).includes(privilegio)
+        ).length,
+      0
+    );
+
+    return { filas, columnas, privilegiosDe, marcas };
+  };
+
+  /* En edición: ¿el rol del formulario es el Administrador? */
+
+  const formularioEsAdministrador =
+    modal === "editar" &&
+    esRolAdministrador(
+      roles.find((rol) => rol.id === rolForm.id)
+    );
 
   /* =====================================================
      CARGA INICIAL (API)
@@ -1129,9 +1211,16 @@ export default function Roles({ user }) {
                      <span>
                        Selecciona los módulos y sus privilegios
                      </span>
- 
+
                    </div>
- 
+
+                   {formularioEsAdministrador && (
+                     <p className="rol-admin-nota" role="note">
+                       <KeyRound size={15} aria-hidden="true" />
+                       {NOTA_ADMIN_ACCESO_TOTAL}
+                     </p>
+                   )}
+
                    <div className="rol-permisos-list-nivel3">
  
                       {modulosFormulario.map((modulo) => {
@@ -1150,6 +1239,8 @@ export default function Roles({ user }) {
                              <input
                                type="checkbox"
                                checked={tieneAcceso}
+                               disabled={formularioEsAdministrador}
+                               title={formularioEsAdministrador ? NOTA_ADMIN_ACCESO_TOTAL : undefined}
                                onChange={() =>
                                  manejarAccesoModulo(modulo)
                                }
@@ -1191,6 +1282,8 @@ export default function Roles({ user }) {
                                      <input
                                        type="checkbox"
                                        checked={activo}
+                                       disabled={formularioEsAdministrador}
+                                       title={formularioEsAdministrador ? NOTA_ADMIN_ACCESO_TOTAL : undefined}
                                        onChange={() =>
                                          manejarPrivilegio(
                                            modulo,
@@ -1257,211 +1350,140 @@ export default function Roles({ user }) {
           MODAL DETALLE
           ================================================= */}
 
-      {modal?.tipo === "detalle" && (
+      {modal?.tipo === "detalle" && (() => {
 
-        <div
-          className="rol-modal-overlay am-overlay"
-          onClick={cerrarModal}
+        const esAdmin = esRolAdministrador(modal.rol);
+        const { filas, columnas, privilegiosDe, marcas } =
+          matrizDetalle(modal.rol);
+
+        return (
+
+        <DetalleModal
+          titulo="Detalle del rol"
+          onCerrar={cerrarModal}
+          ancho="lg"
+          pie={<DetalleEstado estado={modal.rol.estado} />}
         >
 
-          <div
-            className="rol-modal am-modal am-modal--lg"
-            onClick={(e) =>
-              e.stopPropagation()
-            }
-          >
-
-            <div className="rol-modal-header am-header">
-
-              <h3>
-                Detalle del rol
-              </h3>
-
-              <button
-                type="button"
-                className="rol-modal-close am-close"
-                onClick={cerrarModal}
-              >
-                <X size={20} />
-              </button>
-
+          <div className="detalle-modal-top sin-foto">
+            <div className="detalle-modal-avatar" aria-hidden="true">
+              <Shield size={30} />
             </div>
-
-            <div className="rol-modal-body am-body">
-
-              <div className="rol-detail-header">
-
-                <div className="rol-detail-icon">
-                  <Shield size={27} />
-                </div>
-
-                <div>
-
-                  <h3>
-                    {modal.rol.nombre}
-                  </h3>
-
-                  <p>
-                    {formatearIdRol(modal.rol.id)}
-                  </p>
-
-                </div>
-
+            <div className="detalle-modal-resumen">
+              <h4 className="detalle-modal-nombre">{modal.rol.nombre}</h4>
+              <div className="detalle-modal-chips">
+                <span className="detalle-modal-codigo">
+                  <Hash size={14} aria-hidden="true" />
+                  {formatearIdRol(modal.rol.id)}
+                </span>
+                {esAdmin && (
+                  <span
+                    className="detalle-modal-chip dorado rol-acceso-total"
+                    title={NOTA_ADMIN_ACCESO_TOTAL}
+                  >
+                    <KeyRound size={13} aria-hidden="true" />
+                    Acceso total
+                  </span>
+                )}
               </div>
-
-              <div className="rol-detail-grid">
-
-                <div className="rol-info-group">
-
-                  <label>
-                    Nombre
-                  </label>
-
-                  <div className="rol-info-value">
-                    {modal.rol.nombre}
-                  </div>
-
-                </div>
-
-                <div className="rol-info-group">
-
-                  <label>
-                    Estado
-                  </label>
-
-                  <div className="rol-info-value">
-
-                    <span
-                      className={`estado-detalle ${
-                        modal.rol.estado === "Activo"
-                          ? "activo"
-                          : "inactivo"
-                      }`}
-                    >
-                      {modal.rol.estado}
-                    </span>
-
-                  </div>
-
-                </div>
-
-                <div className="rol-info-group">
-
-                  <label>
-                    Usuarios asignados
-                  </label>
-
-                  <div className="rol-info-value">
-                    {modal.rol.usuarios}
-                  </div>
-
-                </div>
-
-                <div className="rol-info-group">
-
-                  <label>
-                    Total permisos
-                  </label>
-
-                   <div className="rol-info-value">
-                     {totalPrivilegios(modal.rol.permisos)}
-                   </div>
-
-
-                </div>
-
-              </div>
-
-               <div className="rol-detail-permisos">
- 
-                 <h4 className="rol-detail-permisos-title">
-                   Permisos asignados
-                 </h4>
- 
-                 <div className="rol-detail-permisos-tabla">
-                    <div className="rol-detail-permisos-thead">
-                      <div className="rol-detail-permisos-th modulo">
-                        Módulo
-                      </div>
-                      {columnasDetalle.map((privilegio) => (
-                        <div
-                          className="rol-detail-permisos-th"
-                          key={privilegio}
-                        >
-                          {privilegio}
-                        </div>
-                      ))}
-                    </div>
- 
-                   {(modal.rol.permisos || []).map(
-                     (permiso) => {
-                       const privilegios =
-                         permiso.privilegios || [];
- 
-                       return (
-                         <div
-                           className="rol-detail-permisos-row"
-                           key={permiso.modulo}
-                         >
-                            <div className="rol-detail-permisos-td modulo">
-                              {permiso.modulo}
-                            </div>
-                            {columnasDetalle.map((privilegio) => (
-                              <div
-                                className="rol-detail-permisos-td"
-                                key={`${permiso.modulo}-${privilegio}`}
-                              >
-                                {privilegios.includes(privilegio) ? (
-                                  <CheckCircle
-                                    size={18}
-                                    className="priv-check activo"
-                                  />
-                                ) : privilegioExisteEnModulo(
-                                    permiso.modulo,
-                                    privilegio
-                                  ) ? (
-                                  <XCircle
-                                    size={18}
-                                    className="priv-check inactivo"
-                                  />
-                                ) : (
-                                  <span
-                                    className="priv-check na"
-                                    title="Este privilegio no existe para el módulo"
-                                  >
-                                    —
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                       );
-                     }
-                   )}
-                 </div>
- 
-               </div>
-
-
             </div>
-
-            <div className="rol-modal-footer am-footer">
-
-              <button
-                type="button"
-                className="rol-cancel-button detail-cerrar-button am-btn-gold"
-                onClick={cerrarModal}
-              >
-                Cerrar
-              </button>
-
-            </div>
-
           </div>
 
-        </div>
+          <div className="detalle-modal-grid">
+            <DetalleDato icono={Shield} etiqueta="Nombre">
+              {modal.rol.nombre}
+            </DetalleDato>
+            <DetalleDato icono={BadgeCheck} etiqueta="Estado">
+              <span className={`detalle-modal-chip ${tonoEstado(modal.rol.estado)}`}>
+                {modal.rol.estado}
+              </span>
+            </DetalleDato>
+            <DetalleDato icono={Users} etiqueta="Usuarios asignados" grande>
+              {modal.rol.usuarios}
+            </DetalleDato>
+            <DetalleDato icono={KeyRound} etiqueta="Total permisos" grande destacada>
+              {marcas}
+            </DetalleDato>
+          </div>
 
-      )}
+          <DetalleSeccion titulo="Permisos asignados">
+            <div className="rol-matriz-leyenda" aria-hidden="true">
+              <span><CheckCircle size={14} className="priv-check activo" /> Asignado</span>
+              <span><Circle size={14} className="priv-check inactivo" /> No asignado</span>
+              <span><span className="priv-check na">—</span> No existe en el módulo</span>
+            </div>
+            <div className="detalle-modal-tabla-wrap rol-matriz-wrap">
+              <table className="detalle-modal-tabla rol-matriz">
+                <thead>
+                  <tr>
+                    <th scope="col" className="rol-matriz-modulo">
+                      <span className="detalle-modal-th">
+                        <LayoutGrid size={13} aria-hidden="true" /> MÓDULO
+                      </span>
+                    </th>
+                    {columnas.map((privilegio) => (
+                      <th
+                        key={privilegio}
+                        scope="col"
+                        className="rol-matriz-accion"
+                        title={privilegio}
+                      >
+                        {String(privilegio).toUpperCase()}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filas.map((modulo) => {
+                    const privilegios = privilegiosDe(modulo);
+
+                    return (
+                      <tr key={modulo}>
+                        <th scope="row" className="rol-matriz-modulo">
+                          {modulo}
+                        </th>
+                        {columnas.map((privilegio) => (
+                          <td
+                            key={`${modulo}-${privilegio}`}
+                            className="rol-matriz-celda"
+                          >
+                            {privilegios.includes(privilegio) ? (
+                              <CheckCircle
+                                size={18}
+                                className="priv-check activo"
+                                aria-label={`${privilegio}: asignado`}
+                              />
+                            ) : privilegioExisteEnModulo(
+                                modulo,
+                                privilegio
+                              ) ? (
+                              <Circle
+                                size={18}
+                                className="priv-check inactivo"
+                                aria-label={`${privilegio}: no asignado`}
+                              />
+                            ) : (
+                              <span
+                                className="priv-check na"
+                                title="Esta acción no existe para el módulo"
+                              >
+                                —
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </DetalleSeccion>
+
+        </DetalleModal>
+
+        );
+      })()}
 
       {/* =================================================
           CONFIRMACIÓN DE ELIMINACIÓN

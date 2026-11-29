@@ -1,6 +1,22 @@
 ﻿import { useState, useEffect } from "react";
 
-import { Plus, Search, Eye, Pencil, X } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Eye,
+  Pencil,
+  X,
+  Hash,
+  FileText,
+  BadgeCheck,
+  User,
+  Phone,
+  Mail,
+  MapPin,
+  Wallet,
+  ShoppingCart
+} from "lucide-react";
+import DetalleModal, { DetalleDato, DetalleEstado, DetalleSeccion, tonoEstado } from "../shared/DetalleModal";
 
 import "./Proveedores.css";
 
@@ -698,141 +714,101 @@ export default function Proveedores({ user }) {
       {/* MODAL DETALLE */}
 
       {mostrarDetalle && (
-        <div className="proveedor-modal-overlay">
+        <DetalleModal
+          titulo="Detalle del proveedor"
+          onCerrar={cerrarDetalle}
+          pie={detalle ? <DetalleEstado estado={detalle.estado_label} /> : null}
+        >
 
-          <div className="proveedor-modal">
+          {(cargandoDetalle || !detalle) && (
+            <p className="detalle-modal-vacio">Cargando detalle…</p>
+          )}
 
-            <div className="proveedor-modal-header">
-              <h3>Detalle del proveedor</h3>
-              <button
-                type="button"
-                className="proveedor-modal-close"
-                onClick={cerrarDetalle}
-                aria-label="Cerrar"
-              >
-                <X size={20} />
-              </button>
-            </div>
+          {detalle && (
+            <>
+              <div className="detalle-modal-top sin-foto">
+                <div className="detalle-modal-avatar" aria-hidden="true">
+                  {String(detalle.nombre || "?").charAt(0)}
+                </div>
+                <div className="detalle-modal-resumen">
+                  <h4 className="detalle-modal-nombre">{detalle.nombre}</h4>
+                  <span className="detalle-modal-codigo">
+                    <Hash size={14} aria-hidden="true" />
+                    {formatearId(detalle.id)}
+                  </span>
+                </div>
+              </div>
 
-            <div className="proveedor-modal-body">
+              <div className="detalle-modal-grid">
+                <DetalleDato icono={FileText} etiqueta="Documento">
+                  {detalle.tipo_documento} {detalle.documento}
+                </DetalleDato>
+                <DetalleDato icono={BadgeCheck} etiqueta="Estado">
+                  <span className={`detalle-modal-chip ${tonoEstado(detalle.estado_label)}`}>
+                    {detalle.estado_label}
+                  </span>
+                </DetalleDato>
+                <DetalleDato icono={User} etiqueta="Contacto">
+                  {detalle.contacto || "-"}
+                </DetalleDato>
+                <DetalleDato icono={Phone} etiqueta="Teléfono">
+                  {detalle.telefono || "-"}
+                </DetalleDato>
+                <DetalleDato icono={Mail} etiqueta="Correo">
+                  {detalle.correo || "-"}
+                </DetalleDato>
+                <DetalleDato icono={MapPin} etiqueta="Ciudad y dirección">
+                  {[detalle.ciudad, detalle.direccion].filter(Boolean).join(" · ") || "-"}
+                </DetalleDato>
+              </div>
 
-              {(cargandoDetalle || !detalle) && <p>Cargando detalle…</p>}
+              <div className="detalle-modal-grid">
+                <DetalleDato icono={Wallet} etiqueta="Saldo a favor" grande destacada>
+                  {formatearPrecio(detalle.saldo_disponible)}
+                </DetalleDato>
+                <DetalleDato icono={ShoppingCart} etiqueta="Compras (no anuladas)" grande>
+                  {resumen.total - resumen.anuladas || 0} · {formatearPrecio(resumen.costo_total)}
+                </DetalleDato>
+              </div>
 
-              {detalle && (
-                <>
-                  <div className="proveedor-detail-top">
-                    <strong>{detalle.nombre}</strong>
-                    <span>{formatearId(detalle.id)}</span>
-                  </div>
-
-                  <div className="proveedor-info-grid">
-
-                    <div className="proveedor-info">
-                      <label>DOCUMENTO</label>
-                      <div className="proveedor-info-value">
-                        {detalle.tipo_documento} {detalle.documento}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>ESTADO</label>
-                      <div className="proveedor-info-value">
-                        {detalle.estado_label}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>CONTACTO</label>
-                      <div className="proveedor-info-value">
-                        {detalle.contacto || "-"}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>TELÉFONO</label>
-                      <div className="proveedor-info-value">
-                        {detalle.telefono || "-"}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>CORREO</label>
-                      <div className="proveedor-info-value">
-                        {detalle.correo || "-"}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>CIUDAD Y DIRECCIÓN</label>
-                      <div className="proveedor-info-value">
-                        {[detalle.ciudad, detalle.direccion].filter(Boolean).join(" · ") || "-"}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>SALDO A FAVOR</label>
-                      <div className="proveedor-info-value">
-                        {formatearPrecio(detalle.saldo_disponible)}
-                      </div>
-                    </div>
-
-                    <div className="proveedor-info">
-                      <label>COMPRAS (NO ANULADAS)</label>
-                      <div className="proveedor-info-value">
-                        {resumen.total - resumen.anuladas || 0} Â· {formatearPrecio(resumen.costo_total)}
-                      </div>
-                    </div>
-
-                  </div>
-
-                  <h4 className="proveedor-seccion-titulo">Ãšltimas compras</h4>
-
-                  {(detalle.ultimas_compras || []).length === 0 ? (
-                    <p className="proveedor-vacio">Este proveedor aÃºn no tiene compras.</p>
-                  ) : (
-                    <div className="proveedor-tabla-scroll">
-                      <table className="proveedor-detalle-tabla">
-                        <thead>
-                          <tr>
-                            <th>CÃ“DIGO</th>
-                            <th>FECHA</th>
-                            <th>ESTADO</th>
-                            <th>COSTO FINAL</th>
-                            <th>PAGADO</th>
+              <DetalleSeccion titulo="Últimas compras">
+                {(detalle.ultimas_compras || []).length === 0 ? (
+                  <p className="detalle-modal-vacio">Este proveedor aún no tiene compras.</p>
+                ) : (
+                  <div className="detalle-modal-tabla-wrap">
+                    <table className="detalle-modal-tabla">
+                      <thead>
+                        <tr>
+                          <th>CÓDIGO</th>
+                          <th>FECHA</th>
+                          <th>ESTADO</th>
+                          <th className="num">COSTO FINAL</th>
+                          <th className="num">PAGADO</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detalle.ultimas_compras.map((compra) => (
+                          <tr key={compra.id}>
+                            <td>{compra.codigo}</td>
+                            <td>{compra.fecha}</td>
+                            <td>
+                              <span className={`detalle-modal-chip ${tonoEstado(compra.estado)}`}>
+                                {compra.estado}
+                              </span>
+                            </td>
+                            <td className="num">{formatearPrecio(compra.costo_final)}</td>
+                            <td className="num">{formatearPrecio(compra.valor_pagado)}</td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {detalle.ultimas_compras.map((compra) => (
-                            <tr key={compra.id}>
-                              <td>{compra.codigo}</td>
-                              <td>{compra.fecha}</td>
-                              <td>{compra.estado}</td>
-                              <td>{formatearPrecio(compra.costo_final)}</td>
-                              <td>{formatearPrecio(compra.valor_pagado)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
-              )}
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </DetalleSeccion>
+            </>
+          )}
 
-            </div>
-
-            <div className="proveedor-modal-footer">
-              <button
-                type="button"
-                className="proveedor-cancel-button"
-                onClick={cerrarDetalle}
-              >
-                Cerrar
-              </button>
-            </div>
-
-          </div>
-
-        </div>
+        </DetalleModal>
       )}
 
       <Toast toast={toast} />

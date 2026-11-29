@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 
 import {
   Plus,
@@ -7,23 +7,30 @@ import {
   ChevronDown,
   Pencil,
   X,
-  Trash2,
   Receipt,
   FileText,
   FileImage,
   ZoomIn,
   ImageOff,
-  Loader2
+  Loader2,
+  ShoppingBag,
+  Calendar,
+  Clock,
+  Upload,
+  CheckCircle
 } from "lucide-react";
 
 import "./Pedidos.css";
+import "./RegistroPedido.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
+import usePaginacionBackend from "../hooks/usePaginacionBackend";
 import HistorialAbonos from "../abonos/HistorialAbonos";
 import DetallePedido from "./DetallePedido";
+import FilaProductoPedido from "./FilaProductoPedido";
 
 import { tienePermiso } from "../utils/permisos";
 import { formatoCliente } from "../utils/ids";
@@ -38,10 +45,48 @@ import {
   obtenerArchivoComprobantePedido,
   aprobarComprobantePedido,
   rechazarComprobantePedido,
+  solicitarCorreccionComprobantePedido,
   obtenerAbonosPedido,
   registrarAbonoPedido,
-  obtenerConfiguracionAbonos
+  obtenerConfiguracionAbonos,
+  crearPedidoPanel,
+  crearVentaAdicional,
+  subirComprobantePedido,
+  obtenerPedido,
+  obtenerTarifaEnvio
 } from "../../../shared/services/api";
+import DIVIPOLA from "../../../shared/data/divipola.json";
+import { esValleAburra } from "../../../shared/utils/envio";
+import {
+  validarComprobante,
+  TIPOS_COMPROBANTE_PERMITIDOS,
+  MAX_BYTES_COMPROBANTE
+} from "../../store/data/pedidosCliente";
+
+// Mismos medios que acepta el backend para pagos registrados por el personal
+// (formulario de abonos).
+const METODOS_PAGO_NUEVA_VENTA = ["Efectivo", "Transferencia", "Nequi", "Bancolombia", "QR"];
+
+const OPCIONES_PAGO_NUEVA_VENTA = [
+  ["ninguno", "Sin pago por ahora", Clock],
+  ["comprobante", "Subir comprobante", Upload],
+  ["aprobado", "Aprobar pago ahora", CheckCircle]
+];
+
+// Texto de formatos permitidos derivado de lo que valida validarComprobante.
+const FORMATOS_COMPROBANTE_TEXTO = (() => {
+  const nombres = TIPOS_COMPROBANTE_PERMITIDOS.map((tipo) => tipo.split("/")[1].toUpperCase());
+  const lista = nombres.length > 1
+    ? `${nombres.slice(0, -1).join(", ")} o ${nombres[nombres.length - 1]}`
+    : nombres[0];
+  return `${lista} · máximo ${MAX_BYTES_COMPROBANTE / (1024 * 1024)} MB`;
+})();
+
+const formatearTamanoArchivo = (bytes) => {
+  const valor = Number(bytes) || 0;
+  if (valor < 1024 * 1024) return `${Math.max(1, Math.round(valor / 1024))} KB`;
+  return `${(valor / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+};
 
 
 const SIGUIENTE_ESTADO = {
@@ -55,6 +100,37 @@ const SIGUIENTE_ESTADO = {
 // muestra el resto de campos en solo lectura, para no ofrecer cambios que el
 // servidor ignora. Ponlo en true para reactivar la edición completa.
 const EDICION_COMPLETA_PEDIDO = false;
+const IVA_TASA_INCLUIDO = 0.19;
+
+// Etiqueta visible de la modalidad, igual que el checkout del cliente
+// ("Transferencia" / "Contra entrega"). Solo presentación: el valor que se
+// envía y se guarda sigue siendo "Pago anticipado".
+const etiquetaModalidad = (modalidad) =>
+  modalidad === "Pago anticipado" ? "Transferencia" : modalidad || "—";
+
+// "LA ESTRELLA" -> "La Estrella" (los nombres DIVIPOLA vienen en mayúsculas).
+const nombreUbicacionVisible = (nombre) =>
+  String(nombre || "")
+    .toLocaleLowerCase("es-CO")
+    .split(" ")
+    .map((palabra, indice) =>
+      indice > 0 && ["de", "del", "la", "las", "los", "y", "el"].includes(palabra)
+        ? palabra
+        : palabra.charAt(0).toLocaleUpperCase("es-CO") + palabra.slice(1)
+    )
+    .join(" ");
+
+const buscarClientesPedido = async (texto) => {
+  const params = new URLSearchParams({ q: texto });
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+  const respuesta = await fetch(`${apiUrl}/api/pedidos/panel/clientes?${params}`, {
+    headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` }
+  });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new Error(datos?.error || "No se pudieron buscar los clientes");
+  return Array.isArray(datos) ? datos : [];
+};
+
 
 
 // Convierte un pedido del backend a la forma que usa esta pantalla.
@@ -75,7 +151,7 @@ const mapearPedidoBackend = (pedido) => {
           ]
         : [];
 
-  const abonos = [...pagos].reverse().map((pago) => ({
+  const abonos = [...(pagos || [])].reverse().map((pago) => ({
     fecha: pago.fecha || pedido.fecha,
     valor: Number(pago.monto) || 0,
     metodoPago: pago.metodo || "",
@@ -86,7 +162,7 @@ const mapearPedidoBackend = (pedido) => {
   const totalAbonado = Number(pedido.total_abonado);
   const totalPagado = Number.isFinite(totalAbonado)
     ? totalAbonado
-    : abonos.reduce((suma, abono) => suma + abono.valor, 0);
+    : (abonos || []).reduce((suma, abono) => suma + abono.valor, 0);
   const saldoBackend = Number(pedido.saldo_pendiente);
   const saldo = Number.isFinite(saldoBackend)
     ? saldoBackend
@@ -132,7 +208,32 @@ const mapearPedidoBackend = (pedido) => {
     })),
     abonos,
     totalPagado,
-    saldo
+    saldo,
+    // Monto que debe quedar abonado para confirmar el pago (lo calcula el
+    // backend con la misma regla de la aprobación de comprobantes).
+    montoRequerido: Number.isFinite(Number(pedido.monto_requerido))
+      ? Number(pedido.monto_requerido)
+      : null,
+    // Ventas adicionales enlazadas (productos agregados después). Solo
+    // informativo: no cambian total, abonado ni saldo del pedido.
+    ventasAdicionales: (Array.isArray(pedido.ventas_adicionales) ? pedido.ventas_adicionales : []).map((venta) => ({
+      idVenta: venta.id_venta,
+      codigo: venta.codigo || `V-${String(venta.id_venta).padStart(5, "0")}`,
+      total: Number(venta.total) || 0,
+      estado: venta.estado || "",
+      estadoPago: venta.estado_pago || "Pendiente",
+      tieneComprobantePendiente: Boolean(venta.tiene_comprobante_pendiente),
+      productos: (venta.items || []).map((item) => ({
+        nombre: item.nombre,
+        cantidad: item.cantidad,
+        talla: tallaVisible(item.talla),
+        color: item.color || "-",
+        precio: Number(item.precio_unitario) || 0
+      }))
+    })),
+    totalGeneral: Number.isFinite(Number(pedido.total_general))
+      ? Number(pedido.total_general)
+      : total
   };
 };
 
@@ -145,6 +246,31 @@ const claseEstadoPago = (estadoPago) => {
   return "no-aplica";
 };
 
+const etiquetaEstadoPago = (estadoPago) =>
+  estadoPago === "Pendiente de verificación" ? "Pendiente" : estadoPago;
+
+const fechaHoyBogota = () => {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const parte = (tipo) => partes.find((item) => item.type === tipo)?.value;
+  return `${parte("year")}-${parte("month")}-${parte("day")}`;
+};
+
+// Pedido cerrado: ya salió de 'Registrado' y no tiene saldo pendiente
+// (abonado >= total). Solo se puede consultar y avanzar su estado.
+const esPedidoCerrado = (pedido) => {
+  if (!pedido || pedido.estado === "Registrado") return false;
+  const total = Number(pedido.total) || 0;
+  const abonado = Number(pedido.totalPagado) || 0;
+  return abonado >= total;
+};
+
+const TEXTO_PEDIDO_CERRADO = "Pedido cerrado";
+
 const claseEstadoPagoMonto = (estadoPago) => {
   const valor = String(estadoPago || "").toLowerCase();
   if (valor.includes("parcial")) return "parcial";
@@ -156,7 +282,41 @@ const claseEstadoComprobante = (estado) => {
   const valor = String(estado || "").toLowerCase();
   if (valor === "aprobado") return "aprobado";
   if (valor === "rechazado") return "rechazado";
+  if (valor === "parcial") return "parcial";
+  if (valor === "corrección solicitada") return "correccion";
   return "pendiente";
+};
+
+const ESTADO_CORRECCION = "Corrección solicitada";
+
+const formatearPesos = (valor) =>
+  new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0
+  }).format(Number(valor) || 0);
+
+// Texto del badge: un comprobante aprobado parcialmente muestra el monto.
+const etiquetaEstadoComprobante = (comprobante) =>
+  comprobante?.estado === "Parcial"
+    ? `Parcial · ${formatearPesos(comprobante.monto_aprobado)}`
+    : comprobante?.estado === ESTADO_CORRECCION && Number(comprobante.monto_aprobado) > 0
+      ? `${ESTADO_CORRECCION} · abono ${formatearPesos(comprobante.monto_aprobado)}`
+      : comprobante?.estado || "";
+
+// Requerido / ya abonado / falta para el formulario de aprobación parcial.
+const resumenPagoRequerido = (pedido) => {
+  if (!pedido) return { requerido: 0, abonado: 0, falta: 0 };
+
+  const requerido =
+    pedido.montoRequerido !== null && pedido.montoRequerido !== undefined
+      ? pedido.montoRequerido
+      : montoPagoEsperado(pedido);
+  const abonado = Number(pedido.totalPagado) || 0;
+  const saldo = Math.max(0, Number(pedido.saldo) || 0);
+  const falta = Math.max(0, Math.min(requerido - abonado, saldo));
+
+  return { requerido, abonado, falta };
 };
 
 const montoPagoEsperado = (pedido) => {
@@ -191,7 +351,6 @@ const claseEstado = (estado) => {
 
 };
 
-const REGISTROS_POR_PAGINA = 6;
 
 
 const esTipoImagen = (tipo) =>
@@ -407,7 +566,7 @@ function ComprobanteMiniatura({ pedidoId, comprobante, onAbrir }) {
 }
 
 
-export default function Pedidos({ vendedorId, user }) {
+export default function Pedidos({ user }) {
 
   // =====================================================
   // PERMISOS (los botones sin permiso se ocultan)
@@ -436,7 +595,6 @@ export default function Pedidos({ vendedorId, user }) {
   // ESTADOS
   // =====================================================
 
-  const [busqueda, setBusqueda] = useState("");
 
   const [mostrarModal, setMostrarModal] =
     useState(false);
@@ -459,7 +617,7 @@ export default function Pedidos({ vendedorId, user }) {
   const [pedidoPagoAccion, setPedidoPagoAccion] =
     useState(null);
 
-  const [pagoEnProceso, setPagoEnProceso] =
+  const [, setPagoEnProceso] =
     useState(false);
 
   const { toast, mostrarToast } = useToast();
@@ -510,6 +668,29 @@ export default function Pedidos({ vendedorId, user }) {
   const [comprobanteEnProceso, setComprobanteEnProceso] =
     useState(false);
 
+  // Solicitar corrección (comprobante que no se puede validar). Reemplaza
+  // a "Aprobar parcial": puede registrar un abono opcional.
+  const [mostrarCorreccionComprobante, setMostrarCorreccionComprobante] =
+    useState(false);
+
+  const [motivoCorreccion, setMotivoCorreccion] =
+    useState("");
+
+  const [errorMotivoCorreccion, setErrorMotivoCorreccion] =
+    useState("");
+
+  const [registrarAbonoCorreccion, setRegistrarAbonoCorreccion] =
+    useState(false);
+
+  const [montoCorreccion, setMontoCorreccion] =
+    useState("");
+
+  const [errorMontoCorreccion, setErrorMontoCorreccion] =
+    useState("");
+
+  const [confirmarCorreccion, setConfirmarCorreccion] =
+    useState(false);
+
   const comprobantesSolicitadosRef = useRef(
     new Set()
   );
@@ -519,42 +700,23 @@ export default function Pedidos({ vendedorId, user }) {
   // CARGA DE PEDIDOS DESDE EL BACKEND
   // =====================================================
 
-  const [conSaldo, setConSaldo] = useState(false);
-
-  const refrescarPedidos = async () => {
-
-    const respuesta = await obtenerPedidos(
-      conSaldo ? { con_saldo: 1 } : {}
-    );
-
-    setPedidos((respuesta || []).map(mapearPedidoBackend));
-
-    setErrorPedidos("");
-
-  };
-
+  const cargarPaginaPedidos = useCallback(
+    ({ pagina, limite, busqueda }) => obtenerPedidos({ pagina, limite, busqueda }),
+    []
+  );
+  const listaPedidos = usePaginacionBackend(
+    cargarPaginaPedidos,
+    {},
+    { limite: 6 }
+  );
+  const { busqueda, setBusqueda, pagina, setPagina } = listaPedidos;
+  const refrescarPedidos = listaPedidos.recargar;
 
   useEffect(() => {
-    let activo = true;
-
-    obtenerPedidos(conSaldo ? { con_saldo: 1 } : {})
-      .then((respuesta) => {
-        if (!activo) return;
-        setPedidos((respuesta || []).map(mapearPedidoBackend));
-        setErrorPedidos("");
-      })
-      .catch((error) => {
-        if (!activo) return;
-        setErrorPedidos(error?.message || "No se pudieron cargar los pedidos");
-      })
-      .finally(() => {
-        if (activo) setCargandoPedidos(false);
-      });
-
-    return () => {
-      activo = false;
-    };
-  }, [conSaldo]);
+    setPedidos((listaPedidos.datos || []).map(mapearPedidoBackend));
+    setCargandoPedidos(listaPedidos.cargando);
+    setErrorPedidos(listaPedidos.error?.message || "");
+  }, [listaPedidos.datos, listaPedidos.cargando, listaPedidos.error]);
 
 
   // =========================================================
@@ -579,6 +741,14 @@ export default function Pedidos({ vendedorId, user }) {
 
   const [pedidoAbonos, setPedidoAbonos] =
     useState(null);
+
+  const [abonosPedido, setAbonosPedido] = useState([]);
+  const [totalesAbonosPedido, setTotalesAbonosPedido] = useState(null);
+  // Corrección solicitada del último comprobante (GET /abonos -> correccion).
+  const [correccionAbonosPedido, setCorreccionAbonosPedido] = useState(null);
+  const [correccionDetalle, setCorreccionDetalle] = useState(null);
+  const [cargandoAbonosPedido, setCargandoAbonosPedido] = useState(false);
+  const [errorAbonosPedido, setErrorAbonosPedido] = useState("");
 
   // Historial real de pagos del pedido en el detalle
   // (GET /api/pedidos/:id/abonos, el más reciente primero).
@@ -620,14 +790,264 @@ export default function Pedidos({ vendedorId, user }) {
     id: "",
     idCliente: "",
     cliente: "",
-    fecha: "2026-09-07",
+    fecha: fechaHoyBogota(),
     estado: "Registrado",
     metodoPago: "Transferencia",
     direccion: "",
+    modalidad: "Pago anticipado",
+    entrega: "",
+    departamentoCodigo: "",
+    municipioCodigo: "",
+    barrio: "",
+    abono: "0",
     productos: []
   });
 
   const [errores, setErrores] = useState({});
+
+  // Última respuesta de GET /api/envio/tarifa del Registrar pedido, ligada a
+  // la ubicación y subtotal con los que se pidió (si no coincide: cargando).
+  const [tarifaRegistro, setTarifaRegistro] = useState({ clave: "", estado: "", datos: null });
+  const [reintentoTarifaRegistro, setReintentoTarifaRegistro] = useState(0);
+
+  // Editar pedido = agregar productos que forman una VENTA ADICIONAL
+  // enlazada al pedido (el pedido original no cambia).
+  const [productosNuevos, setProductosNuevos] = useState([]);
+  const [pagoNuevaVenta, setPagoNuevaVenta] = useState("ninguno");
+  const [metodoPagoNuevaVenta, setMetodoPagoNuevaVenta] = useState(METODOS_PAGO_NUEVA_VENTA[0]);
+  const [archivoNuevaVenta, setArchivoNuevaVenta] = useState(null);
+  const [errorArchivoNuevaVenta, setErrorArchivoNuevaVenta] = useState("");
+  const [guardandoNuevaVenta, setGuardandoNuevaVenta] = useState(false);
+  const [arrastrandoNuevaVenta, setArrastrandoNuevaVenta] = useState(false);
+  // Miniatura del comprobante elegido (solo imágenes). Se libera al cambiar
+  // o quitar el archivo y al desmontar; cerrar el modal lo deja en null.
+  const miniaturaNuevaVenta = useMemo(
+    () => (archivoNuevaVenta && String(archivoNuevaVenta.type).startsWith("image/")
+      ? URL.createObjectURL(archivoNuevaVenta)
+      : ""),
+    [archivoNuevaVenta]
+  );
+  useEffect(() => () => {
+    if (miniaturaNuevaVenta) URL.revokeObjectURL(miniaturaNuevaVenta);
+  }, [miniaturaNuevaVenta]);
+  // Al cambiar, las filas nuevas vuelven a consultar las existencias.
+  const [versionStockNuevos, setVersionStockNuevos] = useState(0);
+  const guardandoNuevaVentaRef = useRef(false);
+
+  const reiniciarVentaAdicional = () => {
+    setProductosNuevos([]);
+    setPagoNuevaVenta("ninguno");
+    setMetodoPagoNuevaVenta(METODOS_PAGO_NUEVA_VENTA[0]);
+    setArchivoNuevaVenta(null);
+    setErrorArchivoNuevaVenta("");
+  };
+
+  const [consultaCliente, setConsultaCliente] = useState("");
+  const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
+  const [resultadosClientes, setResultadosClientes] = useState([]);
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [errorBusquedaClientes, setErrorBusquedaClientes] = useState("");
+  const [selectorClienteAbierto, setSelectorClienteAbierto] = useState(false);
+  const [indiceClienteActivo, setIndiceClienteActivo] = useState(-1);
+  const contenedorSelectorCliente = useRef(null);
+  const secuenciaBusquedaClientes = useRef(0);
+
+  useEffect(() => {
+    if (!mostrarModal || modoEdicion) return undefined;
+    const texto = consultaCliente.trim();
+    const secuencia = ++secuenciaBusquedaClientes.current;
+    if (texto.length < 2) {
+      setResultadosClientes([]);
+      setBuscandoClientes(false);
+      setErrorBusquedaClientes("");
+      return undefined;
+    }
+    setBuscandoClientes(true);
+    setErrorBusquedaClientes("");
+    const temporizador = setTimeout(async () => {
+      try {
+        const filas = await buscarClientesPedido(texto);
+        if (secuencia !== secuenciaBusquedaClientes.current) return;
+        setResultadosClientes(filas);
+        setIndiceClienteActivo(-1);
+      } catch (error) {
+        if (secuencia !== secuenciaBusquedaClientes.current) return;
+        setResultadosClientes([]);
+        setErrorBusquedaClientes(error?.message || "No se pudieron buscar los clientes");
+      } finally {
+        if (secuencia === secuenciaBusquedaClientes.current) setBuscandoClientes(false);
+      }
+    }, 250);
+    return () => clearTimeout(temporizador);
+  }, [consultaCliente, mostrarModal, modoEdicion]);
+
+  useEffect(() => {
+    const cerrarFuera = (evento) => {
+      if (!contenedorSelectorCliente.current?.contains(evento.target)) {
+        setSelectorClienteAbierto(false);
+      }
+    };
+    document.addEventListener("mousedown", cerrarFuera);
+    return () => document.removeEventListener("mousedown", cerrarFuera);
+  }, []);
+
+  const seleccionarClientePedido = (cliente) => {
+    setClienteSeleccionado(cliente);
+    setFormulario((actual) => ({
+      ...actual,
+      idCliente: String(cliente.id),
+      cliente: cliente.nombre || ""
+    }));
+    setConsultaCliente(cliente.nombre || "");
+    setSelectorClienteAbierto(false);
+    setIndiceClienteActivo(-1);
+    setErrores((actuales) => {
+      const siguientes = { ...actuales };
+      delete siguientes.idCliente;
+      delete siguientes.cliente;
+      return siguientes;
+    });
+  };
+
+  const manejarTecladoCliente = (evento) => {
+    if (evento.key === "Escape") {
+      setSelectorClienteAbierto(false);
+      return;
+    }
+    if (evento.key === "ArrowDown" && resultadosClientes.length) {
+      evento.preventDefault();
+      setSelectorClienteAbierto(true);
+      setIndiceClienteActivo((actual) => (actual + 1) % resultadosClientes.length);
+    } else if (evento.key === "ArrowUp" && resultadosClientes.length) {
+      evento.preventDefault();
+      setSelectorClienteAbierto(true);
+      setIndiceClienteActivo((actual) => (actual <= 0 ? resultadosClientes.length - 1 : actual - 1));
+    } else if (evento.key === "Enter" && selectorClienteAbierto && indiceClienteActivo >= 0) {
+      evento.preventDefault();
+      seleccionarClientePedido(resultadosClientes[indiceClienteActivo]);
+    }
+  };
+
+  const productosValidos = formulario.productos.length > 0 && formulario.productos.every((producto, indice) => {
+    if (!producto.id_variante) return false;
+    const cantidad = Number(producto.cantidad);
+    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > Number(producto.stock)) return false;
+    const varianteDuplicada = formulario.productos.slice(0, indice).some(
+      (fila) => String(fila.id_variante) === String(producto.id_variante)
+    );
+    const totalVariante = (formulario.productos || [])
+      .filter((fila) => String(fila.id_variante) === String(producto.id_variante))
+      .reduce((suma, fila) => suma + (Number(fila.cantidad) || 0), 0);
+    return !varianteDuplicada && totalVariante <= Number(producto.stock);
+  });
+
+  const unidadesPedido = (formulario.productos || []).reduce(
+    (suma, producto) => suma + (Number(producto.cantidad) || 0), 0
+  );
+  const subtotalPedido = (formulario.productos || []).reduce(
+    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
+  );
+  // Pedido guarda iva=0; este desglose referencial asume IVA incluido en precio.
+  const ivaIncluidoPedido = Math.round(subtotalPedido * IVA_TASA_INCLUIDO / (1 + IVA_TASA_INCLUIDO));
+  // ---------------------------------------------------------
+  // Envío del Registrar pedido (mismos catálogo y endpoint que el
+  // checkout). Solo informa: el backend lo recalcula en POST /panel.
+  // ---------------------------------------------------------
+  const departamentoEntrega = DIVIPOLA.departamentos.find(
+    (d) => d.codigo === formulario.departamentoCodigo
+  );
+  const municipiosEntrega = departamentoEntrega?.municipios ?? [];
+  const municipioEntrega = municipiosEntrega.find(
+    (m) => m.codigo === formulario.municipioCodigo
+  );
+  const ubicacionEntregaCompleta = Boolean(departamentoEntrega && municipioEntrega);
+  const entregaEnValle = ubicacionEntregaCompleta && esValleAburra(municipioEntrega.codigo);
+  const metodoEnvioRegistro = !ubicacionEntregaCompleta
+    ? null
+    : entregaEnValle ? "Domicilio" : "Transportadora";
+
+  const claveTarifaRegistro = mostrarModal && !modoEdicion && ubicacionEntregaCompleta
+    ? `${departamentoEntrega.codigo}|${municipioEntrega.codigo}|${subtotalPedido}|${reintentoTarifaRegistro}`
+    : "";
+  const estadoTarifaRegistro = !claveTarifaRegistro
+    ? ""
+    : tarifaRegistro.clave === claveTarifaRegistro ? tarifaRegistro.estado : "cargando";
+  const datosTarifaRegistro = estadoTarifaRegistro === "ok" ? tarifaRegistro.datos : null;
+  const esDomicilioRegistro = metodoEnvioRegistro === "Domicilio";
+  const tarifaDomicilioRegistro =
+    esDomicilioRegistro && datosTarifaRegistro?.tipo === "domicilio" ? datosTarifaRegistro : null;
+  const envioRegistroCargando = esDomicilioRegistro && estadoTarifaRegistro === "cargando";
+  const envioRegistroError = esDomicilioRegistro && estadoTarifaRegistro === "error";
+  const costoEnvioRegistro = tarifaDomicilioRegistro ? Number(tarifaDomicilioRegistro.valor) || 0 : 0;
+  const textoEnvioRegistro = !ubicacionEntregaCompleta
+    ? "Elige la ubicación"
+    : metodoEnvioRegistro === "Transportadora"
+      ? "Por transportadora · se cotiza"
+      : envioRegistroCargando
+        ? "Calculando…"
+        : envioRegistroError
+          ? "No disponible"
+          : tarifaDomicilioRegistro?.gratis
+            ? "Gratis"
+            : tarifaDomicilioRegistro
+              ? `$${costoEnvioRegistro.toLocaleString("es-CO")} · ${tarifaDomicilioRegistro.zona}`
+              : "Por confirmar";
+  const montoTotalRegistro = subtotalPedido + costoEnvioRegistro;
+  // Misma regla que montoRequerido() del backend: 50 % redondeado a pesos.
+  const abonoRequeridoRegistro = Math.round(montoTotalRegistro * 0.5);
+
+  const departamentoTarifaNombre = departamentoEntrega?.nombre || "";
+  const municipioTarifaNombre = municipioEntrega?.nombre || "";
+
+  useEffect(() => {
+    if (!claveTarifaRegistro) return undefined;
+    const controlador = new AbortController();
+    obtenerTarifaEnvio(
+      {
+        departamento: departamentoTarifaNombre,
+        ciudad: municipioTarifaNombre,
+        subtotal: subtotalPedido
+      },
+      { signal: controlador.signal }
+    )
+      .then((datos) => setTarifaRegistro({ clave: claveTarifaRegistro, estado: "ok", datos }))
+      .catch((error) => {
+        if (error?.name === "AbortError") return;
+        setTarifaRegistro({ clave: claveTarifaRegistro, estado: "error", datos: null });
+      });
+    return () => controlador.abort();
+  }, [claveTarifaRegistro, departamentoTarifaNombre, municipioTarifaNombre, subtotalPedido]);
+
+  // Venta adicional: Σ precio × cantidad de las filas nuevas (referencial;
+  // el backend recalcula el precio desde la variante).
+  const valorNuevaVenta = (productosNuevos || []).reduce(
+    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
+  );
+  // Lo que se paga ahora en la venta adicional (solo para mostrar).
+  const abonadoNuevaVenta = pagoNuevaVenta === "aprobado" ? valorNuevaVenta : 0;
+  const pedidoAdmiteAgregar = modoEdicion && formulario.estado === "Registrado";
+  // Todas las filas nuevas deben estar completas: variante elegida, cantidad
+  // entera dentro del stock y sin repetir variante entre filas nuevas.
+  const productosNuevosValidos = (productosNuevos || []).length > 0 &&
+    (productosNuevos || []).every((producto) => {
+      if (!producto.id_variante) return false;
+      const cantidad = Number(producto.cantidad);
+      if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > Number(producto.stock)) return false;
+      return (productosNuevos || []).filter(
+        (fila) => String(fila.id_variante) === String(producto.id_variante)
+      ).length === 1;
+    });
+  const comprobanteNuevaVentaValido =
+    pagoNuevaVenta !== "comprobante" || (Boolean(archivoNuevaVenta) && !errorArchivoNuevaVenta);
+  const puedeGuardarNuevaVenta =
+    pedidoAdmiteAgregar && productosNuevosValidos && comprobanteNuevaVentaValido && !guardandoNuevaVenta;
+
+  const limpiarErrorProductos = () => setErrores((actuales) => {
+    if (!actuales.productos) return actuales;
+    const siguientes = { ...actuales };
+    delete siguientes.productos;
+    return siguientes;
+  });
 
 
   // =====================================================
@@ -690,28 +1110,6 @@ export default function Pedidos({ vendedorId, user }) {
 
 
   // =====================================================
-  // ABONOS DE UN PEDIDO
-  // =====================================================
-
-  const obtenerAbonos = (pedido) =>
-    pedido?.abonos || [];
-
-
-  const totalAbonadoPedido =
-    obtenerAbonos(pedidoAbonos).reduce(
-      (suma, abono) =>
-        suma + Number(abono.valor),
-      0
-    );
-
-
-  const saldoPendientePedido =
-    (pedidoAbonos
-      ? Number(pedidoAbonos.total)
-      : 0) - totalAbonadoPedido;
-
-
-  // =====================================================
   // CLIENTES DISPONIBLES
   // =====================================================
 
@@ -732,65 +1130,14 @@ export default function Pedidos({ vendedorId, user }) {
   // FILTRAR PEDIDOS
   // =====================================================
 
-  const pedidosFiltrados = pedidos.filter(
-    (pedido) => {
-
-      if (
-        vendedorId &&
-        pedido.vendedor_id !== vendedorId
-      ) {
-        return false;
-      }
-
-      const texto =
-        busqueda
-          .toLowerCase()
-          .trim();
-
-      const coincideBusqueda =
-        pedido.id
-          .toLowerCase()
-          .includes(texto) ||
-
-        pedido.cliente
-          .toLowerCase()
-          .includes(texto) ||
-
-        pedido.idCliente
-          .toLowerCase()
-          .includes(texto);
-
-
-      return (
-        coincideBusqueda
-      );
-
-    }
-  );
+  const pedidosFiltrados = pedidos;
 
 
   // =====================================================
   // PAGINACIÓN DE LA TABLA
   // =====================================================
 
-  const [paginaActual, setPaginaActual] = useState(1);
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(pedidosFiltrados.length / REGISTROS_POR_PAGINA)
-  );
-
-  const paginaActualVisible = Math.min(
-    paginaActual,
-    totalPaginas
-  );
-
-  const inicio =
-    (paginaActualVisible - 1) * REGISTROS_POR_PAGINA;
-  const pedidosPaginados = pedidosFiltrados.slice(
-    inicio,
-    inicio + REGISTROS_POR_PAGINA
-  );
+  const pedidosPaginados = pedidosFiltrados;
 
 
   // =========================================================
@@ -928,6 +1275,12 @@ export default function Pedidos({ vendedorId, user }) {
 
   const abrirAgregar = () => {
 
+    setConsultaCliente("");
+    setClienteSeleccionado(null);
+    setResultadosClientes([]);
+    setSelectorClienteAbierto(false);
+    setErrorBusquedaClientes("");
+
     const numero =
       String(
         pedidos.length + 1
@@ -942,7 +1295,7 @@ export default function Pedidos({ vendedorId, user }) {
 
       cliente: "",
 
-      fecha: "2026-09-07",
+      fecha: fechaHoyBogota(),
 
       estado: "Registrado",
 
@@ -950,9 +1303,23 @@ export default function Pedidos({ vendedorId, user }) {
 
       direccion: "",
 
+      modalidad: "Pago anticipado",
+
+      entrega: "",
+
+      departamentoCodigo: "",
+
+      municipioCodigo: "",
+
+      barrio: "",
+
+      abono: "0",
+
       productos: []
 
     });
+
+    reiniciarVentaAdicional();
 
 
     setErrores({});
@@ -981,6 +1348,11 @@ export default function Pedidos({ vendedorId, user }) {
 
     }
 
+    if (esPedidoCerrado(pedido)) {
+      mostrarToast(TEXTO_PEDIDO_CERRADO, "error");
+      return;
+    }
+
 
     setFormulario({
 
@@ -998,9 +1370,17 @@ export default function Pedidos({ vendedorId, user }) {
 
       direccion: pedido.direccion,
 
+      modalidad: pedido.modalidad || "Pago anticipado",
+
+      entrega: pedido.direccion || "",
+
+      abono: "0",
+
       productos: pedido.productos
 
     });
+
+    reiniciarVentaAdicional();
 
 
     setErrores({});
@@ -1045,71 +1425,99 @@ export default function Pedidos({ vendedorId, user }) {
   };
 
 
-  // =====================================================
-  // AGREGAR PRODUCTO
-  // =====================================================
-
   const agregarProducto = () => {
-
-    const nuevoProducto = {
-
-      nombre: "",
-
-      cantidad: 1,
-
-      talla: "",
-
-      color: "",
-
-      precio: 0
-
-    };
-
-
-    setFormulario(
-      (actual) => ({
-        ...actual,
-
-        productos: [
-          ...actual.productos,
-          nuevoProducto
-        ]
-
-      })
-    );
-
+    limpiarErrorProductos();
+    const idFila = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setFormulario((actual) => ({
+      ...actual,
+      productos: [...actual.productos, {
+        id_fila: idFila,
+        id_producto: null,
+        id_variante: null,
+        nombre: "",
+        codigo: "",
+        categoria: "",
+        cantidad: "1",
+        talla: "",
+        color: "",
+        precio: 0,
+        stock: 0
+      }]
+    }));
   };
 
+
+  const agregarProductoNuevo = () => {
+    limpiarErrorProductos();
+    const idFila = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setProductosNuevos((actuales) => [
+      ...(actuales || []),
+      {
+        id_fila: idFila,
+        id_producto: null,
+        id_variante: null,
+        nombre: "",
+        codigo: "",
+        categoria: "",
+        cantidad: "1",
+        talla: "",
+        color: "",
+        precio: 0,
+        stock: 0
+      }
+    ]);
+  };
+
+  const eliminarProductoNuevo = (idFila) => {
+    limpiarErrorProductos();
+    setProductosNuevos((actuales) =>
+      (actuales || []).filter((producto) => producto.id_fila !== idFila)
+    );
+  };
+
+  const reemplazarProductoNuevo = (idFila, actualizado) => {
+    limpiarErrorProductos();
+    setProductosNuevos((actuales) =>
+      (actuales || []).map((producto) =>
+        producto.id_fila === idFila ? actualizado : producto
+      )
+    );
+  };
+
+  // Un archivo que no pasa validarComprobante no se queda seleccionado.
+  const aplicarArchivoNuevaVenta = (archivo) => {
+    if (!archivo) return;
+    const error = validarComprobante(archivo);
+    setArchivoNuevaVenta(error ? null : archivo);
+    setErrorArchivoNuevaVenta(error);
+  };
+
+  const seleccionarArchivoNuevaVenta = (evento) => {
+    aplicarArchivoNuevaVenta(evento.target.files?.[0] || null);
+    // Permite volver a elegir el mismo archivo después de quitarlo.
+    evento.target.value = "";
+  };
+
+  const quitarArchivoNuevaVenta = () => {
+    setArchivoNuevaVenta(null);
+    setErrorArchivoNuevaVenta("");
+  };
+
+  const soltarArchivoNuevaVenta = (evento) => {
+    evento.preventDefault();
+    setArrastrandoNuevaVenta(false);
+    if (guardandoNuevaVenta) return;
+    aplicarArchivoNuevaVenta(evento.dataTransfer?.files?.[0] || null);
+  };
 
   // =====================================================
   // ACTUALIZAR PRODUCTO
   // =====================================================
 
-  const actualizarProducto = (
-    index,
-    campo,
-    valor
-  ) => {
-
-    setFormulario(
-      (actual) => ({
-        ...actual,
-
-        productos:
-          actual.productos.map(
-            (producto, i) =>
-              i === index
-                ? {
-                    ...producto,
-                    [campo]: valor
-                  }
-                : producto
-          )
-
-      })
-    );
-
-  };
 
 
   // =====================================================
@@ -1117,6 +1525,7 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const eliminarProducto = (index) => {
+    limpiarErrorProductos();
 
     setFormulario(
       (actual) => ({
@@ -1137,7 +1546,77 @@ export default function Pedidos({ vendedorId, user }) {
   // GUARDAR PEDIDO
   // =====================================================
 
-  const guardarPedido = () => {
+  // Crea la VENTA ADICIONAL con las filas nuevas. Solo se envían variante y
+  // cantidad (el precio lo pone el backend). El backend no tiene clave de
+  // idempotencia: el ref + el botón bloqueado evitan el doble clic.
+  const agregarProductosEdit = async () => {
+    if (guardandoNuevaVentaRef.current || !formulario.id || !puedeGuardarNuevaVenta) {
+      return;
+    }
+    const items = (productosNuevos || []).map(({ id_variante, cantidad }) => ({
+      id_variante: Number(id_variante),
+      cantidad: Number(cantidad)
+    }));
+    const idPedido = formulario.id;
+    const modoPago = pagoNuevaVenta;
+    const archivo = archivoNuevaVenta;
+
+    guardandoNuevaVentaRef.current = true;
+    setGuardandoNuevaVenta(true);
+    try {
+      const respuesta = await crearVentaAdicional(idPedido, {
+        items,
+        pago: modoPago === "aprobado" ? "aprobado" : "ninguno",
+        metodoPago: metodoPagoNuevaVenta
+      });
+      const venta = respuesta?.venta || {};
+      const codigo = venta.codigo || (venta.id_venta ? `V-${String(venta.id_venta).padStart(5, "0")}` : "");
+
+      // La venta ya existe: un fallo del comprobante solo se avisa.
+      let comprobanteFallo = false;
+      if (modoPago === "comprobante" && archivo && venta.id_venta) {
+        try {
+          await subirComprobantePedido(idPedido, archivo, { idVenta: venta.id_venta });
+        } catch {
+          comprobanteFallo = true;
+        }
+      }
+
+      if (comprobanteFallo) {
+        mostrarToast("La venta se creó, pero no se pudo subir el comprobante", "error");
+      } else {
+        mostrarToast(`Productos agregados al pedido${codigo ? ` (venta ${codigo})` : ""}`);
+      }
+
+      reiniciarVentaAdicional();
+      cerrarModal();
+
+      try {
+        await refrescarPedidos();
+      } catch {
+        // La venta ya quedó guardada; un fallo de recarga no la revierte.
+      }
+
+      if (mostrarDetalle && pedidoSeleccionado?.id === String(idPedido)) {
+        try {
+          const actualizado = await obtenerPedido(idPedido);
+          setPedidoSeleccionado(mapearPedidoBackend(actualizado));
+        } catch {
+          // El detalle se actualiza al volver a abrirlo.
+        }
+      }
+    } catch (error) {
+      // El modal queda abierto con las filas intactas; las filas vuelven a
+      // consultar las existencias por si el stock cambió.
+      mostrarToast(error?.message || "No se pudieron agregar los productos", "error");
+      setVersionStockNuevos((actual) => actual + 1);
+    } finally {
+      guardandoNuevaVentaRef.current = false;
+      setGuardandoNuevaVenta(false);
+    }
+  };
+
+  const guardarPedido = async () => {
 
     const nuevosErrores = {};
 
@@ -1153,21 +1632,27 @@ export default function Pedidos({ vendedorId, user }) {
         nuevosErrores.cliente = "Selecciona un cliente válido.";
       }
 
-      if (!formulario.fecha) {
-        nuevosErrores.fecha = "Selecciona una fecha.";
-      }
-
-      if (!formulario.direccion) {
+      if (!formulario.entrega.trim()) {
         nuevosErrores.direccion = "Este campo es obligatorio.";
       }
 
-      const productoNombreLargo = formulario.productos.find(
-        (producto) => producto.nombre.trim().length > 20
-      );
+      // Registrar: la ubicación decide el envío (Domicilio en el Valle de
+      // Aburrá, con barrio obligatorio como en el checkout; fuera,
+      // Transportadora).
+      if (!modoEdicion) {
+        if (!departamentoEntrega) {
+          nuevosErrores.departamento = "Selecciona un departamento.";
+        }
+        if (!municipioEntrega) {
+          nuevosErrores.municipio = "Selecciona una ciudad o municipio.";
+        }
+        if (entregaEnValle && !String(formulario.barrio || "").trim()) {
+          nuevosErrores.barrio = "Este campo es obligatorio.";
+        }
+      }
 
-      if (productoNombreLargo) {
-        nuevosErrores.productos =
-          "El nombre de cada producto no puede superar los 20 caracteres.";
+      if (formulario.productos.length === 0) {
+        nuevosErrores.productos = "Agrega al menos un producto al pedido.";
       }
 
     }
@@ -1183,16 +1668,6 @@ export default function Pedidos({ vendedorId, user }) {
     }
 
 
-    const total =
-      formulario.productos.reduce(
-        (suma, producto) =>
-          suma +
-          Number(producto.precio) *
-          Number(producto.cantidad),
-        0
-      );
-
-
     if (modoEdicion) {
 
       setConfirmarEdicion(true);
@@ -1200,57 +1675,63 @@ export default function Pedidos({ vendedorId, user }) {
       return;
 
     } else {
-
-      const nuevoPedido = {
-
-        id: formulario.id,
-
-        vendedor_id: vendedorId,
-
-        idCliente:
-          formulario.idCliente,
-
-        cliente:
-          formulario.cliente,
-
-        fecha:
-          formulario.fecha,
-
-        estado:
-          formulario.estado,
-
-        metodoPago:
-          formulario.metodoPago,
-
-        direccion:
-          formulario.direccion,
-
-        productos:
-          formulario.productos,
-
-        total:
-          total,
-
-        abonos: []
-
-      };
-
-
-      setPedidos(
-        (actuales) => [
-          nuevoPedido,
-          ...actuales
-        ]
-      );
-      setBusqueda("");
-      setPaginaActual(1);
-
-      mostrarToast("Pedido creado con éxito");
-
+      // Sin tarifa confirmada no se registra un pedido a domicilio.
+      if (envioRegistroCargando || envioRegistroError) {
+        mostrarToast(
+          envioRegistroCargando
+            ? "Estamos calculando el costo de envío. Espera un momento."
+            : "No se pudo calcular el costo de envío. Reintenta antes de crear el pedido.",
+          "error"
+        );
+        return;
+      }
+      const claveIdempotencia = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      try {
+        await crearPedidoPanel({
+          id_cliente: Number(formulario.idCliente),
+          modalidad: formulario.modalidad,
+          // Mismo formato que espera POST /panel (validarEntrega): el
+          // servidor valida la zona por código DANE y recalcula el envío.
+          entrega: {
+            nombre_entrega: formulario.cliente,
+            telefono_entrega: clienteSeleccionado?.telefono || "",
+            departamento_codigo: formulario.departamentoCodigo,
+            municipio_codigo: formulario.municipioCodigo,
+            direccion: formulario.entrega.trim(),
+            ...(entregaEnValle ? { barrio: String(formulario.barrio || "").trim() } : {}),
+            metodo_envio: metodoEnvioRegistro
+          },
+          abono: Number(formulario.abono) || 0,
+          items: (formulario.productos || []).map(({ id_variante, cantidad }) => ({
+            id_variante: Number(id_variante),
+            cantidad: Number(cantidad)
+          })),
+          clave_idempotencia: claveIdempotencia
+        });
+        await refrescarPedidos();
+        mostrarToast("Pedido creado con éxito");
+        setFormulario((actual) => ({ ...actual, fecha: fechaHoyBogota() }));
+        cerrarModal();
+      } catch (error) {
+        if (error?.status === 409) {
+          setErrores({ productos: error.message || "El stock cambió. Revisa las cantidades del pedido." });
+        }
+        // Campo de entrega señalado por el backend -> bajo su input.
+        const campoEntrega = {
+          departamento_codigo: "departamento",
+          municipio_codigo: "municipio",
+          barrio: "barrio",
+          direccion: "direccion"
+        }[error?.campo];
+        if (campoEntrega) {
+          setErrores((actuales) => ({ ...actuales, [campoEntrega]: error.message }));
+        }
+        mostrarToast(error?.message || "No se pudo crear el pedido", "error");
+      }
+      return;
     }
-
-
-    cerrarModal();
 
   };
 
@@ -1278,7 +1759,7 @@ export default function Pedidos({ vendedorId, user }) {
     }
 
     const total =
-      formulario.productos.reduce(
+      (formulario.productos || []).reduce(
         (suma, producto) =>
           suma +
           Number(producto.precio) *
@@ -1387,6 +1868,11 @@ export default function Pedidos({ vendedorId, user }) {
     const { pedido, accion } = pedidoPagoAccion;
 
     setPedidoPagoAccion(null);
+
+    if (esPedidoCerrado(pedido)) {
+      mostrarToast(TEXTO_PEDIDO_CERRADO, "error");
+      return;
+    }
     setPagoEnProceso(true);
 
     try {
@@ -1537,6 +2023,7 @@ export default function Pedidos({ vendedorId, user }) {
     setMostrarRechazoComprobante(false);
     setMotivoRechazo("");
     setErrorMotivoRechazo("");
+    limpiarCorreccion();
     setCargandoComprobantes(true);
 
     try {
@@ -1590,6 +2077,7 @@ export default function Pedidos({ vendedorId, user }) {
     setMostrarRechazoComprobante(false);
     setMotivoRechazo("");
     setErrorMotivoRechazo("");
+    limpiarCorreccion();
     setLightboxComprobante(null);
 
   };
@@ -1635,7 +2123,7 @@ export default function Pedidos({ vendedorId, user }) {
 
   const ejecutarAprobarComprobante = async () => {
 
-    if (!pedidoComprobante) return;
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
 
     const comprobante = comprobantes[0];
 
@@ -1669,7 +2157,7 @@ export default function Pedidos({ vendedorId, user }) {
       if (respuesta?.correo_enviado === false) {
         mostrarToast(
           "Comprobante aprobado. La acción se guardó, pero el correo al cliente no salió.",
-          "error"
+          "advertencia"
         );
       } else {
         mostrarToast("Comprobante aprobado con éxito");
@@ -1693,6 +2181,9 @@ export default function Pedidos({ vendedorId, user }) {
 
   const abrirRechazoComprobante = () => {
 
+    if (esPedidoCerrado(pedidoComprobante)) return;
+
+    limpiarCorreccion();
     setMostrarRechazoComprobante(true);
     setMotivoRechazo("");
     setErrorMotivoRechazo("");
@@ -1700,9 +2191,165 @@ export default function Pedidos({ vendedorId, user }) {
   };
 
 
+  function limpiarCorreccion() {
+    setMostrarCorreccionComprobante(false);
+    setMotivoCorreccion("");
+    setErrorMotivoCorreccion("");
+    setRegistrarAbonoCorreccion(false);
+    setMontoCorreccion("");
+    setErrorMontoCorreccion("");
+    setConfirmarCorreccion(false);
+  }
+
+
+  const abrirCorreccionComprobante = () => {
+
+    if (esPedidoCerrado(pedidoComprobante)) return;
+
+    setMostrarRechazoComprobante(false);
+    limpiarCorreccion();
+    setMostrarCorreccionComprobante(true);
+
+  };
+
+
+  // Valida el formulario en el cliente; devuelve los datos listos para
+  // enviar o null si hay errores (que quedan visibles en el formulario).
+  const validarCorreccion = () => {
+
+    const motivo = motivoCorreccion.trim();
+    let valido = true;
+
+    if (motivo.length < 10 || motivo.length > 500) {
+      setErrorMotivoCorreccion(
+        "El motivo debe tener entre 10 y 500 caracteres."
+      );
+      valido = false;
+    }
+
+    let monto = null;
+
+    if (registrarAbonoCorreccion) {
+      const { falta } = resumenPagoRequerido(pedidoComprobante);
+      monto = Number(String(montoCorreccion).replace(/[^\d]/g, ""));
+
+      if (!Number.isFinite(monto) || monto <= 0) {
+        setErrorMontoCorreccion("Indica el monto recibido (mayor que 0).");
+        valido = false;
+      } else if (falta <= 0) {
+        setErrorMontoCorreccion(
+          "El pedido ya cubre el monto requerido: no hace falta registrar un abono."
+        );
+        valido = false;
+      } else if (monto >= falta) {
+        setErrorMontoCorreccion(
+          `El monto debe ser menor a lo que falta (${formatearPesos(falta)}). Si cubre lo que falta, usa "Aprobar".`
+        );
+        valido = false;
+      }
+    }
+
+    return valido
+      ? { motivo, registrarAbono: registrarAbonoCorreccion, monto }
+      : null;
+
+  };
+
+
+  const pedirConfirmacionCorreccion = () => {
+
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
+
+    if (validarCorreccion()) {
+      setConfirmarCorreccion(true);
+    }
+
+  };
+
+
+  const ejecutarCorreccionComprobante = async () => {
+
+    setConfirmarCorreccion(false);
+
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
+
+    const comprobante = comprobantes[0];
+
+    if (!comprobante || comprobante.estado !== "Pendiente") {
+      return;
+    }
+
+    const datos = validarCorreccion();
+
+    if (!datos) return;
+
+    const pedidoId = pedidoComprobante.id;
+
+    setComprobanteEnProceso(true);
+
+    try {
+
+      const respuesta =
+        await solicitarCorreccionComprobantePedido(
+          pedidoId,
+          comprobante.id,
+          datos
+        );
+
+      try {
+        await refrescarPedidos();
+      } catch {
+        // La decisión ya quedó guardada; el fallo de recarga no la revierte.
+      }
+
+      quitarComprobantesDelPedido(pedidoId);
+
+      cerrarComprobante();
+
+      const textoAbono = respuesta?.abono_registrado
+        ? ` y se registró un abono de ${formatearPesos(respuesta?.monto_abonado ?? datos.monto)}`
+        : "";
+
+      if (respuesta?.correo_enviado === false) {
+        mostrarToast(
+          `Corrección solicitada${textoAbono}. La acción se guardó, pero el correo al cliente no salió.`,
+          "advertencia"
+        );
+      } else {
+        mostrarToast(
+          `Corrección solicitada${textoAbono}. Se avisó al cliente por correo.`
+        );
+      }
+
+    } catch (error) {
+
+      if (error?.campo === "motivo") {
+        setErrorMotivoCorreccion(
+          error?.message || "El motivo no es válido."
+        );
+      } else if (error?.campo === "monto") {
+        setErrorMontoCorreccion(
+          error?.message || "El monto no es válido."
+        );
+      } else {
+        mostrarToast(
+          mensajeErrorComprobante(error),
+          "error"
+        );
+      }
+
+    } finally {
+
+      setComprobanteEnProceso(false);
+
+    }
+
+  };
+
+
   const ejecutarRechazarComprobante = async () => {
 
-    if (!pedidoComprobante) return;
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
 
     const comprobante = comprobantes[0];
 
@@ -1748,7 +2395,7 @@ export default function Pedidos({ vendedorId, user }) {
       if (respuesta?.correo_enviado === false) {
         mostrarToast(
           "Comprobante rechazado. La acción se guardó, pero el correo al cliente no salió.",
-          "error"
+          "advertencia"
         );
       } else {
         mostrarToast("Comprobante rechazado");
@@ -1786,6 +2433,7 @@ export default function Pedidos({ vendedorId, user }) {
     setPedidoSeleccionado(pedido);
 
     setPagosDetalle([]);
+    setCorreccionDetalle(null);
     setErrorPagos("");
     setCargandoPagos(true);
 
@@ -1918,6 +2566,7 @@ export default function Pedidos({ vendedorId, user }) {
         setPagosDetalle(
           Array.isArray(historial?.abonos) ? historial.abonos : []
         );
+        setCorreccionDetalle(historial?.correccion || null);
       } catch {
         // El abono ya quedó guardado; el fallo de recarga no lo revierte.
       }
@@ -1949,11 +2598,13 @@ export default function Pedidos({ vendedorId, user }) {
         setPagosDetalle(
           Array.isArray(respuesta?.abonos) ? respuesta.abonos : []
         );
+        setCorreccionDetalle(respuesta?.correccion || null);
         setCargandoPagos(false);
       })
       .catch((error) => {
         if (!activo) return;
         setPagosDetalle([]);
+        setCorreccionDetalle(null);
         setErrorPagos(
           error?.message || "No se pudo cargar el historial de pagos"
         );
@@ -1998,11 +2649,12 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const verAbonos = (pedido) => {
-
     setPedidoAbonos(pedido);
-
+    setAbonosPedido([]);
+    setTotalesAbonosPedido(null);
+    setCorreccionAbonosPedido(null);
+    setErrorAbonosPedido("");
     setMostrarAbonos(true);
-
   };
 
 
@@ -2011,12 +2663,43 @@ export default function Pedidos({ vendedorId, user }) {
   // =====================================================
 
   const cerrarAbonos = () => {
-
     setMostrarAbonos(false);
-
     setPedidoAbonos(null);
-
   };
+
+  useEffect(() => {
+    if (!mostrarAbonos || !pedidoAbonos?.id) return undefined;
+    let activo = true;
+    setCargandoAbonosPedido(true);
+    setErrorAbonosPedido("");
+    obtenerAbonosPedido(pedidoAbonos.id)
+      .then((respuesta) => {
+        if (activo) {
+          setAbonosPedido(Array.isArray(respuesta?.abonos) ? respuesta.abonos : []);
+          setTotalesAbonosPedido(respuesta?.totales || null);
+          setCorreccionAbonosPedido(respuesta?.correccion || null);
+        }
+      })
+      .catch((error) => {
+        if (!activo) return;
+        const mensaje = error?.message || "No se pudo cargar el historial de abonos";
+        setErrorAbonosPedido(mensaje);
+        mostrarToast(mensaje, "error");
+      })
+      .finally(() => {
+        if (activo) setCargandoAbonosPedido(false);
+      });
+    return () => { activo = false; };
+  }, [mostrarAbonos, pedidoAbonos, mostrarToast]);
+
+  useEffect(() => {
+    if (!mostrarAbonos) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === "Escape") cerrarAbonos();
+    };
+    window.addEventListener("keydown", cerrarConEscape);
+    return () => window.removeEventListener("keydown", cerrarConEscape);
+  }, [mostrarAbonos]);
 
 
   // =====================================================
@@ -2070,7 +2753,6 @@ export default function Pedidos({ vendedorId, user }) {
               value={busqueda}
               onChange={(e) => {
                 setBusqueda(e.target.value);
-                setPaginaActual(1);
               }}
             />
 
@@ -2078,25 +2760,6 @@ export default function Pedidos({ vendedorId, user }) {
 
           )}
 
-
-          {/* FILTRO CON SALDO */}
-
-          {puedeConsultar && (
-
-          <button
-            type="button"
-            className={
-              "pedidos-filter-button" +
-              (conSaldo ? " activo" : "")
-            }
-            onClick={() =>
-              setConSaldo((valor) => !valor)
-            }
-          >
-            Con saldo
-          </button>
-
-          )}
 
           {/* AGREGAR */}
 
@@ -2190,7 +2853,7 @@ export default function Pedidos({ vendedorId, user }) {
 
                     <span className="pedido-modalidad">
 
-                      {pedido.modalidad}
+                      {etiquetaModalidad(pedido.modalidad)}
 
                     </span>
 
@@ -2215,7 +2878,7 @@ export default function Pedidos({ vendedorId, user }) {
                             pedido.estadoPago
                           )}`}
                         >
-                          {pedido.estadoPago}
+                          {etiquetaEstadoPago(pedido.estadoPago)}
                         </span>
                       )}
 
@@ -2374,7 +3037,7 @@ export default function Pedidos({ vendedorId, user }) {
                         pedido.estadoPagoEtiqueta
                       )}`}
                     >
-                      {pedido.estadoPagoEtiqueta}
+                      {etiquetaEstadoPago(pedido.estadoPagoEtiqueta)}
                     </span>
 
                   </td>
@@ -2486,11 +3149,18 @@ export default function Pedidos({ vendedorId, user }) {
                             pedido.estado ===
                             "Entregado"
                               ? "Pedido entregado: no se puede modificar"
+                              : esPedidoCerrado(pedido)
+                              ? TEXTO_PEDIDO_CERRADO
                               : "Actualizar pedido"
+                          }
+                          aria-disabled={
+                            pedido.estado === "Entregado" ||
+                            esPedidoCerrado(pedido)
                           }
                           className={
                             pedido.estado ===
-                            "Entregado"
+                            "Entregado" ||
+                            esPedidoCerrado(pedido)
                               ? "disabled"
                               : ""
                           }
@@ -2580,11 +3250,13 @@ export default function Pedidos({ vendedorId, user }) {
 
         </table>
 
-        <Pagination
-          currentPage={paginaActualVisible}
-          totalPages={totalPaginas}
-          onPageChange={setPaginaActual}
-        />
+        {listaPedidos.paginacion.totalPaginas > 1 && (
+          <Pagination
+            currentPage={pagina}
+            totalPages={listaPedidos.paginacion.totalPaginas}
+            onPageChange={setPagina}
+          />
+        )}
 
       </div>
 
@@ -2595,20 +3267,23 @@ export default function Pedidos({ vendedorId, user }) {
 
        {mostrarModal && (
 
-        <div className="pedido-modal-overlay pedido-modal-overlay--registro">
+        <div className="pedido-modal-overlay pedido-modal-overlay--registro pedido-registro-overlay">
 
-          <div className="pedido-modal pedido-modal--registro">
+          <div className={`pedido-modal pedido-modal--registro pedido-registro-modal${modoEdicion ? "" : " pedido-registro-modal--nuevo"}`}>
 
 
-            <div className="pedido-modal-header">
+            <div className="pedido-modal-header pedido-registro-header">
 
-              <h3>
+              <div className="pedido-registro-title">
+                <span className="pedido-registro-title-icon"><ShoppingBag size={19} /></span>
+                <h3>
 
                 {modoEdicion
-                  ? "Actualizar Pedido"
-                  : "Registrar Pedido"}
+                  ? `Editar pedido #${formulario.id}`
+                  : "Registrar pedido"}
 
-              </h3>
+                </h3>
+              </div>
 
 
               <button
@@ -2617,77 +3292,30 @@ export default function Pedidos({ vendedorId, user }) {
                 onClick={cerrarModal}
               >
 
-                <X size={21} />
+                <X size={19} />
 
               </button>
 
             </div>
 
 
-            <div className="pedido-modal-body">
+            <div className="pedido-modal-body pedido-registro-body">
+
+              {/* Registrar: sin campo Estado; el backend siempre crea el
+                  pedido como 'Registrado'. */}
+              <div className="pedido-registro-franja">
 
 
-              {/* ESTADO */}
-
-              <div className="pedido-form-row">
-
-                <div className="pedido-form-group">
-
-                  <label>
-                    ESTADO
-                  </label>
-
-                  <select
-                    value={
-                      formulario.estado
-                    }
-                    disabled={modoEdicion && !puedeCambiarEstado}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "estado",
-                        e.target.value
-                      )
-                    }
-                  >
-
-                    <option value="Registrado">
-                      Registrado
-                    </option>
-
-                    <option value="En preparación">
-                      En preparación
-                    </option>
-
-                    <option value="Despachado">
-                      Despachado
-                    </option>
-
-                    <option value="Entregado">
-                      Entregado
-                    </option>
-
-                    <option value="Cancelado">
-                      Cancelado
-                    </option>
-
-                  </select>
-
-                </div>
-
-              </div>
-
-
-              {/* ID CLIENTE + CLIENTE */}
-
-              <div className="pedido-form-row">
-
-                <div className="pedido-form-group">
+              {/* CLIENTE */}
+              {modoEdicion ? (
+                <div className="pedido-form-row">
+                  <div className="pedido-form-group">
 
                   <label>
                     ID CLIENTE
                   </label>
 
-                  <select
+                    <select
                     value={
                       formulario.idCliente
                     }
@@ -2747,7 +3375,7 @@ export default function Pedidos({ vendedorId, user }) {
                       )
                     )}
 
-                  </select>
+                    </select>
 
                   {errores.idCliente && (
                     <span className="error-text">
@@ -2755,10 +3383,9 @@ export default function Pedidos({ vendedorId, user }) {
                     </span>
                   )}
 
-                </div>
+                  </div>
 
-
-                <div className="pedido-form-group">
+                  <div className="pedido-form-group">
 
                   <label>
                     CLIENTE
@@ -2780,9 +3407,90 @@ export default function Pedidos({ vendedorId, user }) {
                     </span>
                   )}
 
+                  </div>
                 </div>
-
-              </div>
+              ) : (
+                <div className="pedido-form-group pedido-registro-cliente" ref={contenedorSelectorCliente}>
+                  <label htmlFor="pedido-registro-cliente">CLIENTE</label>
+                  {formulario.idCliente ? (
+                    <div className="pedido-registro-cliente-seleccionado">
+                      <input id="pedido-registro-cliente" type="text" value={formulario.cliente} readOnly />
+                      <button
+                        type="button"
+                        className="pedido-registro-cliente-cambiar"
+                        title="Cambiar cliente"
+                        aria-label="Cambiar cliente"
+                        onClick={() => {
+                          setFormulario((actual) => ({ ...actual, idCliente: "", cliente: "" }));
+                          setClienteSeleccionado(null);
+                          setConsultaCliente("");
+                          setResultadosClientes([]);
+                          setSelectorClienteAbierto(false);
+                        }}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      id="pedido-registro-cliente"
+                      type="text"
+                      value={consultaCliente}
+                      autoComplete="off"
+                      placeholder="Buscar por nombre, documento o correo"
+                      className={errores.idCliente || errores.cliente ? "input-error" : ""}
+                      aria-expanded={selectorClienteAbierto}
+                      aria-controls="pedido-registro-clientes-resultados"
+                      onChange={(evento) => {
+                        setConsultaCliente(evento.target.value);
+                        setSelectorClienteAbierto(evento.target.value.trim().length >= 2);
+                        setIndiceClienteActivo(-1);
+                      }}
+                      onFocus={() => {
+                        if (consultaCliente.trim().length >= 2) setSelectorClienteAbierto(true);
+                      }}
+                      onKeyDown={manejarTecladoCliente}
+                    />
+                  )}
+                  {formulario.idCliente ? (
+                    <small className="pedido-registro-cliente-meta">
+                      {[clienteSeleccionado?.documento && `Documento: ${clienteSeleccionado.tipo_documento || ""} ${clienteSeleccionado.documento}`,
+                        clienteSeleccionado?.correo && `Correo: ${clienteSeleccionado.correo}`].filter(Boolean).join(" · ")}
+                    </small>
+                  ) : (
+                    selectorClienteAbierto && (
+                      <div id="pedido-registro-clientes-resultados" className="pedido-registro-clientes-resultados" role="listbox">
+                        {buscandoClientes ? (
+                          <div className="pedido-registro-cliente-estado">Buscando…</div>
+                        ) : errorBusquedaClientes ? (
+                          <div className="pedido-registro-cliente-estado error">{errorBusquedaClientes}</div>
+                        ) : consultaCliente.trim().length < 2 ? (
+                          <div className="pedido-registro-cliente-estado">Escribe al menos 2 caracteres.</div>
+                        ) : resultadosClientes.length === 0 ? (
+                          <div className="pedido-registro-cliente-estado">Sin resultados</div>
+                        ) : resultadosClientes.map((cliente, indice) => (
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={indice === indiceClienteActivo}
+                            className={`pedido-registro-cliente-resultado${indice === indiceClienteActivo ? " activo" : ""}`}
+                            key={cliente.id}
+                            onMouseDown={(evento) => evento.preventDefault()}
+                            onMouseEnter={() => setIndiceClienteActivo(indice)}
+                            onClick={() => seleccionarClientePedido(cliente)}
+                          >
+                            <strong>{cliente.nombre}</strong>
+                            <small>{[cliente.documento && `${cliente.tipo_documento || "Documento"} ${cliente.documento}`, cliente.correo].filter(Boolean).join(" · ")}</small>
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  )}
+                  {(errores.idCliente || errores.cliente) && (
+                    <span className="error-text">{errores.idCliente || errores.cliente}</span>
+                  )}
+                </div>
+              )}
 
 
               {/* FECHA + MÉTODO */}
@@ -2795,20 +3503,20 @@ export default function Pedidos({ vendedorId, user }) {
                     FECHA
                   </label>
 
-                  <input
-                    type="date"
-                    value={
-                      formulario.fecha
-                    }
-                    className={`input ${errores.fecha ? "input-error" : ""}`}
-                    disabled={soloEstadoEditable}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "fecha",
-                        e.target.value
-                      )
-                    }
-                  />
+                  <div className="pedido-registro-date">
+                    <Calendar size={16} />
+                    {/* Fecha fija: hoy en Bogotá al registrar; la del pedido al editar. */}
+                    <input
+                      type="text"
+                      value={formatearFecha(
+                        modoEdicion ? formulario.fecha : fechaHoyBogota()
+                      )}
+                      className="input"
+                      readOnly
+                      disabled
+                      aria-readonly="true"
+                    />
+                  </div>
 
                   {errores.fecha && (
                     <span className="error-text">
@@ -2822,34 +3530,25 @@ export default function Pedidos({ vendedorId, user }) {
                 <div className="pedido-form-group">
 
                   <label>
-                    MÉTODO DE PAGO
+                    MODALIDAD
                   </label>
 
                   <select
                     value={
-                      formulario.metodoPago
+                      formulario.modalidad
                     }
                     disabled={soloEstadoEditable}
                     onChange={(e) =>
                       cambiarCampo(
-                        "metodoPago",
+                        "modalidad",
                         e.target.value
                       )
                     }
                   >
 
-                    <option value="Transferencia">
-                      Transferencia
+                    <option value="Pago anticipado">
+                      {etiquetaModalidad("Pago anticipado")}
                     </option>
-
-                    {/* Crédito se retiró del checkout: esta opción solo
-                        aparece para seguir mostrando (en lectura) los
-                        pedidos históricos creados con ese método. */}
-                    {formulario.metodoPago === "Crédito" && (
-                      <option value="Crédito">
-                        Crédito
-                      </option>
-                    )}
 
                     <option value="Contra entrega">
                       Contra entrega
@@ -2862,28 +3561,128 @@ export default function Pedidos({ vendedorId, user }) {
               </div>
 
 
+              {/* UBICACIÓN (solo Registrar): mismos selects que el checkout */}
+
+              {!modoEdicion && (
+                <>
+                  <div className="pedido-form-group">
+                    <label htmlFor="pedido-registro-departamento">DEPARTAMENTO</label>
+                    <select
+                      id="pedido-registro-departamento"
+                      value={formulario.departamentoCodigo || ""}
+                      className={errores.departamento ? "input-error" : ""}
+                      onChange={(e) => {
+                        const codigo = e.target.value;
+                        setFormulario((actual) => ({
+                          ...actual,
+                          departamentoCodigo: codigo,
+                          municipioCodigo: "",
+                          barrio: ""
+                        }));
+                        setErrores((actuales) => {
+                          const nuevos = { ...actuales };
+                          delete nuevos.departamento;
+                          delete nuevos.municipio;
+                          delete nuevos.barrio;
+                          return nuevos;
+                        });
+                      }}
+                    >
+                      <option value="">Selecciona un departamento</option>
+                      {DIVIPOLA.departamentos.map((dep) => (
+                        <option key={dep.codigo} value={dep.codigo}>
+                          {nombreUbicacionVisible(dep.nombre)}
+                        </option>
+                      ))}
+                    </select>
+                    {errores.departamento && (
+                      <span className="error-text">{errores.departamento}</span>
+                    )}
+                  </div>
+
+                  <div className="pedido-form-group">
+                    <label htmlFor="pedido-registro-municipio">CIUDAD O MUNICIPIO</label>
+                    <select
+                      id="pedido-registro-municipio"
+                      value={formulario.municipioCodigo || ""}
+                      disabled={!departamentoEntrega}
+                      className={errores.municipio ? "input-error" : ""}
+                      onChange={(e) => {
+                        const codigo = e.target.value;
+                        setFormulario((actual) => ({ ...actual, municipioCodigo: codigo, barrio: "" }));
+                        setErrores((actuales) => {
+                          const nuevos = { ...actuales };
+                          delete nuevos.municipio;
+                          delete nuevos.barrio;
+                          return nuevos;
+                        });
+                      }}
+                    >
+                      <option value="">
+                        {departamentoEntrega ? "Selecciona una ciudad o municipio" : "Primero elige un departamento"}
+                      </option>
+                      {municipiosEntrega.map((mun) => (
+                        <option key={mun.codigo} value={mun.codigo}>
+                          {nombreUbicacionVisible(mun.nombre)}
+                        </option>
+                      ))}
+                    </select>
+                    {errores.municipio && (
+                      <span className="error-text">{errores.municipio}</span>
+                    )}
+                  </div>
+
+                  {entregaEnValle && (
+                    <div className="pedido-form-group">
+                      <label htmlFor="pedido-registro-barrio">BARRIO</label>
+                      <input
+                        id="pedido-registro-barrio"
+                        type="text"
+                        maxLength={100}
+                        placeholder="Barrio"
+                        value={formulario.barrio || ""}
+                        className={`input ${errores.barrio ? "input-error" : ""}`}
+                        onChange={(e) => cambiarCampo("barrio", e.target.value)}
+                      />
+                      {errores.barrio && (
+                        <span className="error-text">{errores.barrio}</span>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
               {/* DIRECCIÓN */}
 
               <div className="pedido-form-group">
 
                 <label>
-                  DIRECCIÓN DE ENTREGA
+                  {modoEdicion ? "DIRECCIÓN DE ENTREGA" : "DIRECCIÓN"}
                 </label>
 
                 <input
                   type="text"
-                  placeholder="Dirección completa"
+                  placeholder={modoEdicion ? "Dirección completa" : "Calle y número"}
+                  maxLength={modoEdicion ? undefined : 255}
                   value={
-                    formulario.direccion
+                    formulario.entrega
                   }
                   className={`input ${errores.direccion ? "input-error" : ""}`}
                   readOnly={soloEstadoEditable}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     cambiarCampo(
-                      "direccion",
+                      "entrega",
                       e.target.value
-                    )
-                  }
+                    );
+                    if (e.target.value.trim()) {
+                      setErrores((actuales) => {
+                        if (!actuales.direccion) return actuales;
+                        const nuevos = { ...actuales };
+                        delete nuevos.direccion;
+                        return nuevos;
+                      });
+                    }
+                  }}
                 />
 
                 {errores.direccion && (
@@ -2895,27 +3694,49 @@ export default function Pedidos({ vendedorId, user }) {
               </div>
 
 
+              {!modoEdicion && (
+                <div className="pedido-form-group">
+                  <label>ABONO (COP)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="input"
+                    value={formulario.abono}
+                    onChange={(e) => cambiarCampo("abono", e.target.value.replace(/[^0-9]/g, ""))}
+                    aria-describedby="pedido-registro-abono-ayuda"
+                  />
+                  {/* Solo informativo: la validación del abono no cambia. */}
+                  <small className="pedido-registro-abono-ayuda" id="pedido-registro-abono-ayuda">
+                    {formulario.modalidad === "Contra entrega"
+                      ? `Abono requerido (50 %): ${formatearPrecio(abonoRequeridoRegistro)}`
+                      : `Pago total: ${formatearPrecio(montoTotalRegistro)}`}
+                  </small>
+                </div>
+              )}
+
+              </div>
+
+
               {/* DETALLES */}
 
-              <div className="pedido-details-header">
+              <div className="pedido-registro-resumen-grid">
+              <section className="pedido-registro-card">
+              <div className="pedido-details-header pedido-registro-card-head">
 
-                 <label>
-                   Detalles del Pedido
-                 </label>
+                 <div className="pedido-registro-card-title">
+                   <ShoppingBag size={17} />
+                   <h4>PRODUCTOS DEL PEDIDO</h4>
+                 </div>
 
-
-                {!soloEstadoEditable && (
-
+                 {!modoEdicion && (
                    <button
                      type="button"
-                     className="pedido-add-product"
-                     onClick={agregarProducto}
+                      className="pedido-add-product pedido-registro-add-product" 
+                      onClick={modoEdicion ? agregarProductoNuevo : agregarProducto}
                    >
-
                      Agregar producto
                    </button>
-
-                )}
+                 )}
 
               </div>
 
@@ -2926,259 +3747,285 @@ export default function Pedidos({ vendedorId, user }) {
                 </span>
               )}
 
-              {formulario.productos.length ===
-                0 ? (
+              {modoEdicion ? (
+                <>
+                  {!pedidoAdmiteAgregar && (
+                    <div className="pedido-registro-aviso">
+                      Este pedido ya no admite agregar productos
+                    </div>
+                  )}
 
-                <div className="pedido-no-products">
+                  {/* Productos que ya tiene el pedido: solo lectura */}
+                  {(formulario.productos || []).length === 0 ? (
+                    <div className="pedido-no-products">Este pedido no tiene productos.</div>
+                  ) : (
+                    <div className="pedido-products-list">
+                      {(formulario.productos || []).map((producto, index) => (
+                        <article
+                          className="pedido-product-edit pedido-registro-linea pedido-registro-linea-existente"
+                          key={`existente-${index}`}
+                        >
+                          <div className="pedido-registro-product-thumb" aria-hidden="true">
+                            {producto.imagen ? (
+                              <img src={producto.imagen} alt="" loading="lazy" />
+                            ) : (
+                              <ShoppingBag size={22} />
+                            )}
+                          </div>
+                          <div className="pedido-registro-linea-content">
+                            <div className="pedido-product-edit-head pedido-registro-linea-head">
+                              <span className="pedido-product-edit-number">{producto.nombre}</span>
+                            </div>
+                            <div className="pedido-registro-existente-meta">
+                              <span>Talla: <strong>{producto.talla || "-"}</strong></span>
+                              <span>Color: <strong>{producto.color || "-"}</strong></span>
+                              <span>Cantidad: <strong>{producto.cantidad}</strong></span>
+                              <span>Precio: <strong>{formatearPrecio(Number(producto.precio) || 0)}</strong></span>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
 
-                  Sin detalles. Agrega un producto.
-
-                </div>
-
-              ) : (
-
-                <div className="pedido-products-list">
-
-                  {formulario.productos.map(
-                    (producto, index) => (
-
-                      <div
-                        className="pedido-product-edit"
-                        key={index}
-                      >
-
-                        <div className="pedido-product-edit-head">
-
-                          <span className="pedido-product-edit-number">
-                            Producto #{index + 1}
-                          </span>
-
-                          {!soloEstadoEditable && (
-
-                            <button
-                              type="button"
-                              className="pedido-product-delete"
-                              title="Eliminar producto"
-                              onClick={() =>
-                                eliminarProducto(
-                                  index
-                                )
-                              }
-                            >
-
-                              <Trash2 size={16} />
-
-                            </button>
-
-                          )}
-
+                  {pedidoAdmiteAgregar && (
+                    <div className="pedido-registro-nuevos">
+                      <div className="pedido-details-header pedido-registro-card-head">
+                        <div className="pedido-registro-card-title">
+                          <Plus size={17} />
+                          <h4>PRODUCTOS AGREGADOS (NUEVA VENTA)</h4>
                         </div>
-
-
-                        <div className="pedido-product-edit-fields">
-
-                          <div className="pedido-product-edit-field nombre">
-
-                            <label>
-                              NOMBRE
-                            </label>
-
-                            <input
-                              type="text"
-                              value={
-                                producto.nombre
-                              }
-                              maxLength={20}
-                              placeholder="Nombre del producto"
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "nombre",
-                                  e.target.value.replace(
-                                    /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                                    ""
-                                  )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              CANTIDAD
-                            </label>
-
-                            <input
-                              type="number"
-                              min="1"
-                              value={
-                                producto.cantidad
-                              }
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "cantidad",
-                                  e.target.value.replace(
-                                    /[^0-9]/g,
-                                    ""
-                                  )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              TALLA
-                            </label>
-
-                            <input
-                              type="text"
-                              value={
-                                producto.talla
-                              }
-                              placeholder="Talla"
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "talla",
-                                  e.target.value
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              COLOR
-                            </label>
-
-                            <input
-                              type="text"
-                              value={
-                                producto.color
-                              }
-                              placeholder="Color"
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "color",
-                                  e.target.value.replace(
-                                    /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                                    ""
-                                  )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-field">
-
-                            <label>
-                              PRECIO (COP)
-                            </label>
-
-                            <input
-                              type="number"
-                              min="0"
-                              value={
-                                producto.precio
-                              }
-                              readOnly={soloEstadoEditable}
-                              onChange={(e) =>
-                                actualizarProducto(
-                                  index,
-                                  "precio",
-                                  e.target.value
-                                    .replace(
-                                      /[^0-9.]/g,
-                                      ""
-                                    )
-                                    .replace(
-                                      /(\..*)\./g,
-                                      "$1"
-                                    )
-                                )
-                              }
-                            />
-
-                          </div>
-
-
-                          <div className="pedido-product-edit-subtotal">
-
-                            <label>
-                              SUBTOTAL
-                            </label>
-
-                            <strong>
-
-                              {formatearPrecio(
-                                Number(
-                                  producto.precio
-                                ) *
-                                Number(
-                                  producto.cantidad
-                                )
-                              )}
-
-                            </strong>
-
-                          </div>
-
-                        </div>
-
+                        <button
+                          type="button"
+                          className="pedido-add-product pedido-registro-add-product"
+                          onClick={agregarProductoNuevo}
+                          disabled={guardandoNuevaVenta}
+                        >
+                          Agregar producto
+                        </button>
                       </div>
 
-                    )
+                      {(productosNuevos || []).length > 0 && (
+                        <div className="pedido-products-list">
+                          {(productosNuevos || []).map((producto, index) => (
+                            <FilaProductoPedido
+                              key={producto.id_fila}
+                              producto={producto}
+                              productos={productosNuevos || []}
+                              indice={index}
+                              versionStock={versionStockNuevos}
+                              onChange={(actualizado) => reemplazarProductoNuevo(producto.id_fila, actualizado)}
+                              onRemove={() => eliminarProductoNuevo(producto.id_fila)}
+                              onToast={mostrarToast}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Pago opcional de la nueva venta */}
+                      <div className="pedido-registro-pago-nueva">
+                        <div className="pedido-registro-pago-encabezado">
+                          <span className="pedido-registro-pago-titulo" id="pedido-nueva-venta-pago-titulo">PAGO DE LA NUEVA VENTA</span>
+                          <small className="pedido-registro-pago-aviso">
+                            Se creará una venta nueva con su propio código, enlazada al pedido #{formulario.id}. El total del pedido no cambia.
+                          </small>
+                        </div>
+                        <div
+                          className="pedido-registro-pago-opciones"
+                          role="radiogroup"
+                          aria-labelledby="pedido-nueva-venta-pago-titulo"
+                        >
+                          {OPCIONES_PAGO_NUEVA_VENTA.map(([valor, etiqueta, Icono]) => (
+                            <label
+                              className={`pedido-registro-pago-opcion${pagoNuevaVenta === valor ? " activa" : ""}${guardandoNuevaVenta ? " deshabilitada" : ""}`}
+                              key={valor}
+                            >
+                              <input
+                                className="pedido-registro-oculto"
+                                type="radio"
+                                name="pago-nueva-venta"
+                                value={valor}
+                                checked={pagoNuevaVenta === valor}
+                                disabled={guardandoNuevaVenta}
+                                onChange={() => setPagoNuevaVenta(valor)}
+                              />
+                              <Icono size={16} aria-hidden="true" />
+                              <span>{etiqueta}</span>
+                            </label>
+                          ))}
+                        </div>
+
+                        {pagoNuevaVenta === "comprobante" && (
+                          <div className="pedido-form-group pedido-registro-comprobante">
+                            <label htmlFor="pedido-nueva-venta-comprobante">COMPROBANTE</label>
+                            <div
+                              className={`pedido-registro-dropzone${arrastrandoNuevaVenta ? " arrastrando" : ""}${archivoNuevaVenta ? " con-archivo" : ""}${errorArchivoNuevaVenta ? " con-error" : ""}${guardandoNuevaVenta ? " deshabilitada" : ""}`}
+                              onDragOver={(evento) => {
+                                evento.preventDefault();
+                                if (!guardandoNuevaVenta) setArrastrandoNuevaVenta(true);
+                              }}
+                              onDragLeave={(evento) => {
+                                if (!evento.currentTarget.contains(evento.relatedTarget)) setArrastrandoNuevaVenta(false);
+                              }}
+                              onDrop={soltarArchivoNuevaVenta}
+                            >
+                              <input
+                                id="pedido-nueva-venta-comprobante"
+                                className="pedido-registro-oculto"
+                                type="file"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                disabled={guardandoNuevaVenta}
+                                onChange={seleccionarArchivoNuevaVenta}
+                                aria-describedby="pedido-nueva-venta-formatos"
+                              />
+                              {archivoNuevaVenta ? (
+                                <div className="pedido-registro-archivo">
+                                  {miniaturaNuevaVenta ? (
+                                    <img className="pedido-registro-archivo-miniatura" src={miniaturaNuevaVenta} alt="" />
+                                  ) : (
+                                    <span className="pedido-registro-archivo-icono" aria-hidden="true">
+                                      {String(archivoNuevaVenta.type).startsWith("image/")
+                                        ? <FileImage size={20} />
+                                        : <FileText size={20} />}
+                                    </span>
+                                  )}
+                                  <div className="pedido-registro-archivo-info">
+                                    <strong title={archivoNuevaVenta.name}>{archivoNuevaVenta.name}</strong>
+                                    <small>{formatearTamanoArchivo(archivoNuevaVenta.size)}</small>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="pedido-registro-archivo-quitar"
+                                    onClick={quitarArchivoNuevaVenta}
+                                    disabled={guardandoNuevaVenta}
+                                    aria-label="Quitar comprobante"
+                                    title="Quitar comprobante"
+                                  >
+                                    <X size={16} />
+                                  </button>
+                                </div>
+                              ) : (
+                                <label className="pedido-registro-dropzone-area" htmlFor="pedido-nueva-venta-comprobante">
+                                  <span className="pedido-registro-dropzone-icono" aria-hidden="true">
+                                    <Upload size={20} />
+                                  </span>
+                                  <span className="pedido-registro-dropzone-texto">Haz clic para elegir el comprobante</span>
+                                  <span className="pedido-registro-dropzone-boton" aria-hidden="true">Seleccionar archivo</span>
+                                </label>
+                              )}
+                            </div>
+                            <small className="pedido-registro-nota" id="pedido-nueva-venta-formatos">
+                              {FORMATOS_COMPROBANTE_TEXTO}
+                            </small>
+                            {errorArchivoNuevaVenta && (
+                              <span className="error-text pedido-registro-comprobante-error" role="alert">{errorArchivoNuevaVenta}</span>
+                            )}
+                          </div>
+                        )}
+
+                        {pagoNuevaVenta === "aprobado" && (
+                          <div className="pedido-form-group pedido-registro-pago-metodo">
+                            <label htmlFor="pedido-nueva-venta-metodo">MÉTODO DE PAGO</label>
+                            <select
+                              id="pedido-nueva-venta-metodo"
+                              value={metodoPagoNuevaVenta}
+                              disabled={guardandoNuevaVenta}
+                              onChange={(e) => setMetodoPagoNuevaVenta(e.target.value)}
+                            >
+                              {METODOS_PAGO_NUEVA_VENTA.map((metodo) => (
+                                <option key={metodo} value={metodo}>{metodo}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   )}
-
+                </>
+              ) : (
+                <div className="pedido-products-list">
+                  {formulario.productos.length === 0 ? (
+                    <div className="pedido-no-products">Sin detalles. Agrega un producto.</div>
+                  ) : formulario.productos.map((producto, index) => (
+                    <FilaProductoPedido
+                      key={producto.id_fila}
+                      producto={producto}
+                      productos={formulario.productos}
+                      indice={index}
+                      onChange={(actualizado) => {
+                        limpiarErrorProductos();
+                        setFormulario((actual) => ({
+                          ...actual,
+                          productos: (actual.productos || []).map((fila, posicion) => posicion === index ? actualizado : fila)
+                        }));
+                      }}
+                      onRemove={() => eliminarProducto(index)}
+                      onToast={mostrarToast}
+                    />
+                  ))}
                 </div>
-
               )}
 
+              </section>
 
-              {/* TOTAL */}
 
-              <div className="pedido-total-box">
-
-                <span>
-                  Total
-                </span>
-
-                <strong>
-
-                  {formatearPrecio(
-                    formulario.productos.reduce(
-                      (suma, producto) =>
-                        suma +
-                        Number(
-                          producto.precio
-                        ) *
-                        Number(
-                          producto.cantidad
-                        ),
-                      0
-                    )
-                  )}
-
-                </strong>
-
+              {modoEdicion ? (
+              <aside className="pedido-registro-card pedido-registro-resumen">
+                <div className="pedido-registro-card-title pedido-registro-resumen-title">
+                  <FileText size={17} />
+                  <h4>Resumen</h4>
+                </div>
+                <div className="pedido-registro-resumen-rows">
+                  <div>
+                    <span>
+                      Monto total
+                      <small className="pedido-registro-nota pedido-registro-iva-nota">IVA incluido</small>
+                    </span>
+                    <strong>{formatearPrecio(valorNuevaVenta)}</strong>
+                  </div>
+                  <div><span>Abonado</span><strong>{formatearPrecio(abonadoNuevaVenta)}</strong></div>
+                </div>
+              </aside>
+              ) : (
+              <aside className="pedido-registro-card pedido-registro-resumen">
+                <div className="pedido-registro-card-title pedido-registro-resumen-title">
+                  <FileText size={17} />
+                  <h4>Resumen del pedido</h4>
+                </div>
+                <div className="pedido-registro-resumen-rows">
+                  <div><span>Productos</span><strong>{unidadesPedido}</strong></div>
+                  <div><span>Subtotal</span><strong>{formatearPrecio(subtotalPedido)}</strong></div>
+                  {/* Valor informativo de GET /api/envio/tarifa; el backend lo
+                      recalcula al registrar el pedido. */}
+                  <div className="pedido-registro-resumen-envio">
+                    <span>Envío</span>
+                    <strong
+                      className={tarifaDomicilioRegistro?.gratis ? "pedido-registro-envio-gratis" : undefined}
+                      aria-live="polite"
+                    >
+                      {textoEnvioRegistro}
+                    </strong>
+                  </div>
+                  <div><span>IVA incluido ({Math.round(IVA_TASA_INCLUIDO * 100)}%)</span><strong>{formatearPrecio(ivaIncluidoPedido)}</strong></div>
+                </div>
+                {envioRegistroError && (
+                  <div className="pedido-registro-envio-error" role="alert">
+                    <span>No se pudo calcular el costo de envío.</span>
+                    <button type="button" onClick={() => setReintentoTarifaRegistro((n) => n + 1)}>
+                      Reintentar
+                    </button>
+                  </div>
+                )}
+                <div className="pedido-registro-total">
+                  <span>MONTO TOTAL</span>
+                  <strong>{formatearPrecio(montoTotalRegistro)}</strong>
+                </div>
+                <small className="pedido-registro-nota">
+                  IVA referencial incluido en el precio; no se suma otra vez al total.
+                  {metodoEnvioRegistro === "Transportadora" && " El envío por transportadora se cotiza aparte y no está incluido."}
+                </small>
+              </aside>
+              )}
               </div>
 
 
@@ -3187,30 +4034,41 @@ export default function Pedidos({ vendedorId, user }) {
 
             {/* FOOTER */}
 
-            <div className="pedido-modal-footer">
+            <div className="pedido-modal-footer pedido-registro-footer">
 
               <button
                 type="button"
-                className="pedido-cancel-button"
+                className="pedido-cancel-button pedido-registro-cancel-button"
                 onClick={cerrarModal}
+                disabled={modoEdicion && guardandoNuevaVenta}
               >
 
-                Cancelar
+                {modoEdicion && !pedidoAdmiteAgregar ? "Cerrar" : "Cancelar"}
 
               </button>
 
 
-              <button
-                type="button"
-                className="pedido-create-button"
-                onClick={guardarPedido}
-              >
-
-                {modoEdicion
-                  ? "Guardar cambios"
-                  : "Crear pedido"}
-
-              </button>
+              {modoEdicion ? (
+                pedidoAdmiteAgregar && (
+                  <button
+                    type="button"
+                    className="pedido-create-button pedido-registro-create-button"
+                    onClick={agregarProductosEdit}
+                    disabled={!puedeGuardarNuevaVenta}
+                  >
+                    {guardandoNuevaVenta ? "Guardando…" : "Agregar productos"}
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  className="pedido-create-button pedido-registro-create-button"
+                  onClick={guardarPedido}
+                  disabled={!productosValidos || envioRegistroCargando || envioRegistroError}
+                >
+                  Crear pedido
+                </button>
+              )}
 
             </div>
 
@@ -3230,6 +4088,7 @@ export default function Pedidos({ vendedorId, user }) {
           <DetallePedido
             pedidoSeleccionado={pedidoSeleccionado}
             pagosDetalle={pagosDetalle}
+            correccionDetalle={correccionDetalle}
             tienePermiso={tienePermiso}
             user={user}
             puedeCambiarEstado={puedeCambiarEstado}
@@ -3248,9 +4107,48 @@ export default function Pedidos({ vendedorId, user }) {
             formatearPrecio={formatearPrecio}
             formatearFecha={formatearFecha}
             claseEstadoPago={claseEstadoPago}
+            etiquetaEstadoPago={etiquetaEstadoPago}
             montoPagoEsperado={montoPagoEsperado}
+            pedidoCerrado={esPedidoCerrado(pedidoSeleccionado)}
+            textoPedidoCerrado={TEXTO_PEDIDO_CERRADO}
           />
         )}
+
+      {mostrarAbonos && pedidoAbonos && (
+        <div
+          className="pedido-modal-overlay pedido-abonos-overlay"
+          onClick={(evento) => { if (evento.target === evento.currentTarget) cerrarAbonos(); }}
+        >
+          <section className="pedido-modal pedido-abonos-modal" role="dialog" aria-modal="true" aria-labelledby="pedido-abonos-title">
+            <header className="pedido-modal-header">
+              <h3 id="pedido-abonos-title">Abonos del pedido #{pedidoAbonos.id}</h3>
+              <button type="button" className="pedido-modal-close" onClick={cerrarAbonos} aria-label="Cerrar">
+                <X size={21} />
+              </button>
+            </header>
+            <div className="pedido-modal-body">
+              <div className="pedido-abonos-resumen">
+                <div><span>Total del pedido</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.total ?? pedidoAbonos.total) || 0)}</strong></div>
+                <div><span>Total abonado</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.total_abonado ?? pedidoAbonos.totalPagado) || 0)}</strong></div>
+                <div><span>Saldo pendiente</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.saldo_pendiente ?? pedidoAbonos.saldo) || 0)}</strong></div>
+              </div>
+              {cargandoAbonosPedido ? (
+                <p className="pedido-abonos-estado">Cargando...</p>
+              ) : errorAbonosPedido ? (
+                <p className="pedido-abonos-estado pedido-abonos-error">{errorAbonosPedido}</p>
+              ) : (
+                <HistorialAbonos
+                  abonos={abonosPedido}
+                  correccion={correccionAbonosPedido}
+                />
+              )}
+            </div>
+            <footer className="pedido-abonos-footer">
+              <button type="button" className="detail-cerrar-button" onClick={cerrarAbonos}>Cerrar</button>
+            </footer>
+          </section>
+        </div>
+      )}
       {/* =================================================
           MODAL COMPROBANTE DE PAGO
       ================================================= */}
@@ -3385,7 +4283,7 @@ export default function Pedidos({ vendedorId, user }) {
                           ultimoComprobante.estado
                         )}`}
                       >
-                        {ultimoComprobante.estado}
+                        {etiquetaEstadoComprobante(ultimoComprobante)}
                       </span>
 
                     ) : (
@@ -3402,27 +4300,53 @@ export default function Pedidos({ vendedorId, user }) {
               {/* ACCIONES */}
 
               {puedeActualizar &&
-                comprobantePendiente && (
+                comprobantePendiente && (() => {
+
+                const cerrado = esPedidoCerrado(pedidoComprobante);
+                const propsCerrado = cerrado
+                  ? { "aria-disabled": true, title: TEXTO_PEDIDO_CERRADO }
+                  : {};
+                const claseCerrado = cerrado ? " pedido-accion-cerrada" : "";
+
+                return (
 
                 <div className="pedido-comprobante-actions">
 
                   <button
                     type="button"
-                    className="pedido-payment-confirm"
+                    className={"pedido-payment-confirm" + claseCerrado}
                     disabled={comprobanteEnProceso}
-                    onClick={() =>
+                    {...propsCerrado}
+                    onClick={() => {
+                      if (cerrado) return;
                       setConfirmarAprobarComprobante(
                         true
-                      )
-                    }
+                      );
+                    }}
                   >
                     Aprobar comprobante
                   </button>
 
+                  {!ultimoComprobante?.id_venta && (
+                    <button
+                      type="button"
+                      className={"pedido-payment-partial" + claseCerrado}
+                      disabled={comprobanteEnProceso}
+                      {...propsCerrado}
+                      onClick={() => {
+                        if (cerrado) return;
+                        abrirCorreccionComprobante();
+                      }}
+                    >
+                      Solicitar corrección
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    className="pedido-payment-reject"
+                    className={"pedido-payment-reject" + claseCerrado}
                     disabled={comprobanteEnProceso}
+                    {...propsCerrado}
                     onClick={abrirRechazoComprobante}
                   >
                     Rechazar comprobante
@@ -3430,7 +4354,143 @@ export default function Pedidos({ vendedorId, user }) {
 
                 </div>
 
-              )}
+                );
+
+              })()}
+
+
+              {mostrarCorreccionComprobante && (() => {
+
+                const resumenPago =
+                  resumenPagoRequerido(pedidoComprobante);
+
+                return (
+
+                  <div className="pedido-comprobante-parcial pedido-comprobante-correccion">
+
+                    <label htmlFor="motivo-correccion-comprobante">
+                      MOTIVO DE LA CORRECCIÓN
+                    </label>
+
+                    <textarea
+                      id="motivo-correccion-comprobante"
+                      value={motivoCorreccion}
+                      maxLength={500}
+                      aria-invalid={Boolean(errorMotivoCorreccion)}
+                      placeholder="Explica al cliente qué debe corregir: comprobante ilegible, monto o datos que no coinciden, archivo equivocado... (10 a 500 caracteres)."
+                      onChange={(evento) => {
+                        setMotivoCorreccion(evento.target.value);
+
+                        if (errorMotivoCorreccion) {
+                          setErrorMotivoCorreccion("");
+                        }
+                      }}
+                    />
+
+                    <div className="pedido-comprobante-rechazo-footer">
+                      <span className="pedido-comprobante-contador">
+                        {motivoCorreccion.trim().length}/500
+                      </span>
+
+                      {errorMotivoCorreccion && (
+                        <span className="error-text">
+                          {errorMotivoCorreccion}
+                        </span>
+                      )}
+                    </div>
+
+                    <label className="pedido-comprobante-correccion-check">
+                      <input
+                        type="checkbox"
+                        checked={registrarAbonoCorreccion}
+                        onChange={(evento) => {
+                          setRegistrarAbonoCorreccion(evento.target.checked);
+                          setMontoCorreccion("");
+                          setErrorMontoCorreccion("");
+                        }}
+                      />
+                      Registrar un monto recibido como abono
+                    </label>
+
+                    {registrarAbonoCorreccion && (
+                      <>
+                        <div className="pedido-comprobante-parcial-resumen">
+                          <div>
+                            <span>Requerido</span>
+                            <strong>{formatearPesos(resumenPago.requerido)}</strong>
+                          </div>
+                          <div>
+                            <span>Ya abonado</span>
+                            <strong>{formatearPesos(resumenPago.abonado)}</strong>
+                          </div>
+                          <div>
+                            <span>Falta</span>
+                            <strong>{formatearPesos(resumenPago.falta)}</strong>
+                          </div>
+                        </div>
+
+                        <label htmlFor="monto-correccion-comprobante">
+                          MONTO RECIBIDO
+                        </label>
+
+                        <input
+                          id="monto-correccion-comprobante"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="$ 0"
+                          aria-invalid={Boolean(errorMontoCorreccion)}
+                          value={
+                            montoCorreccion
+                              ? formatearPesos(montoCorreccion)
+                              : ""
+                          }
+                          onChange={(evento) => {
+                            setMontoCorreccion(
+                              evento.target.value.replace(/[^\d]/g, "")
+                            );
+
+                            if (errorMontoCorreccion) {
+                              setErrorMontoCorreccion("");
+                            }
+                          }}
+                        />
+
+                        {errorMontoCorreccion && (
+                          <span className="error-text">
+                            {errorMontoCorreccion}
+                          </span>
+                        )}
+                      </>
+                    )}
+
+                    <div className="pedido-comprobante-rechazo-footer">
+
+                      <button
+                        type="button"
+                        className="pedido-cancel-button"
+                        disabled={comprobanteEnProceso}
+                        onClick={limpiarCorreccion}
+                      >
+                        Cancelar
+                      </button>
+
+                      <button
+                        type="button"
+                        className="pedido-payment-partial"
+                        disabled={comprobanteEnProceso}
+                        onClick={pedirConfirmacionCorreccion}
+                      >
+                        Solicitar corrección
+                      </button>
+
+                    </div>
+
+                  </div>
+
+                );
+
+              })()}
 
 
               {mostrarRechazoComprobante && (
@@ -3555,7 +4615,7 @@ export default function Pedidos({ vendedorId, user }) {
                                   comprobante.estado
                                 )}`}
                               >
-                                {comprobante.estado}
+                                {etiquetaEstadoComprobante(comprobante)}
                               </span>
 
                               <strong>
@@ -3574,6 +4634,22 @@ export default function Pedidos({ vendedorId, user }) {
                               <p className="pedido-comprobante-motivo">
                                 Motivo:{" "}
                                 {comprobante.motivo_rechazo}
+                              </p>
+                            )}
+
+                            {comprobante.estado === "Parcial" &&
+                              comprobante.nota_revision && (
+                              <p className="pedido-comprobante-motivo">
+                                Nota:{" "}
+                                {comprobante.nota_revision}
+                              </p>
+                            )}
+
+                            {comprobante.estado === ESTADO_CORRECCION &&
+                              comprobante.nota_revision && (
+                              <p className="pedido-comprobante-motivo">
+                                Corrección solicitada:{" "}
+                                {comprobante.nota_revision}
                               </p>
                             )}
 
@@ -3740,6 +4816,33 @@ export default function Pedidos({ vendedorId, user }) {
         onCancelar={() =>
           setConfirmarAprobarComprobante(false)
         }
+      />
+
+      <ConfirmDialog
+        abierto={confirmarCorreccion}
+        titulo="Solicitar corrección"
+        mensaje={
+          registrarAbonoCorreccion ? (
+            <>¿Solicitar al cliente la corrección del comprobante del
+              pedido <strong>{pedidoComprobante?.id}</strong> y registrar
+              un abono de{" "}
+              <strong>
+                {formatearPesos(
+                  String(montoCorreccion).replace(/[^\d]/g, "")
+                )}
+              </strong>
+              ? Se avisará al cliente por correo.</>
+          ) : (
+            <>¿Solicitar al cliente la corrección del comprobante del
+              pedido <strong>{pedidoComprobante?.id}</strong>? No se
+              registrará ningún pago y se avisará al cliente por correo.</>
+          )
+        }
+        textoConfirmar="Sí, solicitar corrección"
+        textoCancelar="Volver"
+        variante="info"
+        onConfirmar={ejecutarCorreccionComprobante}
+        onCancelar={() => setConfirmarCorreccion(false)}
       />
 
       <Toast toast={toast} />

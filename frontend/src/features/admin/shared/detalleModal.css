@@ -1,0 +1,805 @@
+/* =========================================================
+   MODAL DE DETALLE - ESTILO PREMIUM (compartido)
+   Clases genéricas detalle-modal-* para los "Ver detalle" del
+   panel. Usa los tokens --admin-* de AdminLayout.css; el modo
+   oscuro se activa con .admin-container.admin-dark.
+   Regla: ~90% neutro (blanco / gris); el dorado solo en acentos
+   (barras de título, línea del encabezado, iconos, cifras clave,
+   botón Cerrar y tarjetas destacadas).
+   ========================================================= */
+
+.detalle-modal-overlay {
+  --dm-acento: var(--admin-cta-gold, #d4af37);
+  --dm-acento-texto: var(--admin-gold, #996515);
+  --dm-acento-suave: rgba(212, 175, 55, 0.1);
+  --dm-acento-linea: rgba(212, 175, 55, 0.55);
+  --dm-superficie: var(--admin-card, #ffffff);
+  --dm-borde: #e6e8ec;
+  --dm-gris-suave: #f6f7f9;
+  --dm-destacada-bg: rgba(212, 175, 55, 0.055);
+  --dm-destacada-borde: rgba(212, 175, 55, 0.38);
+  --dm-foto-bg: #f6f6f4;
+  --dm-linea: var(--admin-separator, #f1f3f6);
+
+  position: fixed;
+  inset: 0;
+  /* Igual que los modales actuales: ConfirmDialog (6000) y Toast quedan encima */
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--admin-overlay, rgba(0, 0, 0, 0.48));
+}
+
+.admin-container.admin-dark .detalle-modal-overlay,
+[data-tema="oscuro"] .detalle-modal-overlay {
+  --dm-superficie: #2a2a2a;
+  --dm-borde: #3a3a3a;
+  --dm-gris-suave: #313131;
+  --dm-acento-suave: rgba(212, 175, 55, 0.12);
+  --dm-destacada-bg: rgba(212, 175, 55, 0.06);
+  --dm-destacada-borde: rgba(212, 175, 55, 0.32);
+  --dm-foto-bg: #1f1f1f;
+  --dm-linea: #353535;
+}
+
+.detalle-modal {
+  width: 100%;
+  max-width: 760px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--admin-card, #ffffff);
+  color: var(--admin-text, #000000);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-body, "Inter", sans-serif);
+}
+
+.admin-container.admin-dark .detalle-modal,
+[data-tema="oscuro"] .detalle-modal {
+  background: var(--admin-surface-2);
+  border: 1px solid #333333;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Encabezado ---------- */
+.detalle-modal-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--dm-acento-linea);
+}
+
+.detalle-modal-titulo {
+  position: relative;
+  margin: 0;
+  padding-left: 14px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--admin-text);
+}
+
+.detalle-modal-titulo::before,
+.detalle-modal-seccion-titulo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 1.05em;
+  border-radius: 4px;
+  transform: translateY(-50%);
+  background: var(--admin-grad, linear-gradient(135deg, #d4af37, #e7c75c));
+}
+
+.detalle-modal-x {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--admin-text-muted);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.detalle-modal-x:hover {
+  background: var(--dm-gris-suave);
+  border-color: var(--dm-borde);
+  color: var(--admin-text);
+}
+
+.detalle-modal-x:focus-visible,
+.detalle-modal-cerrar:focus-visible {
+  outline: 2px solid var(--dm-acento);
+  outline-offset: 2px;
+}
+
+/* ---------- Cuerpo ---------- */
+.detalle-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Bloque superior: foto + resumen */
+.detalle-modal-top {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.detalle-modal-foto {
+  width: 240px;
+  height: 240px;
+  box-sizing: border-box;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--dm-borde);
+  background: var(--dm-foto-bg);
+  color: var(--admin-text-muted);
+}
+
+.detalle-modal-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.detalle-modal-resumen {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detalle-modal-nombre {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--admin-text);
+  overflow-wrap: anywhere;
+}
+
+/* Píldora de código / fecha: neutra */
+.detalle-modal-codigo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--dm-borde);
+  background: var(--dm-gris-suave);
+  color: var(--admin-text-secondary, var(--admin-text));
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  overflow-wrap: anywhere;
+}
+
+.detalle-modal-codigo svg {
+  flex: 0 0 auto;
+  color: var(--dm-acento-texto);
+}
+
+/* Grillas de tarjetas (alturas parejas por fila) */
+.detalle-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* Tarjeta de dato: blanca con borde gris fino */
+.detalle-modal-dato {
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--dm-borde);
+  background: var(--dm-superficie);
+}
+
+/* Circulito dorado muy suave detrás del icono */
+.detalle-modal-dato-icono {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--dm-acento-suave);
+  color: var(--dm-acento-texto);
+}
+
+.detalle-modal-dato-texto {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.detalle-modal-dato-etiqueta {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--admin-text-muted);
+  overflow-wrap: break-word;
+}
+
+.detalle-modal-dato-valor {
+  display: block;
+  min-width: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--admin-text);
+  overflow-wrap: anywhere;
+}
+
+/* Dato secundario (teléfono, fecha, nota) debajo del principal */
+.detalle-modal-dato-valor .detalle-modal-sub {
+  display: block;
+  flex-basis: 100%;
+  margin-top: 3px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--admin-text-muted);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* Tarjeta grande (precio, stock...) */
+.detalle-modal-dato.grande {
+  padding: 16px 18px;
+  align-items: center;
+}
+
+.detalle-modal-dato.grande .detalle-modal-dato-icono {
+  width: 40px;
+  height: 40px;
+}
+
+.detalle-modal-dato.grande .detalle-modal-dato-valor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* Tarjeta clave: fondo dorado muy tenue + borde dorado suave */
+.detalle-modal-dato.detalle-modal-tarjeta--destacada {
+  background: var(--dm-destacada-bg);
+  border-color: var(--dm-destacada-borde);
+}
+
+.detalle-modal-tarjeta--destacada .detalle-modal-dato-valor {
+  color: var(--dm-acento-texto);
+}
+
+/* Aviso pequeño dentro de una tarjeta */
+.detalle-modal-aviso {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(229, 57, 53, 0.1);
+  color: #c62828;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.admin-container.admin-dark .detalle-modal-aviso {
+  background: rgba(229, 57, 53, 0.18);
+  color: #ff8a80;
+}
+
+/* ---------- Sección ----------
+   index.css pinta todo <section> con var(--site-bg) !important y
+   20px de padding lateral (la "franja" crema). Aquí se anula para
+   que la sección use el ancho completo del cuerpo, sin fondo. */
+.detalle-modal section.detalle-modal-seccion,
+.detalle-modal .detalle-modal-seccion {
+  width: 100%;
+  margin: 0;
+  padding: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-sizing: border-box;
+}
+
+.detalle-modal-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detalle-modal-seccion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+}
+
+.detalle-modal-seccion-titulo {
+  position: relative;
+  margin: 0;
+  padding-left: 12px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--admin-text);
+  background: transparent;
+}
+
+.detalle-modal-vacio {
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--dm-borde);
+  background: var(--dm-superficie);
+  color: var(--admin-text-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* ---------- Tabla ---------- */
+.detalle-modal-tabla-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--dm-borde);
+  background: var(--dm-superficie);
+  /* La barra de scroll queda oculta globalmente; se muestra fina aquí
+     para que se note que la tabla se desplaza. */
+  scrollbar-width: thin;
+}
+
+.detalle-modal-tabla-wrap::-webkit-scrollbar {
+  display: block;
+  height: 6px;
+}
+
+.detalle-modal-tabla-wrap::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.detalle-modal-tabla {
+  width: 100%;
+  min-width: 360px;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.detalle-modal-tabla th {
+  padding: 10px 12px;
+  background: var(--dm-gris-suave);
+  color: var(--admin-text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--dm-borde);
+}
+
+.detalle-modal-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detalle-modal-tabla td {
+  padding: 10px 12px;
+  background: var(--dm-superficie);
+  color: var(--admin-text);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--dm-linea);
+}
+
+.detalle-modal-tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.detalle-modal-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.detalle-modal-color-punto {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.detalle-modal-color-punto.claro {
+  border-color: #c4c8cf;
+}
+
+.detalle-modal-stock-cero {
+  color: #d35b5b;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.admin-container.admin-dark .detalle-modal-stock-cero {
+  color: #ff8a80;
+}
+
+/* ---------- Pie ---------- */
+.detalle-modal-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--dm-borde);
+}
+
+.detalle-modal-footer-info {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Píldora de estado (gris muy claro, el punto lleva el color) */
+.detalle-modal-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--dm-borde);
+  background: var(--dm-gris-suave);
+  color: var(--admin-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.detalle-modal-estado-punto {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9aa0a6;
+}
+
+.detalle-modal-estado.activo .detalle-modal-estado-punto {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+}
+
+.detalle-modal-estado.inactivo .detalle-modal-estado-punto {
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* Botón Cerrar dorado (mismo degradado que los botones principales) */
+.detalle-modal-cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 10px;
+  background: var(--admin-grad, linear-gradient(135deg, #d4af37, #e7c75c));
+  color: var(--admin-on-gold, #111111);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(212, 175, 55, 0.28);
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.detalle-modal-cerrar:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+/* =========================================================
+   PIEZAS ADICIONALES (para los demás "Ver detalle")
+   ========================================================= */
+
+/* Modal ancho (detalles con tablas grandes: ventas, pedidos...) */
+.detalle-modal.ancho-lg {
+  max-width: 940px;
+}
+
+/* Bloque superior sin foto: icono/avatar + resumen */
+.detalle-modal-top.sin-foto {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+/* Cuadrado del icono principal (acento dorado) */
+.detalle-modal-avatar {
+  width: 72px;
+  height: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--admin-grad, linear-gradient(135deg, #d4af37, #e7c75c));
+  color: var(--admin-on-gold, #111111);
+  font-size: 1.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  box-shadow: 0 8px 18px rgba(212, 175, 55, 0.25);
+}
+
+.detalle-modal-sub {
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.detalle-modal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Grilla de 3 columnas: tarjetas del mismo tamaño */
+.detalle-modal-grid.tres {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+}
+
+/* Tarjeta que ocupa toda la fila */
+.detalle-modal-dato.ancho {
+  grid-column: 1 / -1;
+}
+
+/* Texto largo (descripción, observaciones, motivos) */
+.detalle-modal-texto {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--dm-borde);
+  background: var(--dm-superficie);
+  color: var(--admin-text);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Chip de estado con su color (verde / ámbar / rojo / azul / gris) */
+.detalle-modal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  background: var(--dm-gris-suave);
+  border: 1px solid var(--dm-borde);
+  color: #475569;
+}
+
+.detalle-modal-chip.verde { background: #dff5e8; border-color: transparent; color: #0a8f47; }
+.detalle-modal-chip.ambar { background: #fff2d2; border-color: transparent; color: #a66f00; }
+.detalle-modal-chip.rojo { background: #fde5e5; border-color: transparent; color: #c62828; }
+.detalle-modal-chip.azul { background: #e6ecfd; border-color: transparent; color: #3557c7; }
+.detalle-modal-chip.dorado { background: var(--dm-acento-suave); border-color: transparent; color: var(--dm-acento-texto); }
+
+.admin-container.admin-dark .detalle-modal-chip { background: var(--dm-gris-suave); color: #cbd5e1; }
+.admin-container.admin-dark .detalle-modal-chip.verde { background: rgba(22, 163, 74, 0.18); color: #6ee7a0; }
+.admin-container.admin-dark .detalle-modal-chip.ambar { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+.admin-container.admin-dark .detalle-modal-chip.rojo { background: rgba(229, 57, 53, 0.18); color: #ff8a80; }
+.admin-container.admin-dark .detalle-modal-chip.azul { background: rgba(99, 132, 241, 0.2); color: #a5b8fc; }
+
+/* Píldora de estado del pie: tono ámbar (pendiente) */
+.detalle-modal-estado.pendiente .detalle-modal-estado-punto {
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15);
+}
+
+/* Miniatura + nombre de producto en tablas */
+.detalle-modal-producto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+}
+
+.detalle-modal-mini {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--dm-borde);
+  background: #ffffff;
+  color: #b9b2a0;
+}
+
+.detalle-modal-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+/* Nombre con palabras completas: nunca partir letra por letra */
+.detalle-modal-producto-nombre {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+.detalle-modal-tabla td.num,
+.detalle-modal-tabla th.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.detalle-modal-tabla tfoot td {
+  background: var(--dm-gris-suave);
+  font-weight: 800;
+  border-top: 1px solid var(--dm-borde);
+  border-bottom: none;
+}
+
+/* Modo oscuro: AdminTheme.css fuerza fondos en tablas con !important;
+   aquí se mantienen neutros (gris sobre el fondo del modal). */
+.admin-container.admin-dark .detalle-modal-tabla thead,
+.admin-container.admin-dark .detalle-modal-tabla thead tr,
+.admin-container.admin-dark .detalle-modal-tabla th {
+  background: var(--dm-gris-suave) !important;
+}
+
+.admin-container.admin-dark .detalle-modal-tabla tbody tr,
+.admin-container.admin-dark .detalle-modal-tabla tbody td {
+  background: var(--dm-superficie) !important;
+}
+
+.admin-container.admin-dark .detalle-modal-tabla-wrap::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Mensajes de carga / error dentro del cuerpo */
+.detalle-modal-error {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(229, 57, 53, 0.08);
+  color: #c62828;
+  font-size: 0.9rem;
+}
+
+.admin-container.admin-dark .detalle-modal-error {
+  background: rgba(229, 57, 53, 0.16);
+  color: #ff8a80;
+}
+
+/* Lista de etiquetas (permisos, módulos, géneros...) */
+.detalle-modal-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px) {
+  .detalle-modal-grid.tres {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .detalle-modal-top.sin-foto {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .detalle-modal-grid.tres {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .detalle-modal-overlay {
+    padding: 10px;
+  }
+
+  .detalle-modal {
+    max-height: calc(100vh - 20px);
+    border-radius: 16px;
+  }
+
+  .detalle-modal-header,
+  .detalle-modal-body,
+  .detalle-modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .detalle-modal-top {
+    grid-template-columns: 1fr;
+  }
+
+  .detalle-modal-foto {
+    width: 100%;
+    max-width: 260px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    margin: 0 auto;
+  }
+
+  .detalle-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detalle-modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .detalle-modal-cerrar {
+    flex: 1 1 auto;
+  }
+}

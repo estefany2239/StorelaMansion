@@ -474,6 +474,35 @@
   color: #e53935;
 }
 
+/* Venta adicional enlazada a un pedido */
+.venta-adicional-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border: 1px solid rgba(153, 101, 21, .24);
+  border-radius: 999px;
+  background: #f7f0dc;
+  color: var(--admin-gold-dark, #996515);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.admin-container.admin-dark .venta-adicional-tag,
+[data-tema="oscuro"] .venta-adicional-tag {
+  border-color: rgba(212, 175, 55, .3);
+  background: rgba(212, 175, 55, .12);
+  color: var(--admin-gold, #d4af37);
+}
+.venta-enlazada-pedido {
+  margin: 0 0 14px;
+  color: var(--admin-gold-dark, #996515);
+  font-size: 13px;
+  font-weight: 600;
+}
+.admin-container.admin-dark .venta-enlazada-pedido,
+[data-tema="oscuro"] .venta-enlazada-pedido { color: var(--admin-gold, #d4af37); }
+
 
 .venta-productos-celda {
   display: flex;
@@ -2658,7 +2687,7 @@
 
 .admin-container.admin-dark .venta-modal-header h3 {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2675,13 +2704,13 @@
 .admin-container.admin-dark .venta-form-group input,
 .admin-container.admin-dark .venta-form-group select {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2690,7 +2719,7 @@
     rgba(212, 175, 55, 0.18);
 
   background:
-    #181818;
+    var(--admin-field-bg);
 }
 
 
@@ -2716,7 +2745,7 @@
     rgba(212, 175, 55, 0.14);
 
   color:
-    #ffffff;
+    var(--admin-text);
 
   opacity: 1;
 }
@@ -2727,7 +2756,7 @@
     rgba(255, 255, 255, 0.16);
 
   background:
-    #1e1e1e;
+    var(--admin-card);
 
   color:
     #b0b0b0;
@@ -2767,7 +2796,7 @@
 .admin-container.admin-dark .venta-color-info strong,
 .admin-container.admin-dark .venta-selector-resumen strong {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2794,7 +2823,7 @@
     rgba(255, 255, 255, 0.15);
 
   background:
-    #1e1e1e;
+    var(--admin-card);
 
   color:
     #b0b0b0;
@@ -2803,7 +2832,7 @@
 
 .admin-container.admin-dark .venta-producto-buscador input {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2812,7 +2841,7 @@
     rgba(255, 255, 255, 0.12);
 
   background:
-    #1e1e1e;
+    var(--admin-card);
 }
 
 
@@ -2821,7 +2850,7 @@
     rgba(255, 255, 255, 0.12);
 
   background:
-    #1e1e1e;
+    var(--admin-card);
 }
 
 
@@ -2846,10 +2875,10 @@
     rgba(255, 255, 255, 0.12);
 
   background:
-    #1e1e1e;
+    var(--admin-card);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2884,7 +2913,7 @@
     rgba(255, 255, 255, 0.08);
 
   background:
-    #141414;
+    var(--admin-field-bg);
 
   color:
     #777777;
@@ -2920,7 +2949,7 @@
     rgba(212, 175, 55, 0.10);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2932,19 +2961,19 @@
 
 .admin-container.admin-dark .venta-selector-volver:hover {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
 .admin-container.admin-dark .venta-info-value {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2962,7 +2991,7 @@
 
 .admin-container.admin-dark .venta-product strong {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -3014,22 +3043,22 @@
 
 .admin-container.admin-dark .venta-product-item-field input {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
 .admin-container.admin-dark .venta-product-item-subtotal strong {
   background:
-    #141414;
+    var(--admin-field-bg);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -3041,7 +3070,7 @@
 
 .admin-container.admin-dark .venta-total-box strong {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -4182,7 +4211,7 @@
     rgba(255, 255, 255, 0.12);
 
   background:
-    #1f1f1f;
+    var(--admin-card);
 
   color:
     var(--admin-text-secondary);
@@ -4526,18 +4555,18 @@ strong {
    ========================================================= */
 
 .admin-container.admin-dark .venta-modal.venta-modal-registro {
-  background: #171717;
+  background: var(--admin-field-bg);
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5);
 }
 
 .admin-container.admin-dark .venta-registro-header,
 .admin-container.admin-dark .venta-registro-footer {
-  background: #171717;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
 .admin-container.admin-dark .venta-registro-header h3 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-header .venta-modal-close {
@@ -4545,12 +4574,12 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-header .venta-modal-close:hover {
-  background: #1e1e1e;
-  color: #ffffff;
+  background: var(--admin-card);
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-franja {
-  background: #1e1e1e;
+  background: var(--admin-card);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -4561,13 +4590,13 @@ strong {
 .admin-container.admin-dark .venta-registro-field input,
 .admin-container.admin-dark .venta-registro-field select,
 .admin-container.admin-dark .venta-registro-date input {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-field input:disabled {
-  background: #1a1a1a;
+  background: var(--admin-field-bg);
   color: #8a8a8a;
 }
 
@@ -4580,22 +4609,22 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-field select option {
-  background: #121212;
-  color: #ffffff;
+  background: var(--admin-field-bg);
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-nota {
-  background: #1a1a1a;
+  background: var(--admin-field-bg);
   color: #e7c75c;
 }
 
 .admin-container.admin-dark .venta-registro-card {
-  background: #1e1e1e;
+  background: var(--admin-card);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
 .admin-container.admin-dark .venta-registro-card-title {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-card-title svg {
@@ -4617,38 +4646,38 @@ strong {
 
 .admin-container.admin-dark .venta-selector-panel,
 .admin-container.admin-dark .venta-registro-productos .venta-selector-panel {
-  background: #1e1e1e;
+  background: var(--admin-card);
   border-color: rgba(255, 255, 255, 0.10);
 }
 
 .admin-container.admin-dark .venta-producto-buscador {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.12);
   color: #b0b0b0;
 }
 
 .admin-container.admin-dark .venta-producto-buscador input {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-selector-mensaje {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.10);
   color: #b0b0b0;
 }
 
 .admin-container.admin-dark .venta-producto-resultado {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.10);
 }
 
 .admin-container.admin-dark .venta-producto-resultado:hover {
-  background: #1a1a1a;
+  background: var(--admin-field-bg);
   border-color: rgba(212, 175, 55, 0.45);
 }
 
 .admin-container.admin-dark .venta-producto-resultado-info strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-producto-resultado-info span {
@@ -4669,7 +4698,7 @@ strong {
 
 .admin-container.admin-dark .venta-selector-step.active {
   background: rgba(212, 175, 55, 0.12);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-selector-step.completed {
@@ -4677,7 +4706,7 @@ strong {
 }
 
 .admin-container.admin-dark .venta-selector-step-numero {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.12);
   color: #b0b0b0;
 }
@@ -4696,14 +4725,14 @@ strong {
 
 .admin-container.admin-dark .venta-talla-chip,
 .admin-container.admin-dark .venta-color-chip {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-talla-chip:hover:not(:disabled),
 .admin-container.admin-dark .venta-color-chip:hover {
-  background: #1a1a1a;
+  background: var(--admin-field-bg);
   border-color: rgba(212, 175, 55, 0.45);
 }
 
@@ -4731,7 +4760,7 @@ strong {
 }
 
 .admin-container.admin-dark .venta-selector-resumen strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-selector-subtotal span {
@@ -4740,7 +4769,7 @@ strong {
 
 .admin-container.admin-dark .venta-selector-subtotal strong {
   background: rgba(212, 175, 55, 0.10);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-selector-disponible {
@@ -4748,7 +4777,7 @@ strong {
 }
 
 .admin-container.admin-dark .venta-selector-cabecera strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-selector-cabecera span {
@@ -4760,7 +4789,7 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-empty {
-  background: #1e1e1e;
+  background: var(--admin-card);
   border-color: rgba(255, 255, 255, 0.12);
   color: #b0b0b0;
 }
@@ -4770,18 +4799,18 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-linea {
-  background: #1e1e1e;
+  background: var(--admin-card);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
 .admin-container.admin-dark .venta-product-thumb {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.10);
   color: #d4af37;
 }
 
 .admin-container.admin-dark .venta-registro-linea .venta-product-item-number {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-linea .venta-product-item-field label,
@@ -4790,23 +4819,23 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-linea .venta-product-item-field input {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-linea .venta-product-item-field input[readonly] {
-  background: #1a1a1a;
+  background: var(--admin-field-bg);
   color: #b0b0b0;
 }
 
 .admin-container.admin-dark .venta-registro-linea .venta-product-item-subtotal strong {
-  background: #121212;
-  color: #ffffff;
+  background: var(--admin-field-bg);
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-resumen-title h4 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-resumen-rows > div {
@@ -4814,7 +4843,7 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-resumen-rows strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-resumen-divider {
@@ -4822,7 +4851,7 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-total {
-  background: #121212;
+  background: var(--admin-field-bg);
   border-color: #d4af37;
 }
 
@@ -4831,18 +4860,18 @@ strong {
 }
 
 .admin-container.admin-dark .venta-registro-total strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-footer .venta-cancel-button {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-footer .venta-cancel-button:hover {
-  background: #1e1e1e;
-  color: #ffffff;
+  background: var(--admin-card);
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .venta-registro-footer .venta-create-button,

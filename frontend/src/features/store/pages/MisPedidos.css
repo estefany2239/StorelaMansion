@@ -305,6 +305,29 @@
   color: #2e7d4f;
 }
 
+.mp-pago-estado.correccion {
+  background-color: rgba(70, 100, 200, 0.12);
+  border: 1px solid rgba(70, 100, 200, 0.28);
+  color: #3557c7;
+}
+
+:root[data-theme="dark"] .mp-pago-estado.correccion {
+  color: #a5b8fc;
+}
+
+.mp-comprobante-motivo.correccion {
+  border-color: rgba(70, 100, 200, 0.25);
+  background-color: rgba(70, 100, 200, 0.08);
+}
+
+.mp-comprobante-motivo.correccion .mp-comprobante-motivo-label {
+  color: #3557c7;
+}
+
+:root[data-theme="dark"] .mp-comprobante-motivo.correccion .mp-comprobante-motivo-label {
+  color: #a5b8fc;
+}
+
 .mp-pago-estado.rechazado {
   background-color: rgba(190, 70, 60, 0.14);
   border: 1px solid rgba(190, 70, 60, 0.28);

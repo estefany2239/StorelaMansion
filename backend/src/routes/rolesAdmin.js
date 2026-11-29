@@ -1,6 +1,10 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
 import { verificarToken, bloquearCambioPendiente, requierePrivilegio } from '../middlewares/auth.js'
+import {
+  esRolAdministrador,
+  MENSAJE_ADMIN_ACCESO_TOTAL,
+} from '../services/permisosAdministrador.js'
 
 const router = Router()
 
@@ -213,6 +217,11 @@ router.put('/:id', requierePrivilegio('Roles', 'Actualizar'), async (req, res) =
       await db.query('ROLLBACK')
       return res.status(404).json({ error: 'Rol no encontrado' })
     }
+    // Administrador: no se le cambian nombre ni permisos (acceso total).
+    if (esRolAdministrador(rows[0])) {
+      await db.query('ROLLBACK')
+      return res.status(409).json({ error: MENSAJE_ADMIN_ACCESO_TOTAL })
+    }
     if (esProtegido(rows[0])) {
       await db.query('ROLLBACK')
       return res.status(403).json({ error: `El rol ${rows[0].nombre} no se puede editar: es un rol del sistema` })
@@ -266,6 +275,10 @@ router.patch('/:id/estado', requierePrivilegio('Roles', 'Cambiar estado'), async
       await db.query('ROLLBACK')
       return res.status(404).json({ error: 'Rol no encontrado' })
     }
+    if (esRolAdministrador(rol)) {
+      await db.query('ROLLBACK')
+      return res.status(409).json({ error: MENSAJE_ADMIN_ACCESO_TOTAL })
+    }
     if (esProtegido(rol)) {
       await db.query('ROLLBACK')
       return res.status(403).json({ error: `El rol ${rol.nombre} no se puede desactivar: es un rol del sistema` })
@@ -305,6 +318,10 @@ router.delete('/:id', requierePrivilegio('Roles', 'Eliminar'), async (req, res) 
     if (!rol) {
       await db.query('ROLLBACK')
       return res.status(404).json({ error: 'Rol no encontrado' })
+    }
+    if (esRolAdministrador(rol)) {
+      await db.query('ROLLBACK')
+      return res.status(409).json({ error: MENSAJE_ADMIN_ACCESO_TOTAL })
     }
     if (esProtegido(rol)) {
       await db.query('ROLLBACK')

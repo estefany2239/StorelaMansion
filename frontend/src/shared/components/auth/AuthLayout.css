@@ -1,0 +1,670 @@
+/* =========================================================
+   AUTENTICACIÓN DE LA TIENDA — layout y piezas compartidas
+   (login, registro, recuperar contraseña, establecer contraseña).
+   Siempre oscuro: no depende del tema del sitio.
+   ========================================================= */
+
+.auth-ui {
+  --au-oro: #d4af37;
+  --au-oro-claro: #e6c65a;
+  --au-oro-palido: #f3dc8a;
+  --au-campo: rgba(255, 255, 255, 0.06);
+  --au-campo-autofill: #1f1f1f;
+  --au-borde: rgba(255, 255, 255, 0.14);
+  --au-texto: #f5f5f5;
+  --au-texto-suave: rgba(255, 255, 255, 0.66);
+  --au-placeholder: rgba(255, 255, 255, 0.42);
+  --au-error: #f87171;
+  --au-exito: #4ade80;
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background: #050505;
+  color: var(--au-texto);
+  color-scheme: dark;
+  font-family: var(--font-body, "Inter", sans-serif);
+}
+
+/* ---------- Fondo: dos capas de foto + velo ---------- */
+
+.auth-ui__fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #050505;
+}
+
+/* (a) Misma foto en cover, desenfocada y oscurecida (~60 %). Ampliada
+   (inset negativo) para que el blur no deje bordes. */
+.auth-ui__foto-fondo {
+  position: absolute;
+  inset: -48px;
+  background-image: var(--auth-ui-foto);
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) brightness(0.4);
+  transform: translateZ(0);
+}
+
+/* (b) Foto nítida completa (1672×941): la caja tiene la proporción
+   exacta de la imagen y el mayor tamaño que cabe, centrada; la máscara
+   funde sus bordes con la capa difuminada. */
+.auth-ui__foto {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100vw, calc(100vh * 1672 / 941));
+  width: min(100vw, calc(100dvh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+  transform: translate(-50%, -50%);
+  background-image: var(--auth-ui-foto);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%),
+    linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%),
+    linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.auth-ui__velo {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 55%, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0) 70%),
+    rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Botón superior (volver / cerrar sesión) ---------- */
+
+.auth-ui__volver {
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.auth-ui__volver svg {
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.6));
+}
+
+.auth-ui__volver:hover {
+  color: var(--au-oro-palido);
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Panel y tarjeta de vidrio ---------- */
+
+.auth-ui__panel {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 76px 24px 40px;
+  box-sizing: border-box;
+}
+
+.auth-ui__tarjeta {
+  width: 100%;
+  max-width: 420px;
+  /* margin auto: centrada en vertical; si no cabe, queda arriba y la
+     página hace scroll (teclado en móvil). */
+  margin-block: auto;
+  box-sizing: border-box;
+  padding: 40px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 24px;
+  /* Sin backdrop-filter: fondo más opaco. */
+  background: rgba(12, 12, 12, 0.85);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    0 0 28px rgba(212, 175, 55, 0.08);
+  animation: auth-ui-entrada 0.4s ease-out both;
+}
+
+/* Registro: más ancha y con scroll interno para no salirse de la
+   pantalla. */
+.auth-ui__tarjeta--amplia {
+  max-width: 560px;
+  max-height: calc(100dvh - 116px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .auth-ui__tarjeta {
+    background: rgba(12, 12, 12, 0.5);
+    -webkit-backdrop-filter: blur(16px) saturate(1.1);
+    backdrop-filter: blur(16px) saturate(1.1);
+  }
+}
+
+@keyframes auth-ui-entrada {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Encabezado ---------- */
+
+.auth-ui__marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  line-height: 1.3;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Compensa el letter-spacing final para centrar el texto. */
+.auth-ui__marca span {
+  padding-inline-start: 0.3em;
+}
+
+.auth-ui__corona {
+  display: block;
+  width: 40px;
+  height: auto;
+  color: var(--au-oro);
+  filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.3));
+}
+
+.auth-ui__encabezado {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.auth-ui__encabezado h1 {
+  margin: 0 0 8px;
+  color: #fff;
+  font-family: var(--font-display, "Inter", sans-serif);
+  /* ≤ 1.75rem: "Bienvenido de nuevo" cabe en una línea desde 360px.
+     Títulos más largos se ajustan en dos líneas equilibradas. */
+  font-size: clamp(1.4rem, 6.2vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.auth-ui__encabezado p {
+  margin: 0;
+  color: var(--au-texto-suave);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Formulario ---------- */
+
+.auth-ui__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Bloque del registro ("Datos personales", "Contacto", "Seguridad").
+   index.css pinta todo <section> con el fondo del tema: se anula. */
+.auth-ui__seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent !important;
+  color: inherit !important;
+}
+
+.auth-ui__seccion-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--au-oro);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.auth-ui__seccion-titulo::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.35), rgba(212, 175, 55, 0));
+}
+
+/* Dos columnas (pares de campos) en la tarjeta amplia; una en móvil. */
+.auth-ui__fila {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.auth-ui__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.auth-ui__campo label {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.auth-ui__input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-ui__icono {
+  position: absolute;
+  left: 16px;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+
+.auth-ui__input input,
+.auth-ui__input select {
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 16px 0 48px;
+  border: 1px solid var(--au-borde);
+  border-radius: 12px;
+  outline: none;
+  background: var(--au-campo);
+  color: var(--au-texto);
+  font-family: inherit;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-ui__input select {
+  padding-right: 40px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, rgba(255, 255, 255, 0.6) 50%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.6) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.auth-ui__input select option {
+  background: #141414;
+  color: #fff;
+}
+
+.auth-ui__input--pw input {
+  padding-right: 52px;
+}
+
+.auth-ui__input input::placeholder {
+  color: var(--au-placeholder);
+  opacity: 1;
+}
+
+.auth-ui__input input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.auth-ui__input input:focus,
+.auth-ui__input select:focus {
+  border-color: var(--au-oro);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18);
+}
+
+.auth-ui__input:focus-within .auth-ui__icono {
+  color: var(--au-oro);
+}
+
+.auth-ui__input--error input,
+.auth-ui__input--error select,
+.auth-ui__input input[aria-invalid="true"],
+.auth-ui__input select[aria-invalid="true"] {
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.auth-ui__input--error input:focus,
+.auth-ui__input input[aria-invalid="true"]:focus,
+.auth-ui__input select[aria-invalid="true"]:focus {
+  border-color: var(--au-oro);
+}
+
+/* Código de verificación: grande, centrado y espaciado. */
+.auth-ui__input--codigo input {
+  padding: 0 16px;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-ui__input--codigo input::placeholder {
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+/* Autofill: sin fondo blanco/azul del navegador. */
+.auth-ui__input input:-webkit-autofill,
+.auth-ui__input input:-webkit-autofill:hover,
+.auth-ui__input input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--au-campo-autofill) inset !important;
+  box-shadow: 0 0 0 1000px var(--au-campo-autofill) inset !important;
+  -webkit-text-fill-color: var(--au-texto) !important;
+  caret-color: var(--au-texto);
+  transition: background-color 999999s ease-out 0s;
+}
+
+.auth-ui__input input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--au-campo-autofill) inset, 0 0 0 3px rgba(212, 175, 55, 0.18) !important;
+  box-shadow: 0 0 0 1000px var(--au-campo-autofill) inset, 0 0 0 3px rgba(212, 175, 55, 0.18) !important;
+}
+
+/* Mostrar / ocultar contraseña. */
+.auth-ui__ojo {
+  position: absolute;
+  right: 8px;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.auth-ui__ojo:hover {
+  color: var(--au-oro);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Error bajo un campo (registro, captcha). */
+.auth-ui__campo-error {
+  color: #fca5a5;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+/* Campo trampa del registro: fuera de pantalla, no enfocable, pero sigue
+   siendo un <input> real que un relleno automático sí escribe. */
+.auth-ui__trampa {
+  position: absolute !important;
+  left: -9999px !important;
+  top: auto !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Turnstile (TurnstileWidget). */
+.auth-ui__captcha {
+  margin: 2px 0 4px;
+}
+
+/* ---------- Enlaces ---------- */
+
+.auth-ui__fila-enlaces {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.auth-ui__olvido {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.auth-ui__enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--au-oro);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.auth-ui__enlace:hover:not(:disabled) {
+  color: var(--au-oro-palido);
+  text-decoration: underline;
+}
+
+.auth-ui__enlace:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.auth-ui__enlace--fuerte {
+  font-weight: 700;
+}
+
+/* ---------- Mensajes ---------- */
+
+.auth-ui__error,
+.auth-ui__exito {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.auth-ui__error {
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+}
+
+.auth-ui__error svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--au-error);
+}
+
+.auth-ui__exito {
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  background: rgba(34, 197, 94, 0.12);
+  color: #bbf7d0;
+}
+
+.auth-ui__exito svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--au-exito);
+}
+
+/* ---------- Botón principal ---------- */
+
+.auth-ui__enviar {
+  width: 100%;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--au-oro) 0%, var(--au-oro-claro) 100%);
+  color: #141414;
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(212, 175, 55, 0.18);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.auth-ui__enviar:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(212, 175, 55, 0.28);
+  filter: brightness(1.04);
+}
+
+.auth-ui__enviar:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.auth-ui__enviar:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+  filter: grayscale(0.35);
+}
+
+/* ---------- Pie ---------- */
+
+.auth-ui__separador {
+  height: 1px;
+  margin: 22px 0 18px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+}
+
+.auth-ui__pie {
+  margin: 0;
+  color: var(--au-texto-suave);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.auth-ui__pie .auth-ui__enlace {
+  font-size: inherit;
+}
+
+/* ---------- Foco visible ---------- */
+
+.auth-ui__volver:focus-visible,
+.auth-ui__ojo:focus-visible,
+.auth-ui__enlace:focus-visible,
+.auth-ui__enviar:focus-visible {
+  outline: 2px solid var(--au-oro-palido);
+  outline-offset: 3px;
+}
+
+/* ---------- Registro en pantallas medianas/pequeñas ---------- */
+
+@media (max-width: 640px) {
+  .auth-ui__fila {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Móvil (< 700px) ----------
+   Foto nítida completa arriba (sin cortar la corona), fundida hacia abajo
+   con el fondo difuminado. Tarjeta centrada, 100 % − 32px. */
+
+@media (max-width: 699.98px) {
+  .auth-ui__foto {
+    top: 0;
+    left: 0;
+    width: 100%;
+    transform: none;
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 100%);
+  }
+
+  .auth-ui__velo {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.45) 40%, rgba(0, 0, 0, 0.55) 100%);
+  }
+
+  .auth-ui__volver {
+    top: 14px;
+    left: 10px;
+  }
+
+  .auth-ui__panel {
+    padding: 72px 16px 32px;
+  }
+
+  .auth-ui__tarjeta {
+    padding: 32px 24px;
+  }
+
+  .auth-ui__tarjeta--amplia {
+    max-height: calc(100dvh - 104px);
+  }
+}
+
+@media (max-width: 380px) {
+  .auth-ui__tarjeta {
+    padding: 28px 18px;
+  }
+
+  .auth-ui__marca {
+    letter-spacing: 0.22em;
+  }
+}
+
+/* ---------- Movimiento reducido ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-ui__tarjeta {
+    animation: none;
+  }
+
+  .auth-ui__enviar,
+  .auth-ui__enviar:hover:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+}

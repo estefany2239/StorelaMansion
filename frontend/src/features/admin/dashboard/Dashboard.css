@@ -1047,7 +1047,7 @@
 }
 
 .admin-container.admin-dark .dashboard-panel-header h3 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .dashboard-panel-header p,
@@ -1057,7 +1057,7 @@
 
 .admin-container.admin-dark .dashboard-progress,
 .admin-container.admin-dark .dashboard-payment-bar {
-  background: #333333;
+  background: var(--admin-hover);
 }
 
 .admin-container.admin-dark .dashboard-inventory-item {
@@ -1139,7 +1139,7 @@
 }
 
 .admin-container.admin-dark .dashboard-estado-bar {
-  background: #333333;
+  background: var(--admin-hover);
 }
 
 

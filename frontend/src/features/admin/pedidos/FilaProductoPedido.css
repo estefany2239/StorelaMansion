@@ -1,0 +1,135 @@
+.pedido-modal--registro .pedido-product-edit.fila-producto-pedido {
+  position: relative;
+  overflow: visible;
+  z-index: 1;
+}
+
+.pedido-modal--registro .fila-producto-pedido--activa {
+  z-index: 20;
+  padding-bottom: 190px;
+}
+
+.pedido-modal--registro .pedido-product-edit-field.nombre {
+  position: relative;
+  min-width: 0;
+}
+
+.pedido-modal--registro .fila-producto-resultados {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  max-height: 180px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--admin-border) var(--admin-card);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.pedido-modal--registro .fila-producto-resultados li {
+  margin: 0;
+  padding: 0;
+}
+
+.pedido-modal--registro .fila-producto-resultado {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  color: var(--admin-text);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.pedido-modal--registro .fila-producto-resultado:hover,
+.pedido-modal--registro .fila-producto-resultado.activo {
+  background: var(--admin-selection);
+}
+
+.pedido-modal--registro .fila-producto-resultado.agotado,
+.pedido-modal--registro .fila-producto-resultado.agotado small {
+  color: var(--admin-text-muted);
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.pedido-modal--registro .fila-producto-resultado small,
+.pedido-modal--registro .fila-producto-estado {
+  color: var(--admin-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.pedido-modal--registro .fila-producto-estado {
+  padding: 9px 10px;
+}
+
+.pedido-modal--registro .fila-producto-afinar {
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--admin-border);
+  color: var(--admin-text-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.pedido-modal--registro .pedido-product-edit-field select.fila-producto-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+.pedido-modal--registro .pedido-product-edit-field select.fila-producto-select:focus {
+  border-color: var(--admin-gold);
+  box-shadow: 0 0 0 3px rgba(226, 178, 60, 0.18);
+}
+
+.pedido-modal--registro .pedido-product-edit-field select.fila-producto-select:disabled {
+  background: var(--admin-surface-2);
+  color: var(--admin-text-muted);
+}
+
+.pedido-modal--registro .pedido-create-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pedido-modal--registro .fila-producto-mensajes {
+  display: flex;
+  min-height: 14px;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--admin-text-muted);
+  font-size: 11px;
+}
+
+.pedido-modal--registro .fila-producto-mensajes .error-text {
+  color: var(--admin-danger, #c62828);
+}
+
+.admin-container.admin-dark .pedido-modal--registro .fila-producto-resultados {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 760px) {
+  .pedido-modal--registro .fila-producto-pedido--activa {
+    padding-bottom: 190px;
+  }
+}

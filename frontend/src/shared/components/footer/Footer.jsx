@@ -108,6 +108,7 @@ const ENLACES_FOOTER = [
   { texto: 'Sobre nosotros', destino: '#nosotros' },
   { texto: 'Productos', destino: '#productos' },
   { texto: 'Contacto', destino: '#contacto' },
+  { texto: 'Términos y condiciones', destino: '/terminos-y-condiciones' },
   { texto: 'Licencias y derechos de autor', destino: '/licencias' }
 ]
 

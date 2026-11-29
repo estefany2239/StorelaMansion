@@ -18,6 +18,8 @@ import {
 
   Lock,
 
+  Minus,
+
   Package,
 
   Pencil,
@@ -30,9 +32,33 @@ import {
 
   Wallet,
 
-  X
+  X,
+
+  ShoppingCart,
+  CalendarDays,
+  CalendarCheck,
+  Building2,
+  Phone,
+  UserCheck,
+  StickyNote,
+  Scale,
+  Receipt,
+  Banknote,
+  ArrowRightLeft,
+  CheckCircle2,
+  BadgeCheck,
+  PiggyBank,
+  PackageCheck
 
 } from 'lucide-react'
+
+import DetalleModal, {
+  DetalleColor,
+  DetalleDato,
+  DetalleEstado,
+  DetalleMiniatura,
+  DetalleSeccion
+} from '../shared/DetalleModal'
 
 import Pagination from '../components/Pagination'
 
@@ -1343,6 +1369,10 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
                                 type="button"
 
+                                className="compras-cantidad-btn"
+
+                                aria-label="Disminuir cantidad"
+
                                 onClick={() =>
 
                                   actualizarLinea(l.key, 'cantidad', String(Math.max(1, (Number(l.cantidad) || 1) - 1)))
@@ -1353,7 +1383,7 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
                               >
 
-                                -
+                                <Minus size={14} />
 
                               </button>
 
@@ -1387,9 +1417,13 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
                                 disabled={guardando}
 
+                                className="compras-cantidad-btn"
+
+                                aria-label="Aumentar cantidad"
+
                               >
 
-                                +
+                                <Plus size={14} />
 
                               </button>
 
@@ -2193,492 +2227,252 @@ const aplicarSaldo = (compra) => {
 
       {detalle && (
 
-        <div className="compras-modal-overlay" onClick={() => setDetalle(null)}>
+        <DetalleModal
+          titulo="Detalle de compra"
+          onCerrar={() => setDetalle(null)}
+          ancho="lg"
+          pie={d ? <DetalleEstado estado={d.estado} /> : null}
+        >
 
-          <div
+          {detalle.cargando && <p className="detalle-modal-vacio">Cargando compra.</p>}
 
-            className="compras-modal"
+          {detalle.error && <div className="detalle-modal-error">{detalle.error}</div>}
 
-            role="dialog"
-
-            aria-modal="true"
-
-            aria-label="Detalle de compra"
-
-            onClick={(e) => e.stopPropagation()}
-
-          >
-
-            <header className="compras-modal-header">
-
-              <h3>{d ? formatearCodigo(d) : 'Compra'}</h3>
-
-              <button
-
-                type="button"
-
-                className="compras-modal-close"
-
-                onClick={() => setDetalle(null)}
-
-                aria-label="Cerrar"
-
-              >
-
-                <X size={18} />
-
-              </button>
-
-            </header>
-
-
-
-            <div className="compras-modal-body">
-
-              {detalle.cargando && <p className="compras-vacio">Cargando compra.</p>}
-
-              {detalle.error && <div className="compras-error">{detalle.error}</div>}
-
-
-
-              {d && (
-
-                <>
-
-                  <div className="compras-detalle-encabezado">
-
+          {d && (
+            <>
+              <div className="detalle-modal-top sin-foto">
+                <div className="detalle-modal-avatar" aria-hidden="true">
+                  <ShoppingCart size={30} />
+                </div>
+                <div className="detalle-modal-resumen">
+                  <h4 className="detalle-modal-nombre">{formatearCodigo(d)}</h4>
+                  <div className="detalle-modal-chips">
                     <span className={`compras-badge compras-badge--${slug(d.estado)}`}>
-
                       {d.estado}
-
                     </span>
-
-                    <span className="compras-secundario">Fecha {formatearFecha(d.fecha)}</span>
-
+                    <span className="detalle-modal-codigo">
+                      <CalendarDays size={14} aria-hidden="true" />
+                      Fecha {formatearFecha(d.fecha)}
+                    </span>
                   </div>
-
-
-
-                  <h4 className="compras-seccion-titulo">Datos generales</h4>
-
-                  <div className="compras-grid">
-
-                    <div className="compras-dato">
-
-                      <span>Proveedor</span>
-
-                      <strong>{d.proveedor?.nombre || '—'}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Documento</span>
-
-                      <strong>
-
-                        {d.proveedor?.tipo_documento
-
-                          ? `${d.proveedor.tipo_documento} ${d.proveedor.documento}`
-
-                          : d.proveedor?.documento || '—'}
-
-                      </strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Contacto</span>
-
-                      <strong>
-
-                        {d.proveedor?.contacto || '—'}
-
-                        {d.proveedor?.telefono && (
-
-                          <small className="compras-secundario">{d.proveedor.telefono}</small>
-
-                        )}
-
-                      </strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Registrada por</span>
-
-                      <strong>
-
-                        {d.registrado_por_nombre || '—'}
-
-                        <small className="compras-secundario">{formatearFechaHora(d.creado_en)}</small>
-
-                      </strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Cerrada</span>
-
-                      <strong>{formatearFechaHora(d.cerrado_en)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Observaciones</span>
-
-                      <strong>{d.observaciones || '—'}</strong>
-
-                    </div>
-
-                  </div>
-
-
-
-                  <h4 className="compras-seccion-titulo">Resumen de pago</h4>
-
-                  <div className="compras-grid">
-
-                    <div className="compras-dato">
-
-                      <span>Costo original</span>
-
-                      <strong>{formatearMoneda(d.resumen.costo_original)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Costo final</span>
-
-                      <strong>{formatearMoneda(d.resumen.costo_final)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Valor pagado</span>
-
-                      <strong>{formatearMoneda(d.resumen.valor_pagado)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Saldo aplicado</span>
-
-                      <strong>{formatearMoneda(d.resumen.saldo_aplicado)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Cubierto</span>
-
-                      <strong>{formatearMoneda(d.resumen.valor_cubierto)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Saldo pendiente</span>
-
-                      <strong>{formatearMoneda(d.resumen.saldo_pendiente)}</strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Estado de pago</span>
-
-                      <strong>
-
-                        <span className={`compras-badge compras-badge--pago-${slug(d.resumen.estado_pago)}`}>
-
-                          {d.resumen.estado_pago}
-
-                        </span>
-
-                      </strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Saldo a favor de esta compra</span>
-
-                      <strong>
-
-                        {formatearMoneda(d.resumen.saldo_a_favor_relacionado)}
-
-                        <small className="compras-secundario">Generado y aún no aplicado</small>
-
-                      </strong>
-
-                    </div>
-
-                    <div className="compras-dato">
-
-                      <span>Saldo disponible del proveedor</span>
-
-                      <strong>{formatearMoneda(d.resumen.saldo_disponible_proveedor)}</strong>
-
-                    </div>
-
-                  </div>
-
-
-
-                  <h4 className="compras-seccion-titulo">Líneas de la compra</h4>
-
-                  <div className="compras-tabla-scroll">
-
-                    <table className="compras-detalle-tabla">
-
-                      <thead>
-
-                        <tr>
-
-                          <th>Producto</th>
-
-                          <th>Código</th>
-
-                          <th>Solicitada</th>
-
-                          <th>Recibida</th>
-
-                          <th>Cancelada</th>
-
-                          <th>Pendiente</th>
-
-                          <th>Costo unit.</th>
-
-                          <th>Subtotal</th>
-
+                </div>
+              </div>
+
+              <DetalleSeccion titulo="Datos generales">
+                <div className="detalle-modal-grid">
+                  <DetalleDato icono={Building2} etiqueta="Proveedor">
+                    {d.proveedor?.nombre || '—'}
+                  </DetalleDato>
+                  <DetalleDato icono={FileText} etiqueta="Documento">
+                    {d.proveedor?.tipo_documento
+                      ? `${d.proveedor.tipo_documento} ${d.proveedor.documento}`
+                      : d.proveedor?.documento || '—'}
+                  </DetalleDato>
+                  <DetalleDato icono={Phone} etiqueta="Contacto">
+                    {d.proveedor?.contacto || '—'}
+                    {d.proveedor?.telefono && (
+                      <small className="detalle-modal-sub">{d.proveedor.telefono}</small>
+                    )}
+                  </DetalleDato>
+                  <DetalleDato icono={UserCheck} etiqueta="Registrada por">
+                    {d.registrado_por_nombre || '—'}
+                    <small className="detalle-modal-sub">{formatearFechaHora(d.creado_en)}</small>
+                  </DetalleDato>
+                  <DetalleDato icono={CalendarCheck} etiqueta="Cerrada">
+                    {formatearFechaHora(d.cerrado_en)}
+                  </DetalleDato>
+                  <DetalleDato icono={StickyNote} etiqueta="Observaciones">
+                    {d.observaciones || '—'}
+                  </DetalleDato>
+                </div>
+              </DetalleSeccion>
+
+              <DetalleSeccion titulo="Resumen de pago">
+                <div className="detalle-modal-grid">
+                  <DetalleDato icono={Wallet} etiqueta="Costo final (monto total)" grande destacada>
+                    {formatearMoneda(d.resumen.costo_final)}
+                  </DetalleDato>
+                  <DetalleDato icono={Scale} etiqueta="Saldo pendiente" grande destacada>
+                    {formatearMoneda(d.resumen.saldo_pendiente)}
+                  </DetalleDato>
+                </div>
+                <div className="detalle-modal-grid tres">
+                  <DetalleDato icono={Receipt} etiqueta="Costo original">
+                    {formatearMoneda(d.resumen.costo_original)}
+                  </DetalleDato>
+                  <DetalleDato icono={Banknote} etiqueta="Valor pagado">
+                    {formatearMoneda(d.resumen.valor_pagado)}
+                  </DetalleDato>
+                  <DetalleDato icono={ArrowRightLeft} etiqueta="Saldo aplicado">
+                    {formatearMoneda(d.resumen.saldo_aplicado)}
+                  </DetalleDato>
+                  <DetalleDato icono={CheckCircle2} etiqueta="Cubierto">
+                    {formatearMoneda(d.resumen.valor_cubierto)}
+                  </DetalleDato>
+                  <DetalleDato icono={BadgeCheck} etiqueta="Estado de pago">
+                    <span className={`compras-badge compras-badge--pago-${slug(d.resumen.estado_pago)}`}>
+                      {d.resumen.estado_pago}
+                    </span>
+                  </DetalleDato>
+                  <DetalleDato icono={PiggyBank} etiqueta="Saldo a favor de esta compra">
+                    {formatearMoneda(d.resumen.saldo_a_favor_relacionado)}
+                    <small className="detalle-modal-sub">Generado y aún no aplicado</small>
+                  </DetalleDato>
+                  <DetalleDato icono={Building2} etiqueta="Saldo disponible del proveedor">
+                    {formatearMoneda(d.resumen.saldo_disponible_proveedor)}
+                  </DetalleDato>
+                </div>
+              </DetalleSeccion>
+
+              <DetalleSeccion titulo="Líneas de la compra">
+                <div className="detalle-modal-tabla-wrap">
+                  <table className="detalle-modal-tabla">
+                    <thead>
+                      <tr>
+                        <th>PRODUCTO</th>
+                        <th>COLOR</th>
+                        <th>TALLA</th>
+                        <th>CÓDIGO</th>
+                        <th className="num">SOLICITADA</th>
+                        <th className="num">RECIBIDA</th>
+                        <th className="num">CANCELADA</th>
+                        <th className="num">PENDIENTE</th>
+                        <th className="num">COSTO UNIT.</th>
+                        <th className="num">SUBTOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.detalles.map((linea) => (
+                        <tr key={linea.id_detalle}>
+                          <td>
+                            <span className="detalle-modal-producto">
+                              <DetalleMiniatura alt={linea.producto || ''} />
+                              <span className="detalle-modal-producto-nombre">
+                                {linea.producto || textoProducto(linea)}
+                                {linea.motivo_cancelacion && (
+                                  <span className="compras-motivo">
+                                    Motivo: {linea.motivo_cancelacion}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                          </td>
+                          <td><DetalleColor nombre={linea.color} /></td>
+                          <td>{linea.talla || '—'}</td>
+                          <td>{linea.codigo}</td>
+                          <td className="num">{linea.cantidad_solicitada}</td>
+                          <td className="num">{linea.cantidad_recibida}</td>
+                          <td className="num">{linea.cantidad_cancelada}</td>
+                          <td className="num">{linea.cantidad_pendiente}</td>
+                          <td className="num">{formatearMoneda(linea.costo_unitario)}</td>
+                          <td className="num">{formatearMoneda(linea.subtotal_solicitado)}</td>
                         </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </DetalleSeccion>
 
-                      </thead>
-
-                      <tbody>
-
-                        {d.detalles.map((linea) => (
-
-                          <tr key={linea.id_detalle}>
-
-                            <td>
-
-                              {textoProducto(linea)}
-
-                              {linea.motivo_cancelacion && (
-
-                                <span className="compras-motivo">
-
-                                  Motivo: {linea.motivo_cancelacion}
-
-                                </span>
-
-                              )}
-
-                            </td>
-
-                            <td>{linea.codigo}</td>
-
-                            <td>{linea.cantidad_solicitada}</td>
-
-                            <td>{linea.cantidad_recibida}</td>
-
-                            <td>{linea.cantidad_cancelada}</td>
-
-                            <td>{linea.cantidad_pendiente}</td>
-
-                            <td>{formatearMoneda(linea.costo_unitario)}</td>
-
-                            <td>{formatearMoneda(linea.subtotal_solicitado)}</td>
-
+              <DetalleSeccion titulo="Recepciones">
+                {d.recepciones.length === 0 && (
+                  <p className="detalle-modal-vacio">Sin recepciones.</p>
+                )}
+                {d.recepciones.map((recepcion) => (
+                  <div key={recepcion.id_recepcion} className="detalle-modal-seccion">
+                    <span className="detalle-modal-codigo">
+                      <PackageCheck size={14} aria-hidden="true" />
+                      Recepción #{recepcion.id_recepcion} · {formatearFecha(recepcion.fecha_recepcion)}
+                      {' · '}
+                      {recepcion.recibido_por_nombre || '—'}
+                    </span>
+                    {recepcion.observaciones && (
+                      <p className="detalle-modal-texto">{recepcion.observaciones}</p>
+                    )}
+                    <div className="detalle-modal-tabla-wrap">
+                      <table className="detalle-modal-tabla">
+                        <thead>
+                          <tr>
+                            <th>PRODUCTO</th>
+                            <th className="num">CANTIDAD RECIBIDA</th>
                           </tr>
-
-                        ))}
-
-                      </tbody>
-
-                    </table>
-
+                        </thead>
+                        <tbody>
+                          {recepcion.detalles.map((linea) => (
+                            <tr key={linea.id_detalle_recepcion}>
+                              <td>{textoProducto(linea)}</td>
+                              <td className="num">{linea.cantidad_recibida}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
+                ))}
+              </DetalleSeccion>
 
-
-
-                  <h4 className="compras-seccion-titulo">Recepciones</h4>
-
-                  {d.recepciones.length === 0 && (
-
-                    <p className="compras-vacio">Sin recepciones.</p>
-
-                  )}
-
-                  {d.recepciones.map((recepcion) => (
-
-                    <div key={recepcion.id_recepcion} className="compras-recepcion">
-
-                      <div className="compras-recepcion-cabecera">
-
-                        Recepción #{recepcion.id_recepcion} · {formatearFecha(recepcion.fecha_recepcion)}
-
-                        {' · '}
-
-                        {recepcion.recibido_por_nombre || '—'}
-
-                      </div>
-
-                      {recepcion.observaciones && (
-
-                        <p className="compras-texto-secundario">{recepcion.observaciones}</p>
-
-                      )}
-
-                      <div className="compras-tabla-scroll">
-
-                        <table className="compras-detalle-tabla">
-
-                          <thead>
-
-                            <tr>
-
-                              <th>Producto</th>
-
-                              <th>Cantidad recibida</th>
-
-                            </tr>
-
-                          </thead>
-
-                          <tbody>
-
-                            {recepcion.detalles.map((linea) => (
-
-                              <tr key={linea.id_detalle_recepcion}>
-
-                                <td>{textoProducto(linea)}</td>
-
-                                <td>{linea.cantidad_recibida}</td>
-
-                              </tr>
-
-                            ))}
-
-                          </tbody>
-
-                        </table>
-
-                      </div>
-
-                    </div>
-
-                  ))}
-
-                  <h4 className="compras-seccion-titulo">Pagos registrados</h4>
-
-                  {(!d.pagos || d.pagos.length === 0) ? (
-                    <p className="compras-vacio">Sin pagos registrados.</p>
-                  ) : (
-                    <div className="compras-tabla-scroll">
-                      <table className="compras-detalle-tabla">
-                        <thead>
-                          <tr>
-                            <th>Fecha</th>
-                            <th>Monto</th>
-                            <th>Registrado por</th>
+              <DetalleSeccion titulo="Pagos registrados">
+                {(!d.pagos || d.pagos.length === 0) ? (
+                  <p className="detalle-modal-vacio">Sin pagos registrados.</p>
+                ) : (
+                  <div className="detalle-modal-tabla-wrap">
+                    <table className="detalle-modal-tabla">
+                      <thead>
+                        <tr>
+                          <th>FECHA</th>
+                          <th className="num">MONTO</th>
+                          <th>REGISTRADO POR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.pagos.map((pago) => (
+                          <tr key={pago.id_pago}>
+                            <td>{formatearFechaHora(pago.fecha_pago)}</td>
+                            <td className="num">{formatearMoneda(pago.monto)}</td>
+                            <td>{pago.registrado_por_nombre || '—'}</td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {d.pagos.map((pago) => (
-                            <tr key={pago.id_pago}>
-                              <td>{formatearFechaHora(pago.fecha_pago)}</td>
-                              <td>{formatearMoneda(pago.monto)}</td>
-                              <td>{pago.registrado_por_nombre || '—'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </DetalleSeccion>
 
-
-
-                  <h4 className="compras-seccion-titulo">Movimientos de saldo a favor</h4>
-
-                  {d.movimientos_saldo.length === 0 ? (
-
-                    <p className="compras-vacio">Sin movimientos de saldo.</p>
-
-                  ) : (
-
-                    <div className="compras-tabla-scroll">
-
-                      <table className="compras-detalle-tabla">
-
-                        <thead>
-
-                          <tr>
-
-                            <th>Tipo</th>
-
-                            <th>Monto</th>
-
-                            <th>Compra origen</th>
-
-                            <th>Compra destino</th>
-
-                            <th>Fecha</th>
-
-                            <th>Registrado por</th>
-
+              <DetalleSeccion titulo="Movimientos de saldo a favor">
+                {d.movimientos_saldo.length === 0 ? (
+                  <p className="detalle-modal-vacio">Sin movimientos de saldo.</p>
+                ) : (
+                  <div className="detalle-modal-tabla-wrap">
+                    <table className="detalle-modal-tabla">
+                      <thead>
+                        <tr>
+                          <th>TIPO</th>
+                          <th className="num">MONTO</th>
+                          <th>COMPRA ORIGEN</th>
+                          <th>COMPRA DESTINO</th>
+                          <th>FECHA</th>
+                          <th>REGISTRADO POR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.movimientos_saldo.map((mov) => (
+                          <tr key={mov.id_movimiento}>
+                            <td>{mov.tipo}</td>
+                            <td className="num">{formatearMoneda(mov.monto)}</td>
+                            <td>{mov.compra_origen_codigo || '—'}</td>
+                            <td>{mov.compra_destino_codigo || '—'}</td>
+                            <td>{formatearFechaHora(mov.creado_en)}</td>
+                            <td>{mov.registrado_por_nombre || '—'}</td>
                           </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </DetalleSeccion>
+            </>
+          )}
 
-                        </thead>
-
-                        <tbody>
-
-                          {d.movimientos_saldo.map((mov) => (
-
-                            <tr key={mov.id_movimiento}>
-
-                              <td>{mov.tipo}</td>
-
-                              <td>{formatearMoneda(mov.monto)}</td>
-
-                              <td>{mov.compra_origen_codigo || '—'}</td>
-
-                              <td>{mov.compra_destino_codigo || '—'}</td>
-
-                              <td>{formatearFechaHora(mov.creado_en)}</td>
-
-                              <td>{mov.registrado_por_nombre || '—'}</td>
-
-                            </tr>
-
-                          ))}
-
-                        </tbody>
-
-                      </table>
-
-                    </div>
-
-                  )}
-
-                </>
-
-              )}
-
-            </div>
-
-          </div>
-
-        </div>
+        </DetalleModal>
 
       )}
 

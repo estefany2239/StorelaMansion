@@ -1,5 +1,10 @@
 import crypto from 'node:crypto'
-import { enviarCorreo, plantillaRecuperacion, modoSimulacion } from './correos.js'
+import {
+  enviarCorreo,
+  plantillaRecuperacion,
+  modoSimulacion,
+  describirErrorCorreo,
+} from './correos.js'
 
 const claveConfig = 'RECUPERACION_HMAC_SECRETO'
 
@@ -101,7 +106,10 @@ export const enviarCodigoRecuperacion = async ({ nombre, para, codigo, minutos }
     })
     return resultado
   } catch (err) {
-    console.error('[recuperacion] No se pudo enviar el código de recuperación:', err.message)
+    console.error(
+      '[recuperacion] No se pudo enviar el código de recuperación:',
+      describirErrorCorreo(err)
+    )
     return { ok: false, modo: modoSimulacion() ? 'simulado' : 'brevo' }
   }
 }

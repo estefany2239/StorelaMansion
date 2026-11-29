@@ -19,6 +19,7 @@ import {
   MapPin,
   Home,
   Lock,
+  Check,
 } from "lucide-react";
 
 import { obtenerPrecio } from "../../store/data/pedidosCliente";
@@ -29,11 +30,12 @@ import {
 import {
   crearPedido,
   obtenerPerfil,
+  obtenerTarifaEnvio,
   subirComprobantePedido,
 } from "../../../shared/services/api";
 import { useNotify } from "../../../shared/components/notifications/useNotify.js";
 import { NOMBRE_COMPLETO_VALIDO } from "../../../shared/utils/validacionesRegistro";
-import { calcularCostoEnvio, esValleAburra } from "../../../shared/utils/envio";
+import { esValleAburra } from "../../../shared/utils/envio";
 import DIVIPOLA from "../../../shared/data/divipola.json";
 import { combinarDatosEntrega } from "../perfilEntrega";
 import QR_PAGO from "../../../assets/img/QR.jpeg";
@@ -86,6 +88,19 @@ const LARGO_MAX_BARRIO = 100;
 const LARGO_MAX_TELEFONO = 10;
 const BARRIO_VALIDO = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s'\-.]+$/;
 
+// "LA ESTRELLA" -> "La Estrella" (los nombres DIVIPOLA vienen en mayúsculas).
+const CONECTORES_NOMBRE = new Set(["de", "del", "la", "las", "los", "y", "el"]);
+const nombreVisible = (nombre) =>
+  String(nombre || "")
+    .toLocaleLowerCase("es-CO")
+    .split(" ")
+    .map((palabra, indice) =>
+      indice > 0 && CONECTORES_NOMBRE.has(palabra)
+        ? palabra
+        : palabra.charAt(0).toLocaleUpperCase("es-CO") + palabra.slice(1)
+    )
+    .join(" ");
+
 const ORDEN_CAMPOS = [
   "nombre",
   "telefono",
@@ -130,6 +145,11 @@ export default function PaymentView({
 }) {
   const notify = useNotify();
   const [enviando, setEnviando] = useState(false);
+
+  // Aceptación de términos y condiciones: obligatoria para enviar el pedido.
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
+  const [errorTerminos, setErrorTerminos] = useState(false);
+  const casillaTerminosRef = useRef(null);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [proofFile, setProofFile] = useState(null);
   const [qrDisponible, setQrDisponible] = useState(true);
@@ -148,6 +168,12 @@ export default function PaymentView({
   const [barrioEntrega, setBarrioEntrega] = useState("");
 
   const [errores, setErrores] = useState({});
+
+  // Última respuesta de GET /api/envio/tarifa, ligada a la ubicación y el
+  // subtotal con los que se pidió (clave). Si la clave no coincide con la
+  // actual, la tarifa se considera "cargando".
+  const [tarifaEnvio, setTarifaEnvio] = useState({ clave: "", estado: "", datos: null });
+  const [reintentoTarifa, setReintentoTarifa] = useState(0);
 
   const entregaActual = useRef({});
   const camposTocados = useRef({});
@@ -273,16 +299,6 @@ export default function PaymentView({
         : "Domicilio"
       : "Transportadora";
 
-  const envio = ubicacionSeleccionada
-    ? calcularCostoEnvio(metodoEnvioFinal)
-    : { costo: 0, pendiente: false };
-  const costoEnvio = envio.costo;
-  const envioPendiente = envio.pendiente;
-  const total = subtotalProductos + (envioPendiente ? 0 : costoEnvio);
-
-  // Abono del 50 % de "Contra entrega" (mismo redondeo que el backend).
-  const abonoContraEntrega = Math.round(total * 0.5);
-
   const esTransferencia = paymentMethod === "transferencia";
   const esContraEntrega = paymentMethod === "contra_entrega";
   const requiereBanco = esTransferencia || esContraEntrega;
@@ -291,13 +307,109 @@ export default function PaymentView({
   const esTransportadora = metodoEnvioFinal === "Transportadora";
   const pideDireccion = esDomicilio || esTransportadora;
 
+  /* ---------------------------------------------------------
+     TARIFA DE ENVÍO (GET /api/envio/tarifa)
+     Solo informa: el backend la recalcula al crear el pedido.
+  --------------------------------------------------------- */
+
+  const departamentoNombre = ubicacionSeleccionada
+    ? DIVIPOLA.departamentos.find((d) => d.codigo === departamentoCodigo)?.nombre || ""
+    : "";
+  const municipioNombre = ubicacionSeleccionada
+    ? DIVIPOLA.departamentos
+        .find((d) => d.codigo === departamentoCodigo)
+        ?.municipios.find((m) => m.codigo === municipioCodigo)?.nombre || ""
+    : "";
+  const municipioVisible = nombreVisible(municipioNombre);
+
+  const claveTarifa =
+    departamentoNombre && municipioNombre
+      ? `${departamentoCodigo}|${municipioCodigo}|${subtotalProductos}|${reintentoTarifa}`
+      : "";
+
+  useEffect(() => {
+    if (!claveTarifa) return undefined;
+
+    const controlador = new AbortController();
+
+    obtenerTarifaEnvio(
+      {
+        departamento: departamentoNombre,
+        ciudad: municipioNombre,
+        subtotal: subtotalProductos,
+      },
+      { signal: controlador.signal }
+    )
+      .then((datos) => {
+        setTarifaEnvio({ clave: claveTarifa, estado: "ok", datos });
+      })
+      .catch((error) => {
+        if (error?.name === "AbortError") return;
+        setTarifaEnvio({ clave: claveTarifa, estado: "error", datos: null });
+      });
+
+    return () => controlador.abort();
+  }, [claveTarifa, departamentoNombre, municipioNombre, subtotalProductos]);
+
+  const estadoTarifa = !claveTarifa
+    ? ""
+    : tarifaEnvio.clave === claveTarifa
+      ? tarifaEnvio.estado
+      : "cargando";
+  const datosTarifa = estadoTarifa === "ok" ? tarifaEnvio.datos : null;
+
+  // Solo Domicilio depende de la tarifa; Transportadora siempre se cotiza
+  // aparte y Recoger en tienda no tiene costo.
+  const tarifaDomicilio =
+    esDomicilio && datosTarifa?.tipo === "domicilio" ? datosTarifa : null;
+  const envioCargando = esDomicilio && estadoTarifa === "cargando";
+  const envioConError = esDomicilio && estadoTarifa === "error";
+  const envioGratis = Boolean(tarifaDomicilio?.gratis);
+  const costoEnvio = tarifaDomicilio ? Number(tarifaDomicilio.valor) || 0 : 0;
+  // Domicilio con respuesta pero sin zona activa: queda por confirmar
+  // (el backend lo guarda igual, como pendiente).
+  const envioPendiente =
+    esTransportadora || (esDomicilio && Boolean(datosTarifa) && !tarifaDomicilio);
+  const envioBloqueaConfirmar = envioCargando || envioConError;
+  const total = subtotalProductos + costoEnvio;
+
+  // Abono del 50 % de "Contra entrega" (mismo redondeo que el backend: se
+  // calcula sobre el total del pedido, que incluye el envío a domicilio).
+  const abonoContraEntrega = Math.round(total * 0.5);
+
+  const precioCorto = (valor) => `$${Number(valor || 0).toLocaleString("es-CO")}`;
+
   const textoCostoEnvio = !ubicacionSeleccionada
     ? "Selecciona tu ubicación para ver las opciones de envío."
     : esRecoger
       ? "Sin costo de envío."
-      : envioPendiente
-        ? "Costo de envío por confirmar."
-        : `Costo de envío: ${formatoPrecio(costoEnvio)}.`;
+      : esTransportadora
+        ? "Envío por transportadora: el costo se cotiza al confirmar el pedido y se informa antes del despacho."
+        : envioCargando
+          ? "Calculando el costo de envío…"
+          : envioConError
+            ? "No pudimos calcular el costo de envío. Inténtalo de nuevo."
+            : envioGratis
+              ? `Envío gratis a domicilio en ${municipioVisible}.`
+              : tarifaDomicilio
+                ? `Costo de envío: ${formatoPrecio(costoEnvio)} (${tarifaDomicilio.zona} · Domicilio ${municipioVisible}).`
+                : "Costo de envío por confirmar.";
+
+  const textoEnvioResumen = !ubicacionSeleccionada
+    ? "Se calcula al elegir ubicación"
+    : esRecoger
+      ? "Sin costo"
+      : esTransportadora
+        ? "Por transportadora · se cotiza al confirmar"
+        : envioCargando
+          ? "Calculando…"
+          : envioConError
+            ? "No disponible"
+            : envioGratis
+              ? "Gratis"
+              : tarifaDomicilio
+                ? `${precioCorto(costoEnvio)} · Domicilio ${municipioVisible}`
+                : "Por confirmar";
 
   /* =========================================================
      ESTADO VÁLIDO DE LOS CAMPOS (solo presentación)
@@ -537,6 +649,14 @@ export default function PaymentView({
   ========================================================= */
 
   const handleConfirmPayment = async () => {
+    // Sin aceptar los términos no se envía el pedido (además del bloqueo
+    // visual del botón).
+    if (!aceptaTerminos) {
+      setErrorTerminos(true);
+      casillaTerminosRef.current?.focus();
+      return;
+    }
+
     const faltan = validarPago();
     const claves = Object.keys(faltan);
 
@@ -551,6 +671,17 @@ export default function PaymentView({
     }
 
     setErrores({});
+
+    // Sin tarifa confirmada no se envía el pedido con un total incorrecto.
+    if (envioBloqueaConfirmar) {
+      notify(
+        envioCargando
+          ? "Estamos calculando el costo de envío. Espera un momento."
+          : "No pudimos calcular el costo de envío. Reintenta antes de confirmar.",
+        "error"
+      );
+      return;
+    }
 
     // Stock real: una variante sin unidades bloquea el pago (se pide el
     // stock otra vez al backend para refrescar cantidades permitidas).
@@ -1777,20 +1908,23 @@ export default function PaymentView({
 
           </div>
 
-          <div className="summary-line">
+          <div className="summary-line summary-line--envio">
 
             <span>
               Envío
             </span>
 
-            <strong>
-              {!ubicacionSeleccionada
-                ? "Se calcula al elegir ubicación"
-                : esRecoger
-                  ? "Sin costo"
-                  : envioPendiente
-                    ? "Por confirmar"
-                    : formatoPrecio(costoEnvio)}
+            <strong
+              className={
+                envioGratis
+                  ? "summary-envio-gratis"
+                  : envioCargando
+                    ? "summary-envio-cargando"
+                    : undefined
+              }
+              aria-live="polite"
+            >
+              {textoEnvioResumen}
             </strong>
 
           </div>
@@ -1798,7 +1932,7 @@ export default function PaymentView({
           <div className="summary-total">
 
             <span>
-              {!ubicacionSeleccionada || envioPendiente
+              {!ubicacionSeleccionada || envioPendiente || envioBloqueaConfirmar
                 ? "Total productos"
                 : "Total"}
             </span>
@@ -1808,6 +1942,28 @@ export default function PaymentView({
             </strong>
 
           </div>
+
+          {esTransportadora && (
+            <p className="summary-envio-nota">
+              El envío se cotiza con la transportadora y se informa antes del despacho.
+            </p>
+          )}
+
+          {envioConError && (
+            <div className="payment-stock-alert summary-envio-error" role="alert">
+              <span>
+                No pudimos calcular el costo de envío. No es posible confirmar
+                el pedido hasta obtenerlo.
+              </span>
+              <button
+                type="button"
+                className="summary-envio-reintentar"
+                onClick={() => setReintentoTarifa((n) => n + 1)}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
 
 
           {/* SEGURIDAD */}
@@ -1820,6 +1976,46 @@ export default function PaymentView({
               Compra segura y protegida
             </span>
 
+          </div>
+
+
+          {/* TÉRMINOS Y CONDICIONES */}
+
+          <div className={`payment-terminos${errorTerminos ? " has-error" : ""}`}>
+            <input
+              ref={casillaTerminosRef}
+              id="payment-acepta-terminos"
+              type="checkbox"
+              className="payment-terminos-input"
+              checked={aceptaTerminos}
+              onChange={(event) => {
+                setAceptaTerminos(event.target.checked);
+                if (event.target.checked) setErrorTerminos(false);
+              }}
+              aria-invalid={errorTerminos}
+              aria-describedby={errorTerminos ? "payment-terminos-error" : undefined}
+            />
+            <label htmlFor="payment-acepta-terminos" className="payment-terminos-label">
+              <span className="payment-terminos-caja" aria-hidden="true">
+                <Check size={14} strokeWidth={3} />
+              </span>
+              <span className="payment-terminos-texto">
+                He leído y acepto los{" "}
+                <a
+                  href="/terminos-y-condiciones"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  términos y condiciones
+                </a>
+              </span>
+            </label>
+            {errorTerminos && (
+              <p id="payment-terminos-error" className="payment-terminos-error" role="alert">
+                Debes aceptar los términos y condiciones para continuar.
+              </p>
+            )}
           </div>
 
 
@@ -1841,10 +2037,15 @@ export default function PaymentView({
 
           <button
             type="button"
-            className="confirm-payment-btn"
+            className={`confirm-payment-btn${!aceptaTerminos ? " is-bloqueado" : ""}`}
             onClick={handleConfirmPayment}
+            // Sin términos aceptados el botón se ve deshabilitado (aria-disabled)
+            // pero sigue recibiendo el intento para mostrar el aviso y enfocar
+            // la casilla; handleConfirmPayment no envía nada en ese caso.
+            aria-disabled={!aceptaTerminos || undefined}
             disabled={
               enviando ||
+              envioBloqueaConfirmar ||
               agotados.length > 0 ||
               excedenStock.length > 0 ||
               Object.keys(errores).length > 0

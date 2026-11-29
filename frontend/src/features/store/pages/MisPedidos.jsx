@@ -20,6 +20,7 @@ import NavbarCategoria from "../../categories/NavbarCategoria";
 import Footer from "../../../shared/components/footer/Footer";
 import {
   CLASES_ESTADO_COMPROBANTE,
+  ESTADO_CORRECCION,
   ETIQUETAS_ESTADO_COMPROBANTE,
   getTotalAbonado,
   getSaldoPendiente,
@@ -100,6 +101,10 @@ const mapearPedido = (pedido, catalogo) => {
     estado,
     estadoBackend: pedido.estado,
     estadoPago: pedido.estado_pago || "No aplica",
+    // Para el aviso de pago parcial: lo que falta hasta el monto requerido.
+    montoRequerido: Number(pedido.monto_requerido) || 0,
+    montoPagado,
+    saldoReal: Number(pedido.saldo) || 0,
     mensajeEstado: MENSAJES_ESTADO[estado],
     estimadoEntrega: null,
     metodoEnvio: pedido.metodo_envio || "Domicilio",
@@ -272,7 +277,7 @@ function StepperPedido({ pedido }) {
   );
 }
 
-function AdjuntarComprobante({ pedidoId, onSubido }) {
+function AdjuntarComprobante({ pedidoId, onSubido, esComplemento = false }) {
   const inputRef = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState("");
@@ -316,7 +321,11 @@ function AdjuntarComprobante({ pedidoId, onSubido }) {
         onClick={() => inputRef.current?.click()}
       >
         <Upload size={15} />
-        {subiendo ? "Subiendo comprobante..." : "Adjuntar nuevo comprobante"}
+        {subiendo
+          ? "Subiendo comprobante..."
+          : esComplemento
+            ? "Adjuntar comprobante del saldo"
+            : "Adjuntar nuevo comprobante"}
       </button>
       {error && (
         <p className="mp-comprobante-alerta" role="alert">
@@ -339,6 +348,13 @@ function BloqueComprobantes({
   const puedeSubir = permiteNuevoComprobante(
     pedido.estadoBackend,
     historial
+  );
+  const faltaPorPagar = Math.max(
+    0,
+    Math.min(
+      (pedido.montoRequerido || 0) - (pedido.montoPagado || 0),
+      pedido.saldoReal || 0
+    )
   );
 
   return (
@@ -388,6 +404,38 @@ function BloqueComprobantes({
             </div>
           )}
 
+          {ultimo.estado === "Parcial" && (
+            <div className="mp-comprobante-motivo">
+              <span className="mp-comprobante-motivo-label">
+                Pago parcial recibido
+              </span>
+              <p>
+                Recibimos {formatearPrecio(ultimo.montoAprobado)}.{" "}
+                {faltaPorPagar > 0
+                  ? `Falta un saldo de ${formatearPrecio(faltaPorPagar)}: paga la diferencia y adjunta el comprobante del complemento.`
+                  : "Estamos verificando el saldo de tu pedido."}
+              </p>
+              {ultimo.notaRevision && (
+                <p>Nota de la tienda: {ultimo.notaRevision}</p>
+              )}
+            </div>
+          )}
+
+          {ultimo.estado === ESTADO_CORRECCION && (
+            <div className="mp-comprobante-motivo correccion">
+              <span className="mp-comprobante-motivo-label">
+                Corrección solicitada
+              </span>
+              <p>{ultimo.notaRevision || "La tienda no pudo validar el comprobante."}</p>
+              {ultimo.montoAprobado > 0 && (
+                <p>
+                  Registramos {formatearPrecio(ultimo.montoAprobado)} como abono a tu pedido.
+                </p>
+              )}
+              <p>Sube un comprobante nuevo con la corrección indicada.</p>
+            </div>
+          )}
+
           <ul className="mp-comprobantes-historial">
             {historial.map((comprobante, indice) => (
               <li
@@ -418,9 +466,13 @@ function BloqueComprobantes({
           </ul>
 
           {puedeSubir && (
-            <AdjuntarComprobante pedidoId={pedido.id} onSubido={onSubido} />
+            <AdjuntarComprobante
+              pedidoId={pedido.id}
+              onSubido={onSubido}
+              esComplemento={ultimo.estado === "Parcial"}
+            />
           )}
-          {!puedeSubir && ultimo.estado === "Rechazado" && (
+          {!puedeSubir && ["Rechazado", "Parcial", ESTADO_CORRECCION].includes(ultimo.estado) && (
             <p className="mp-comprobante-nota">
               Este pedido ya no admite nuevos comprobantes.
             </p>

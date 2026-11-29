@@ -103,3 +103,12 @@ export const limitadorRecuperacionCodigos = crearLimitador({
   maximoDefecto: 20,
   maximoDesarrollo: 1000,
 })
+
+// Solicitudes de firma Cloudinary: límite adicional a la barrera general.
+export const limitadorFirmaCloudinary = crearLimitador({
+  ventanaClave: 'CLOUDINARY_FIRMA_VENTANA_MIN',
+  ventanaDefecto: 15,
+  maximoClave: 'CLOUDINARY_FIRMA_MAX_POR_IP',
+  maximoDefecto: 30,
+  maximoDesarrollo: 300,
+})

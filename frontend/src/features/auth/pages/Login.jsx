@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import {
-  ArrowLeft,
+  AlertCircle,
   Eye,
   EyeOff,
   Lock,
@@ -9,10 +9,7 @@ import {
 } from "lucide-react";
 
 import { iniciarSesion } from "../../../shared/services/api";
-
-import "./Login.css";
-
-const authBg = new URL("../../../assets/img/img.png", import.meta.url).href;
+import AuthLayout from "../../../shared/components/auth/AuthLayout";
 
 export default function Login({
   onBackToHome,
@@ -105,100 +102,101 @@ export default function Login({
     }
   };
 
+  // Solo presentación: con un error de credenciales ambos campos se marcan.
+  const camposConError = Boolean(error);
+
   return (
-    <div className="auth-page" style={{ backgroundImage: `url(${authBg})` }}>
-      <div className="auth-overlay" />
+    <AuthLayout
+      titulo="Bienvenido de nuevo"
+      subtitulo="Inicia sesión en tu cuenta para continuar"
+      onVolver={onBackToHome}
+      pie={
+        <>
+          ¿No tienes cuenta?{" "}
+          <button type="button" onClick={onNavigateRegister} className="auth-ui__enlace auth-ui__enlace--fuerte">
+            Crear cuenta
+          </button>
+        </>
+      }
+    >
+          <form onSubmit={handleSubmit} className="auth-ui__form">
 
-      <button className="auth__back-btn" onClick={onBackToHome}>
-        <ArrowLeft size={18} />
-        Volver al inicio
-      </button>
-
-      <div className="auth-container">
-        <div className="auth-card">
-
-          <div className="auth__brand">
-            <h1 className="auth__logo">LA MANSI<span className="auth__logo-accent">ÓN</span></h1>
-            <span className="auth__subtitle">STORE</span>
-          </div>
-
-          <div className="auth__header">
-            <div className="auth__icon-wrapper">
-              <Lock size={20} className="auth__gold-icon" />
-            </div>
-            <h2>Bienvenido de vuelta</h2>
-            <p>Inicia sesión en tu cuenta para continuar</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="auth__form">
-
-            <div className="auth-field">
-              <label>USUARIO O CORREO</label>
-              <div className="auth-input-wrap">
-                <Mail size={16} className="auth-input-icon" />
+            <div className="auth-ui__campo">
+              <label htmlFor="login-email">Usuario o correo</label>
+              <div className={`auth-ui__input${camposConError ? " auth-ui__input--error" : ""}`}>
+                <Mail size={18} className="auth-ui__icono" aria-hidden="true" />
                 <input
+                  id="login-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
                   placeholder="tu@correo.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={camposConError || undefined}
+                  aria-describedby={camposConError ? "login-error" : undefined}
                   required
                 />
               </div>
             </div>
 
-            <div className="auth-field">
-              <label>CONTRASEÑA</label>
-              <div className="auth-input-wrap">
-                <Lock size={16} className="auth-input-icon" />
+            <div className="auth-ui__campo">
+              <label htmlFor="login-password">Contraseña</label>
+              <div className={`auth-ui__input auth-ui__input--pw${camposConError ? " auth-ui__input--error" : ""}`}>
+                <Lock size={18} className="auth-ui__icono" aria-hidden="true" />
                 <input
+                  id="login-password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   placeholder="Tu contraseña"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={camposConError || undefined}
+                  aria-describedby={camposConError ? "login-error" : undefined}
                   required
                 />
                 <button
                   type="button"
-                  className="auth-toggle-pw"
+                  className="auth-ui__ojo"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-pressed={showPassword}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              <div className="auth-ui__olvido">
+                <button type="button" onClick={onNavigateForgot} className="auth-ui__enlace">
+                  ¿Olvidaste tu contraseña?
                 </button>
               </div>
             </div>
 
-            {error && <div className="auth-error">{error}</div>}
-
-            {tiempoBloqueo > 0 && (
-              <div className="auth-error">
-                Demasiados intentos fallidos. Intenta de nuevo en {tiempoBloqueo} segundos.
+            {error && (
+              <div className="auth-ui__error" role="alert" id="login-error">
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{error}</span>
               </div>
             )}
 
-            <div className="auth-row-between">
-              <button type="button" onClick={onNavigateForgot} className="auth-link">
-                ¿Olvidaste tu contraseña?
-              </button>
-            </div>
+            {tiempoBloqueo > 0 && (
+              <div className="auth-ui__error" role="alert">
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>
+                  Demasiados intentos fallidos. Intenta de nuevo en {tiempoBloqueo} segundos.
+                </span>
+              </div>
+            )}
 
             <button
               type="submit"
-              className="auth-submit-btn"
+              className="auth-ui__enviar"
               disabled={tiempoBloqueo > 0}
             >
-              Iniciar sesión <ArrowRight size={18} />
+              Iniciar sesión <ArrowRight size={18} aria-hidden="true" />
             </button>
-
-            <div className="auth-footer-text">
-              <span>¿No tienes cuenta? </span>
-              <button type="button" onClick={onNavigateRegister} className="auth-link">
-                Crear cuenta
-              </button>
-            </div>
           </form>
-
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

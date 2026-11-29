@@ -45,6 +45,7 @@ import "./AdminLayout.css";
 import "./AdminTheme.css";
 import "./AdminDesign.css";
 import "./shared/AdminModal.css";
+import "./AdminDarkPalette.css";
 
 export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 

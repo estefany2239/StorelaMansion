@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
 import { verificarToken, bloquearCambioPendiente, requierePrivilegio } from '../middlewares/auth.js'
+import { columnasProductoImagen, expresionesImagenProducto, guardarImagenesProducto, incluirImagenesProducto, leerImagenes, normalizarImagenesPorColor } from '../utils/imagenesProducto.js'
 
 const router = Router()
 
@@ -8,13 +9,14 @@ const router = Router()
 router.use(verificarToken, bloquearCambioPendiente)
 
 // Cada fila del panel es una variante (producto + talla + color)
-const SELECT_FILAS = `
+const SELECT_FILAS = async (db) => `
   SELECT v.id_variante AS id, p.id_producto, p.codigo, p.nombre,
          c.nombre AS categoria, p.genero,
          t.nombre AS talla, co.nombre AS color,
          p.precio::float8 AS precio, v.stock,
          CASE WHEN p.estado THEN 'Activo' ELSE 'Inactivo' END AS estado,
-         v.imagen
+         v.imagen AS imagen_variante,
+         ${await expresionesImagenProducto(db)}
   FROM producto_variante v
   JOIN producto p ON p.id_producto = v.id_producto
   LEFT JOIN categoria c ON c.id_categoria = p.id_categoria
@@ -23,16 +25,64 @@ const SELECT_FILAS = `
 
 // Una fila por producto: stock sumado de sus tallas. El id es el de una de sus
 // variantes (sirve para cambiar el estado desde el listado).
-const SELECT_PRODUCTOS = `
+const SELECT_PRODUCTOS = async (db) => {
+  const columnasImagen = await columnasProductoImagen(db)
+  const groupImagen = [
+    columnasImagen.has('imagen') ? 'p.imagen' : null,
+    columnasImagen.has('imagenes') ? 'p.imagenes' : null,
+    columnasImagen.has('imagenes_por_color') ? 'p.imagenes_por_color' : null,
+  ].filter(Boolean)
+  return `
   SELECT MIN(v.id_variante) AS id, p.id_producto, p.codigo, p.nombre,
          c.nombre AS categoria, p.genero,
          p.precio::float8 AS precio, SUM(v.stock)::int AS stock,
          CASE WHEN p.estado THEN 'Activo' ELSE 'Inactivo' END AS estado,
-         MIN(v.imagen) AS imagen
+         MIN(v.imagen) AS imagen_variante,
+         ${await expresionesImagenProducto(db)}
   FROM producto_variante v
   JOIN producto p ON p.id_producto = v.id_producto
   LEFT JOIN categoria c ON c.id_categoria = p.id_categoria
-  GROUP BY p.id_producto, p.codigo, p.nombre, c.nombre, p.genero, p.precio, p.estado`
+  GROUP BY p.id_producto, p.codigo, p.nombre, c.nombre, p.genero, p.precio, p.estado${groupImagen.length ? `, ${groupImagen.join(', ')}` : ''}`
+}
+
+const selectFilas = async (db, suffix = '') => `${await SELECT_FILAS(db)} ${suffix}`
+const selectProductos = async (db, suffix = '') => `${await SELECT_PRODUCTOS(db)} ${suffix}`
+
+const filtrarImagenesPorVariantes = async (db, imagenesPorColor, variantes) => {
+  const idsColor = [...new Set((variantes || []).map((variante) => variante.idColor).filter(Boolean))]
+  if (!idsColor.length) return {}
+  const { rows } = await db.query(
+    'SELECT DISTINCT nombre FROM color WHERE id_color = ANY($1::int[])',
+    [idsColor]
+  )
+  return normalizarImagenesPorColor(imagenesPorColor, rows.map((fila) => fila.nombre))
+}
+
+const imagenesPorColorParaGuardar = async (db, idProducto, recibidas, variantes) => {
+  let fuente = recibidas
+  if (fuente === undefined && idProducto) {
+    const columnas = await columnasProductoImagen(db)
+    if (columnas.has('imagenes_por_color')) {
+      const actual = await db.query(
+        'SELECT imagenes_por_color FROM producto WHERE id_producto = $1',
+        [idProducto]
+      )
+      fuente = actual.rows[0]?.imagenes_por_color || {}
+    }
+  }
+  let variantesFinales = variantes
+  if (!Array.isArray(variantesFinales) && idProducto) {
+    const { rows } = await db.query(
+      `SELECT DISTINCT pv.id_color AS "idColor", c.nombre
+         FROM producto_variante pv
+         JOIN color c ON c.id_color = pv.id_color
+        WHERE pv.id_producto = $1 AND pv.id_color IS NOT NULL`,
+      [idProducto]
+    )
+    return normalizarImagenesPorColor(fuente || {}, rows.map((fila) => fila.nombre))
+  }
+  return filtrarImagenesPorVariantes(db, fuente || {}, variantesFinales)
+}
 
 const GENEROS = ['hombre', 'mujer', 'unisex']
 
@@ -133,6 +183,7 @@ const validarTallaCategoria = (tipoCategoria, talla) => {
 
 // Valida y limpia lo que llega del formulario
 const leerCuerpo = (body) => {
+  const galeria = leerImagenes(body)
   const datos = {
     nombre: normalizarNombre(body.nombre),
     categoria: String(body.categoria || '').trim(),
@@ -142,7 +193,7 @@ const leerCuerpo = (body) => {
     precio: Number(body.precio),
     stock: Number(body.stock),
     activo: body.estado !== 'Inactivo',
-    imagen: String(body.imagen || '').trim() || null,
+    ...galeria,
   }
 
   let error = null
@@ -246,10 +297,8 @@ router.get('/catalogos', requierePrivilegio('Productos', 'Consultar'), async (re
 // GET /api/admin/productos -> todas las variantes (activas e inactivas)
 router.get('/', requierePrivilegio('Productos', 'Consultar'), async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      `${SELECT_PRODUCTOS} ORDER BY p.id_producto DESC`
-    )
-    res.json(rows)
+    const { rows } = await pool.query(await selectProductos(pool, 'ORDER BY p.id_producto DESC'))
+    res.json(rows.map((row) => incluirImagenesProducto(row, row.imagen_variante)))
   } catch (error) {
     responderError(res, error, 'No se pudieron cargar los productos')
   }
@@ -294,6 +343,7 @@ router.post('/', requierePrivilegio('Productos', 'Crear'), async (req, res) => {
       [datos.nombre, datos.precio, ids.idCategoria, datos.genero, datos.activo]
     )
     const idProducto = producto.rows[0].id_producto
+    await guardarImagenesProducto(db, idProducto, datos.imagenes)
     await db.query(
       `UPDATE producto
           SET codigo = 'PROD-' || LPAD(id_producto::text, 6, '0')
@@ -309,10 +359,10 @@ router.post('/', requierePrivilegio('Productos', 'Crear'), async (req, res) => {
 
     await db.query('COMMIT')
 
-    const fila = await pool.query(`${SELECT_FILAS} WHERE v.id_variante = $1`, [
+    const fila = await pool.query(await selectFilas(pool, 'WHERE v.id_variante = $1'), [
       variante.rows[0].id_variante,
     ])
-    res.status(201).json(fila.rows[0])
+    res.status(201).json(incluirImagenesProducto(fila.rows[0], fila.rows[0]?.imagen_variante))
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {})
     responderError(res, err, 'No se pudo crear el producto')
@@ -365,6 +415,7 @@ router.put('/:id', requierePrivilegio('Productos', 'Actualizar'), async (req, re
        WHERE id_producto = $6`,
       [datos.nombre, datos.precio, ids.idCategoria, datos.genero, datos.activo, actual.rows[0].id_producto]
     )
+    await guardarImagenesProducto(db, actual.rows[0].id_producto, datos.imagenes)
     await db.query(
       `UPDATE producto_variante
        SET id_talla = $1, id_color = $2, stock = $3, imagen = $4
@@ -374,8 +425,8 @@ router.put('/:id', requierePrivilegio('Productos', 'Actualizar'), async (req, re
 
     await db.query('COMMIT')
 
-    const fila = await pool.query(`${SELECT_FILAS} WHERE v.id_variante = $1`, [id])
-    res.json(fila.rows[0])
+    const fila = await pool.query(await selectFilas(pool, 'WHERE v.id_variante = $1'), [id])
+    res.json(incluirImagenesProducto(fila.rows[0], fila.rows[0]?.imagen_variante))
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {})
     responderError(res, err, 'No se pudo actualizar el producto')
@@ -405,10 +456,10 @@ router.patch('/:id/estado', requierePrivilegio('Productos', 'Cambiar estado'), a
     }
 
     const fila = await pool.query(
-      `${SELECT_PRODUCTOS} HAVING p.id_producto = (SELECT id_producto FROM producto_variante WHERE id_variante = $1)`,
+      await selectProductos(pool, 'HAVING p.id_producto = (SELECT id_producto FROM producto_variante WHERE id_variante = $1)'),
       [id]
     )
-    res.json(fila.rows[0])
+    res.json(incluirImagenesProducto(fila.rows[0], fila.rows[0]?.imagen_variante))
   } catch (error) {
     responderError(res, error, 'No se pudo cambiar el estado')
   }
@@ -495,6 +546,14 @@ const nombreCambio = async (db, idProducto, nombre) => {
 }
 
 const leerCuerpoCompleto = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'El cuerpo del producto debe ser un objeto' }
+  }
+  const tieneImagenesPorColor = Object.prototype.hasOwnProperty.call(body, 'imagenes_por_color')
+  if (tieneImagenesPorColor && (!body.imagenes_por_color || typeof body.imagenes_por_color !== 'object' || Array.isArray(body.imagenes_por_color))) {
+    return { error: 'imagenes_por_color debe ser un objeto de colores y arreglos de fotos' }
+  }
+  const galeria = leerImagenes(body)
   const colores = Array.isArray(body.colores) ? body.colores : []
   const filasDirectas = Array.isArray(body.variantes)
     ? body.variantes
@@ -539,7 +598,10 @@ const leerCuerpoCompleto = (body) => {
     genero: String(body.genero || '').trim().toLowerCase() || null,
     precio: Number(body.precio),
     activo: body.estado !== 'Inactivo',
-    imagen: String(body.imagen || '').trim() || null,
+    ...galeria,
+    imagenesPorColor: tieneImagenesPorColor
+      ? normalizarImagenesPorColor(body.imagenes_por_color)
+      : undefined,
     color,
     colores: coloresLista,
     variantes,
@@ -672,6 +734,12 @@ router.post('/completo', requierePrivilegio('Productos', 'Crear'), async (req, r
       await db.query('ROLLBACK')
       return res.status(400).json({ error: armado.error })
     }
+    const imagenesPorColor = await imagenesPorColorParaGuardar(
+      db,
+      null,
+      datos.imagenesPorColor,
+      armado.variantes
+    )
 
     const producto = await db.query(
       `INSERT INTO producto (nombre, precio, id_categoria, genero, estado, descripcion, stock_minimo)
@@ -680,6 +748,7 @@ router.post('/completo', requierePrivilegio('Productos', 'Crear'), async (req, r
       [datos.nombre, datos.precio, categoria.id_categoria, datos.genero, datos.activo, datos.descripcion, datos.stock_minimo]
     )
     const idProducto = producto.rows[0].id_producto
+    await guardarImagenesProducto(db, idProducto, datos.imagenes, imagenesPorColor)
     await db.query(
       `UPDATE producto
           SET codigo = 'PROD-' || LPAD(id_producto::text, 6, '0')
@@ -698,10 +767,10 @@ router.post('/completo', requierePrivilegio('Productos', 'Crear'), async (req, r
     await db.query('COMMIT')
 
     const filas = await pool.query(
-      `${SELECT_FILAS} WHERE v.id_producto = $1 ORDER BY v.id_variante`,
+      await selectFilas(pool, 'WHERE v.id_producto = $1 ORDER BY v.id_variante'),
       [idProducto]
     )
-    res.status(201).json({ id_producto: idProducto, variantes: filas.rows })
+    res.status(201).json({ id_producto: idProducto, imagen: datos.imagen, imagenes: datos.imagenes, imagenes_por_color: imagenesPorColor, variantes: filas.rows.map((row) => incluirImagenesProducto(row, row.imagen_variante)) })
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {})
     if (err.code === '23505') {
@@ -722,12 +791,12 @@ router.get('/producto/:idProducto', requierePrivilegio('Productos', 'Consultar')
 
   try {
     const { rows } = await pool.query(
-      `${SELECT_FILAS} WHERE p.id_producto = $1 ORDER BY v.id_variante`,
+      await selectFilas(pool, 'WHERE p.id_producto = $1 ORDER BY v.id_variante'),
       [idProducto]
     )
     if (rows.length === 0) return res.status(404).json({ error: 'Producto no encontrado' })
 
-    const base = rows[0]
+    const base = incluirImagenesProducto(rows[0], rows[0].imagen_variante)
     res.json({
       id_producto: base.id_producto,
       codigo: base.codigo,
@@ -738,13 +807,15 @@ router.get('/producto/:idProducto', requierePrivilegio('Productos', 'Consultar')
       estado: base.estado,
       color: (rows.find((r) => r.color) || {}).color || null,
       colores: [...new Set(rows.map((r) => r.color).filter(Boolean))],
-      imagen: (rows.find((r) => r.imagen) || {}).imagen || null,
+      imagen: base.imagen,
+      imagenes: base.imagenes,
+      imagenes_por_color: base.imagenes_por_color,
       variantes: rows.map((r) => ({
         id_variante: r.id,
         talla: r.talla,
         color: r.color,
         stock: r.stock,
-        imagen: r.imagen,
+        imagen: r.imagen_variante,
       })),
     })
   } catch (error) {
@@ -765,6 +836,7 @@ router.put('/producto/:idProducto/completo', requierePrivilegio('Productos', 'Ac
   if (error) return res.status(400).json({ error })
 
   const db = await pool.connect()
+  let imagenesPorColorRespuesta = {}
   try {
     await db.query('BEGIN')
 
@@ -806,9 +878,8 @@ router.put('/producto/:idProducto/completo', requierePrivilegio('Productos', 'Ac
         WHERE id_producto = $6`,
       [datos.nombre, datos.precio, categoria.id_categoria, datos.genero, datos.activo, idProducto]
     )
-
     const existentes = await db.query(
-      `SELECT id_variante, id_talla
+      `SELECT id_variante, id_talla, id_color
          FROM producto_variante
         WHERE id_producto = $1
         FOR UPDATE`,
@@ -834,7 +905,8 @@ router.put('/producto/:idProducto/completo', requierePrivilegio('Productos', 'Ac
       reclamadas.add(v.idVariante)
     }
 
-    // Variantes sin id: si la talla ya existe, se actualiza en vez de duplicar
+    // Variantes sin id: si ya existe la combinación de talla y color,
+    // se actualiza esa variante en vez de duplicarla.
     for (const v of armado.variantes) {
       if (v.idVariante) continue
       const idExistente = porTalla.get(`${v.idTalla || 0}-${v.idColor}`)
@@ -862,13 +934,20 @@ router.put('/producto/:idProducto/completo', requierePrivilegio('Productos', 'Ac
       }
     }
 
+    imagenesPorColorRespuesta = await imagenesPorColorParaGuardar(
+      db,
+      idProducto,
+      datos.imagenesPorColor
+    )
+    await guardarImagenesProducto(db, idProducto, datos.imagenes, imagenesPorColorRespuesta)
+
     await db.query('COMMIT')
 
     const filas = await pool.query(
-      `${SELECT_FILAS} WHERE v.id_producto = $1 ORDER BY v.id_variante`,
+      await selectFilas(pool, 'WHERE v.id_producto = $1 ORDER BY v.id_variante'),
       [idProducto]
     )
-    res.json({ id_producto: idProducto, variantes: filas.rows })
+    res.json({ id_producto: idProducto, imagen: datos.imagen, imagenes: datos.imagenes, imagenes_por_color: filas.rows[0] ? incluirImagenesProducto(filas.rows[0], filas.rows[0].imagen_variante).imagenes_por_color : imagenesPorColorRespuesta, variantes: filas.rows.map((row) => incluirImagenesProducto(row, row.imagen_variante)) })
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {})
     if (err.code === '23505') {

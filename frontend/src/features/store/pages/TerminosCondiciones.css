@@ -1,0 +1,259 @@
+/* =========================================================
+   TÉRMINOS Y CONDICIONES — tienda pública
+   Tema: data-tema="claro" | "oscuro" en .categoria-pagina
+   ========================================================= */
+
+.terminos-page {
+  --tc-fondo: var(--site-bg, #fffaf0);
+  --tc-superficie: var(--site-card, #ffffff);
+  --tc-borde: rgba(26, 20, 7, 0.1);
+  --tc-texto: #1a1407;
+  --tc-texto-suave: #4f4a40;
+  --tc-dorado: #d4af37;
+  --tc-enlace: #8a6a12;
+  --tc-dorado-suave: rgba(212, 175, 55, 0.12);
+
+  width: 100%;
+  box-sizing: border-box;
+  padding: 130px 20px 72px;
+  background: var(--tc-fondo);
+  color: var(--tc-texto);
+  font-family: var(--font-body, "Inter", sans-serif);
+}
+
+[data-tema="oscuro"] .terminos-page {
+  --tc-fondo: #121212;
+  --tc-superficie: #1e1e1e;
+  --tc-borde: rgba(255, 255, 255, 0.1);
+  --tc-texto: #f2f2f2;
+  --tc-texto-suave: #b8b2a7;
+  --tc-enlace: #e8c35a;
+  --tc-dorado-suave: rgba(212, 175, 55, 0.14);
+}
+
+/* Contenido centrado (máx. ~820px) con índice lateral en escritorio */
+.terminos-layout {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 820px);
+  justify-content: center;
+  gap: 40px;
+  align-items: start;
+}
+
+/* ---------- Índice ---------- */
+.terminos-indice {
+  position: sticky;
+  top: 130px;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  padding: 18px 16px;
+  border: 1px solid var(--tc-borde);
+  border-radius: 14px;
+  background: var(--tc-superficie);
+  box-sizing: border-box;
+}
+
+.terminos-indice-titulo {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tc-enlace);
+}
+
+.terminos-indice ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.terminos-indice a {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--tc-texto-suave);
+  font-size: 0.86rem;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.terminos-indice a:hover {
+  background: var(--tc-dorado-suave);
+  color: var(--tc-texto);
+}
+
+.terminos-indice a:focus-visible {
+  outline: 2px solid var(--tc-dorado);
+  outline-offset: 1px;
+}
+
+.terminos-indice-numero {
+  flex: 0 0 auto;
+  min-width: 1.4em;
+  color: var(--tc-enlace);
+  font-weight: 700;
+}
+
+/* ---------- Contenido ---------- */
+.terminos-contenido {
+  min-width: 0;
+  max-width: 820px;
+}
+
+.terminos-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 9px 16px;
+  border: 1px solid var(--tc-borde);
+  border-radius: 999px;
+  background: var(--tc-superficie);
+  color: var(--tc-texto);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.terminos-volver:hover {
+  border-color: var(--tc-dorado);
+  color: var(--tc-enlace);
+}
+
+.terminos-volver:focus-visible {
+  outline: 2px solid var(--tc-dorado);
+  outline-offset: 2px;
+}
+
+.terminos-encabezado {
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--tc-borde);
+}
+
+.terminos-encabezado h1 {
+  margin: 0 0 8px;
+  font-family: var(--font-display, "Inter", sans-serif);
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--tc-texto);
+}
+
+.terminos-actualizacion {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--tc-texto-suave);
+}
+
+/* index.css da a todo <section> fondo y padding con !important;
+   .landing lo vuelve transparente. Aquí se anula el padding lateral. */
+.terminos-page .terminos-seccion {
+  padding: 0 !important;
+  margin: 0 0 30px;
+  scroll-margin-top: 130px;
+  outline: none;
+}
+
+.terminos-seccion h2 {
+  position: relative;
+  margin: 0 0 12px;
+  padding-left: 14px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--tc-texto);
+}
+
+/* Barra dorada a la izquierda del título */
+.terminos-seccion h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  bottom: 0.18em;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--tc-dorado);
+}
+
+.terminos-seccion p,
+.terminos-seccion li {
+  font-size: 0.98rem;
+  line-height: 1.75;
+  color: var(--tc-texto-suave);
+}
+
+.terminos-seccion p {
+  margin: 0 0 12px;
+}
+
+.terminos-seccion ul {
+  margin: 0 0 12px;
+  padding-left: 1.3em;
+}
+
+.terminos-seccion li {
+  margin-bottom: 6px;
+}
+
+.terminos-seccion li::marker {
+  color: var(--tc-dorado);
+}
+
+.terminos-seccion strong {
+  color: var(--tc-texto);
+}
+
+.terminos-seccion a {
+  color: var(--tc-enlace);
+  font-weight: 600;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Responsive: índice arriba ---------- */
+@media (max-width: 900px) {
+  .terminos-page {
+    padding-top: 120px;
+  }
+
+  .terminos-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .terminos-indice {
+    position: static;
+    max-height: none;
+  }
+
+  .terminos-indice ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .terminos-page .terminos-seccion {
+    scroll-margin-top: 110px;
+  }
+}
+
+@media (max-width: 520px) {
+  .terminos-page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .terminos-indice ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

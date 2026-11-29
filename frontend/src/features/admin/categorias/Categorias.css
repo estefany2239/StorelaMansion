@@ -675,13 +675,13 @@
    ========================================================= */
 
 .admin-container.admin-dark .categorias-search {
-  background: #171717;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.13);
 }
 
 .admin-container.admin-dark .categorias-search input {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .categorias-search input::placeholder {
@@ -693,7 +693,7 @@
    ========================================================= */
 
 .admin-container.admin-dark .categorias-table-container {
-  background: #171717;
+  background: var(--admin-field-bg);
   border-color:
     rgba(212, 175, 55, 0.18);
 }
@@ -715,7 +715,7 @@
 }
 
 .admin-container.admin-dark .categoria-nombre {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .categoria-descripcion {
@@ -743,7 +743,7 @@
    ========================================================= */
 
 .admin-container.admin-dark .categoria-modal {
-  background: #1e1e1e !important;
+  background: var(--admin-card) !important;
 }
 
 .admin-container.admin-dark .categoria-modal-header {
@@ -752,7 +752,7 @@
 }
 
 .admin-container.admin-dark .categoria-modal-header h3 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .categoria-modal-close {
@@ -760,7 +760,7 @@
 }
 
 .admin-container.admin-dark .categoria-modal-close:hover {
-  background: #292929;
+  background: var(--admin-surface-2);
 }
 
 .admin-container.admin-dark .categoria-form-group label {
@@ -769,10 +769,10 @@
 
 .admin-container.admin-dark .categoria-form-group input,
 .admin-container.admin-dark .categoria-form-group select {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .categoria-form-group input::placeholder {
@@ -780,21 +780,21 @@
 }
 
 .admin-container.admin-dark .categoria-form-group input:disabled {
-  background: #222222;
+  background: var(--admin-card);
   color: #888888;
 }
 
 .admin-container.admin-dark .categoria-genero-opcion {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .categoria-imagen-preview {
   border-color:
     rgba(255, 255, 255, 0.15);
-  background: #181818;
+  background: var(--admin-field-bg);
 }
 
 .admin-container.admin-dark .categoria-ayuda {
@@ -814,7 +814,7 @@
 }
 
 .admin-container.admin-dark .categoria-cancel-button:hover {
-  background: #292929;
+  background: var(--admin-surface-2);
 }
 
 /* =========================================================
@@ -827,7 +827,7 @@
 }
 
 .admin-container.admin-dark .categoria-detail-top strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .categoria-detail-top span {
@@ -839,8 +839,8 @@
 }
 
 .admin-container.admin-dark .categoria-info-value {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }

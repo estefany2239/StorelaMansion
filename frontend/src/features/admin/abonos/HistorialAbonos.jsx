@@ -32,19 +32,50 @@ const formatearFechaHora = (valor) => {
    usuario y observación.
    ========================================================= */
 
-export default function HistorialAbonos({ abonos, className = "" }) {
+const ESTADO_CORRECCION = "Corrección solicitada";
+
+// Aviso de corrección solicitada en el último comprobante del pedido
+// (campo "correccion" de GET /api/pedidos/:id/abonos). Se muestra aunque
+// no se haya registrado ningún abono.
+export function AvisoCorreccionComprobante({ correccion }) {
+  if (!correccion?.motivo) return null;
+
+  return (
+    <div className="abonos-aviso-correccion" role="note">
+      <span className="abonos-comprobante-correccion">
+        {ESTADO_CORRECCION}
+      </span>
+      <p>
+        <strong>Motivo:</strong> {correccion.motivo}
+      </p>
+      {Number(correccion.monto_abonado) > 0 && (
+        <p>
+          <strong>Abono registrado:</strong>{" "}
+          {formatearPrecio(correccion.monto_abonado)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function HistorialAbonos({ abonos, correccion = null, className = "" }) {
 
   const movimientos = Array.isArray(abonos) ? abonos : [];
 
   if (movimientos.length === 0) {
     return (
-      <div className="abonos-historial-vacio">
-        Sin movimientos registrados.
-      </div>
+      <>
+        <AvisoCorreccionComprobante correccion={correccion} />
+        <div className="abonos-historial-vacio">
+          Sin movimientos registrados.
+        </div>
+      </>
     );
   }
 
   return (
+    <>
+    <AvisoCorreccionComprobante correccion={correccion} />
     <div className={`abonos-historial ${className}`.trim()}>
       <table className="abonos-historial-table">
         <thead>
@@ -91,10 +122,31 @@ export default function HistorialAbonos({ abonos, className = "" }) {
                   {abono.referencia ? (
                     <span>{abono.referencia}</span>
                   ) : abono.id_comprobante ? (
-                    <span>
-                      Comprobante{" "}
-                      {String(abono.id_comprobante).slice(0, 8)}
-                    </span>
+                    <>
+                      <span>
+                        Comprobante{" "}
+                        {String(abono.id_comprobante).slice(0, 8)}
+                      </span>
+                      {abono.estado_comprobante === "Parcial" && (
+                        <span className="abonos-comprobante-parcial">
+                          Parcial ·{" "}
+                          {formatearPrecio(
+                            abono.monto_aprobado_comprobante ?? abono.monto
+                          )}
+                        </span>
+                      )}
+                      {abono.estado_comprobante === ESTADO_CORRECCION && (
+                        <span
+                          className="abonos-comprobante-correccion"
+                          title={abono.nota_revision_comprobante || undefined}
+                        >
+                          {ESTADO_CORRECCION}
+                          {abono.nota_revision_comprobante
+                            ? `: ${abono.nota_revision_comprobante}`
+                            : ""}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <span className="abonos-historial-sin-referencia">
                       —
@@ -123,5 +175,6 @@ export default function HistorialAbonos({ abonos, className = "" }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }

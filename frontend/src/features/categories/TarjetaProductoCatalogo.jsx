@@ -7,17 +7,24 @@
 // precio y botones Ver / Comprar. El detalle se abre con
 // onVerDetalle y la compra pasa por addToCart (misma lógica
 // que antes vivía inline en CategoryProductsView).
-import { useState } from "react";
-import { Eye, ShoppingBag, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Eye, ShoppingBag, X, Image } from "lucide-react";
 import {
   getColorStyle,
+  getColoresUnicos,
   getTallasDisponibles,
   getVariantePorTalla,
+  getVarianteBase,
+  getVarianteDeColor,
   getVariantesPorColor,
-  TALLAS_ESTANDAR
+  normalizarColorNombre,
+  obtenerFotosDeColor,
+  TALLAS_ESTANDAR,
+  nombreCategoria
 } from "../../shared/utils/catalogo";
 import { esAgotado } from "../../shared/components/cart/cantidad";
 import BotonFavorito from "../../shared/components/favoritos/BotonFavorito";
+import { urlImagen } from "../../shared/utils/imagenes";
 
 const normalizarTalla = (t) => String(t).trim().toUpperCase();
 
@@ -35,21 +42,42 @@ export default function TarjetaProductoCatalogo({
 }) {
   // Selector de talla abierto/cerrado (solo grupos con más de una talla)
   const [overlayAbierto, setOverlayAbierto] = useState(false);
+  const colores = getColoresUnicos(product, catalogo).map(({ nombre }) => nombre);
+  const [colorSeleccionado, setColorSeleccionado] = useState(product.color || colores[0] || '');
+  useEffect(() => {
+    if (colores.length && !colores.some((color) => normalizarColorNombre(color) === normalizarColorNombre(colorSeleccionado))) {
+      setColorSeleccionado(product.color || colores[0]);
+    }
+  }, [product.grupoId, colores.map(normalizarColorNombre).join('|')]);
+  const productoColor = { ...product, color: colorSeleccionado };
+  const variantesColor = getVariantesPorColor(product, catalogo).filter(
+    (variante) => normalizarColorNombre(variante.color) === normalizarColorNombre(colorSeleccionado)
+  );
+  // Variante del color elegido (nunca la primera de otro color).
+  const varianteBaseColor =
+    getVarianteDeColor(product, colorSeleccionado, null, catalogo) ||
+    getVarianteBase(productoColor, catalogo) ||
+    product;
 
   // Tallas reales del grupoId: si hay más de una se muestra el selector
-  const tallas = getTallasDisponibles(product, catalogo);
+  const tallas = getTallasDisponibles(productoColor, catalogo);
   const tallaUnica = tallas.length <= 1;
   const tallasNorm = new Set(tallas.map(normalizarTalla));
-  const tallaPropia = product.size && tallasNorm.has(normalizarTalla(product.size));
+  const tallaPropia = product.size && tallasNorm.has(normalizarTalla(product.size)) &&
+    normalizarColorNombre(product.color) === normalizarColorNombre(colorSeleccionado);
   // Variante de esta tarjeta sin unidades: no se compra.
-  const agotado = esAgotado(product.stock);
+  const agotado = variantesColor.length
+    ? variantesColor.every((variante) => esAgotado(variante.stock))
+    : esAgotado(varianteBaseColor.stock);
 
   const agregarTallaAlCarrito = (size) => {
     setOverlayAbierto(false);
     // Se agrega la fila real de esa talla/color (id_variante
     // y stock verdaderos), no solo la etiqueta de la talla.
     const variante =
-      getVariantePorTalla(product, size, catalogo) || product;
+      getVarianteDeColor(product, colorSeleccionado, size, catalogo) ||
+      getVariantePorTalla(productoColor, size, catalogo) ||
+      varianteBaseColor;
     addToCart({ ...variante, size: variante.size || size });
   };
 
@@ -57,25 +85,29 @@ export default function TarjetaProductoCatalogo({
     if (agotado) return;
     if (tallaUnica) {
       if (tallas.length > 0) agregarTallaAlCarrito(tallas[0]);
-      else addToCart({ ...product });
+      else addToCart({ ...varianteBaseColor });
     } else {
       setOverlayAbierto((prev) => !prev);
     }
   };
 
   const [imgError, setImgError] = useState(false);
-  const tieneImagen = product.image && !imgError;
+  const imagenColor = obtenerFotosDeColor(product, colorSeleccionado)[0] || varianteBaseColor.image || product.image;
+  const tieneImagen = imagenColor && !imgError;
+  useEffect(() => setImgError(false), [colorSeleccionado, imagenColor]);
 
   return (
     <div className="catalog__product-card">
       <div className="product__img-wrap">
-        <div className="product__img-placeholder" aria-hidden="true">
-          <ShoppingBag size={30} />
-        </div>
+        {!tieneImagen && (
+          <div className="product__img-placeholder" aria-hidden="true">
+            <Image size={30} />
+          </div>
+        )}
         {tieneImagen && (
           <img
             className="product__img"
-            src={product.image}
+            src={urlImagen(imagenColor, { ancho: 600 })}
             alt={product.name}
             loading="lazy"
             onError={() => setImgError(true)}
@@ -103,7 +135,7 @@ export default function TarjetaProductoCatalogo({
               {tallasVisiblesPara(tallas).map((s) => {
                 const disponible = tallasNorm.has(normalizarTalla(s));
                 const varianteTalla = disponible
-                  ? getVariantePorTalla(product, s, catalogo)
+                  ? getVariantePorTalla(productoColor, s, catalogo)
                   : null;
                 // Talla real cuya variante no tiene unidades.
                 const sinStock = disponible && esAgotado(varianteTalla?.stock);
@@ -135,6 +167,9 @@ export default function TarjetaProductoCatalogo({
 
       <div className="product__info">
         <h4>{product.name}</h4>
+        {product.categoryId ? (
+          <p className="product__category">{nombreCategoria(product.categoryId)}</p>
+        ) : null}
         {/* Sin talla (perfumes, relojes, accesorios, etc.) no
             se muestra la línea "Talla:" */}
         {tallas.length > 1 ? (
@@ -148,18 +183,12 @@ export default function TarjetaProductoCatalogo({
         ) : null}
         {/* PUNTOS DE COLOR DE LOS DISPONIBLES EN EL GRUPO */}
         {(() => {
-          const colores = [];
-          const vistos = new Set();
-          const agregar = (c) => { if (c && !vistos.has(c)) { vistos.add(c); colores.push(c); } };
-          agregar(product.color);
-          getVariantesPorColor(product, catalogo).forEach((v) => agregar(v.color));
           if (colores.length === 0) return null;
           return (
             <div className="product__color-dots">
-              {colores.slice(0, 4).map(c => (
-                <span key={c} className="product__color-dot" style={getColorStyle(c)} title={c} />
+              {colores.map(c => (
+                <button key={c} type="button" className={`product__color-dot${normalizarColorNombre(c) === normalizarColorNombre(colorSeleccionado) ? ' is-active' : ''}`} style={getColorStyle(c)} title={c} aria-label={`Seleccionar color ${c}`} aria-pressed={normalizarColorNombre(c) === normalizarColorNombre(colorSeleccionado)} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setColorSeleccionado(c); setOverlayAbierto(false); }} />
               ))}
-              {colores.length > 4 && <span className="product__color-dots-more">+{colores.length - 4}</span>}
             </div>
           );
         })()}

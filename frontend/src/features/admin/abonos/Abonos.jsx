@@ -352,7 +352,8 @@ export default function Abonos({ user }) {
           cargando: false,
           error: "",
           abonos: Array.isArray(respuesta?.abonos) ? respuesta.abonos : [],
-          totales: respuesta?.totales || null
+          totales: respuesta?.totales || null,
+          correccion: respuesta?.correccion || null
         });
       })
       .catch((errorDetalle) => {
@@ -505,7 +506,8 @@ export default function Abonos({ user }) {
           cargando: false,
           error: "",
           abonos: Array.isArray(respuesta?.abonos) ? respuesta.abonos : [],
-          totales: respuesta?.totales || null
+          totales: respuesta?.totales || null,
+          correccion: respuesta?.correccion || null
         });
       } else {
         setDetalle((actual) => ({
@@ -975,7 +977,10 @@ export default function Abonos({ user }) {
               ) : detalle.error ? (
                 <div className="abonos-detalle-error">{detalle.error}</div>
               ) : (
-                <HistorialAbonos abonos={detalle.abonos} />
+                <HistorialAbonos
+                  abonos={detalle.abonos}
+                  correccion={detalle.correccion}
+                />
               )}
 
               {detalle.abonos.length > 0 && (

@@ -11,6 +11,7 @@ import ventasRouter from './routes/ventas.js'
 import abonosRouter from './routes/abonos.js'
 import dashboardRouter from './routes/dashboard.js'
 import productosAdminRouter from './routes/productosAdmin.js'
+import cloudinaryAdminRouter from './routes/cloudinaryAdmin.js'
 import usuariosAdminRouter from './routes/usuariosAdmin.js'
 import categoriasRouter from './routes/categorias.js'
 import categoriasAdminRouter from './routes/categoriasAdmin.js'
@@ -20,6 +21,7 @@ import coloresAdminRouter from './routes/coloresAdmin.js'
 import proveedoresAdminRouter from './routes/proveedoresAdmin.js'
 import comprasAdminRouter from './routes/comprasAdmin.js'
 import configuracionRouter from './routes/configuracion.js'
+import envioRouter from './routes/envio.js'
 import pruebasRouter from './routes/pruebas.js'
 import { modoSimulacion } from './services/correos.js'
 import { limitadorGeneral } from './middlewares/limitadores.js'
@@ -82,6 +84,7 @@ app.use('/api/ventas', ventasRouter)
 app.use('/api/abonos', abonosRouter)
 app.use('/api/admin/dashboard', dashboardRouter)
 app.use('/api/admin/productos', productosAdminRouter)
+app.use('/api/admin/cloudinary', cloudinaryAdminRouter)
 app.use('/api/admin/usuarios', usuariosAdminRouter)
 app.use('/api/categorias', categoriasRouter)
 app.use('/api/admin/categorias', categoriasAdminRouter)
@@ -91,6 +94,7 @@ app.use('/api/admin/colores', coloresAdminRouter)
 app.use('/api/admin/proveedores', proveedoresAdminRouter)
 app.use('/api/admin/compras', comprasAdminRouter)
 app.use('/api/configuracion', configuracionRouter)
+app.use('/api/envio', envioRouter)
 
 // MODO DE PRUEBA: la bandeja de correos simulados (que contiene contraseñas
 // temporales) solo se monta fuera de producción y sin BREVO_API_KEY. En

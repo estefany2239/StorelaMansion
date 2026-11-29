@@ -1,3 +1,5 @@
+import { urlImagen } from './imagenes'
+
 // =========================================================
 // CATÁLOGO PÚBLICO - FILTRADO Y VARIANTES
 // =========================================================
@@ -19,6 +21,46 @@ const normalizarNombreColor = (color) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+// Mantiene el formato público de galería incluso con respuestas antiguas que
+// solo contienen `imagen`. La primera foto es siempre la imagen principal.
+export const normalizarImagenesProducto = (producto) => {
+  const imagen = String(producto?.imagen || "").trim();
+  const fuente = Array.isArray(producto?.imagenes) && producto.imagenes.length
+    ? producto.imagenes
+    : (imagen ? [imagen] : []);
+  const imagenes = [...new Set(fuente
+    .filter((foto) => typeof foto === "string")
+    .map((foto) => foto.trim())
+    .filter(Boolean))].slice(0, 6);
+  const galeria = imagenes.length ? imagenes : (imagen ? [imagen] : []);
+  return { imagen: galeria[0] || "", imagenes: galeria };
+};
+
+export const obtenerFotosDeColor = (producto, color, opcionesImagen = {}) => {
+  const resolverFotos = (fotos) => [...new Set((Array.isArray(fotos) ? fotos : [])
+    .filter((foto) => typeof foto === 'string')
+    .map((foto) => urlImagen(foto.trim(), opcionesImagen))
+    .filter(Boolean))].slice(0, 6)
+
+  const colorBuscado = normalizarNombreColor(color);
+  if (colorBuscado) {
+    let galerias = producto?.imagenes_por_color;
+    if (typeof galerias === 'string') {
+      try { galerias = JSON.parse(galerias) } catch { galerias = {} }
+    }
+    if (galerias && typeof galerias === 'object' && !Array.isArray(galerias)) {
+      const entrada = Object.entries(galerias).find(
+        ([nombre]) => normalizarNombreColor(nombre) === colorBuscado
+      )?.[1];
+      if (Array.isArray(entrada)) {
+        const fotos = resolverFotos(entrada);
+        if (fotos.length) return fotos;
+      }
+    }
+  }
+  return resolverFotos(normalizarImagenesProducto(producto).imagenes);
+};
+
 const PLACEHOLDERS_TALLA = new Set([
   "",
   "-",
@@ -32,6 +74,14 @@ const PLACEHOLDERS_TALLA = new Set([
 ]);
 
 export const normalizarTalla = (talla) => String(talla ?? "").trim().toUpperCase();
+
+export const nombreCategoria = (categoryId) => {
+  const valor = String(categoryId || "").trim();
+  if (!valor) return "";
+  const partes = valor.split(" ").filter(Boolean);
+  const capitalizadas = partes.map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+  return capitalizadas.join(" ");
+};
 
 // Devuelve la talla solo cuando es un valor real. Un producto sin talla
 // (gorras, relojes, perfumes) no debe mostrar "Sin talla" ni un guion.
@@ -272,6 +322,60 @@ export const getColorStyle = (nombre) => {
 export const getVariantesPorColor = (producto, catalogoCompleto) =>
   variantesDe(producto, catalogoCompleto);
 
+// Devuelve una entrada por color normalizado y prioriza el color de la
+// variante desde la que se abrió la tarjeta o el detalle.
+export const getColoresUnicos = (producto, catalogoCompleto) => {
+  const colores = new Map();
+  variantesDe(producto, catalogoCompleto).forEach((variante) => {
+    const nombre = String(variante?.color || '').trim();
+    const clave = normalizarColorNombre(nombre);
+    if (clave && !colores.has(clave)) colores.set(clave, { nombre, variante });
+  });
+
+  const colorActual = String(producto?.color || '').trim();
+  const claveActual = normalizarColorNombre(colorActual);
+  if (claveActual) {
+    const entradaActual = colores.get(claveActual);
+    colores.set(claveActual, {
+      nombre: entradaActual?.nombre || colorActual,
+      variante: producto,
+    });
+  }
+
+  const orden = new Map(ORDEN_COLORES.map((color, indice) => [normalizarColorNombre(color), indice]));
+  return [...colores.entries()]
+    .map(([clave, entrada]) => ({ clave, ...entrada }))
+    .sort((a, b) => {
+      if (a.clave === claveActual) return b.clave === claveActual ? 0 : -1;
+      if (b.clave === claveActual) return 1;
+      const ordenA = orden.get(a.clave) ?? Infinity;
+      const ordenB = orden.get(b.clave) ?? Infinity;
+      return ordenA === ordenB
+        ? a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+        : ordenA - ordenB;
+    });
+};
+
+const ordenarTallasProducto = (tallas) => {
+  const letras = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const clasificar = (talla) => {
+    const valor = normalizarTalla(talla);
+    const indiceLetra = letras.indexOf(valor);
+    if (indiceLetra >= 0) return { grupo: 0, orden: indiceLetra };
+    if (/^\d+(?:[.,]\d+)?$/.test(valor)) {
+      return { grupo: 1, orden: Number(valor.replace(',', '.')) };
+    }
+    return { grupo: 2, orden: valor };
+  };
+  return [...tallas].sort((a, b) => {
+    const ordenA = clasificar(a);
+    const ordenB = clasificar(b);
+    if (ordenA.grupo !== ordenB.grupo) return ordenA.grupo - ordenB.grupo;
+    if (ordenA.orden === ordenB.orden) return 0;
+    return ordenA.orden < ordenB.orden ? -1 : 1;
+  });
+};
+
 // 7. Tallas estándar del catálogo público (las que muestra el detalle)
 export const TALLAS_ESTANDAR = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
@@ -288,39 +392,22 @@ export const getTallasDisponibles = (producto, catalogoCompleto) => {
 
   const base = variantesDe(producto, catalogoCompleto);
 
-  const tallasPorColor = new Map();
-  base.forEach((item) => {
-    const talla = tallaVisible(item?.size);
-    if (!talla || !item.color) return;
-    const clave = String(item.color);
-    const actuales = tallasPorColor.get(clave) || new Set();
-    actuales.add(talla);
-    tallasPorColor.set(clave, actuales);
-  });
-
-  const juegos = Array.from(tallasPorColor.values()).map((set) =>
-    Array.from(set).sort().join('|')
-  );
-  const tallaDependeDelColor = new Set(juegos).size > 1;
-
-  let fuente = base;
-  if (tallaDependeDelColor && producto.color) {
-    const mismoColor = base.filter(
-      (item) => item && item.color && String(item.color) === String(producto.color)
-    );
-    if (mismoColor.length > 0) fuente = mismoColor;
-  }
-
-  const tallas = [];
+  const colorActual = normalizarColorNombre(producto.color);
+  const mismoColor = colorActual
+    ? base.filter((item) => normalizarColorNombre(item?.color) === colorActual)
+    : [];
+  const fuente = mismoColor.length ? mismoColor : base;
+  const tallas = new Map();
   fuente.forEach((item) => {
     const talla = tallaVisible(item?.size);
     if (!talla) return;
-    if (!tallas.includes(talla)) tallas.push(talla);
+    const clave = normalizarTalla(talla);
+    if (!tallas.has(clave)) tallas.set(clave, talla);
   });
 
   const propia = tallaVisible(producto.size);
-  if (tallas.length === 0 && propia) return [propia];
-  return tallas;
+  if (tallas.size === 0 && propia) return [propia];
+  return ordenarTallasProducto([...tallas.values()]);
 };
 
 // 9. Variante real de una talla dentro del producto
@@ -338,7 +425,7 @@ export const getVariantePorTalla = (producto, talla, catalogoCompleto) => {
   if (candidatas.length === 0) return null;
 
   return (
-    candidatas.find((item) => String(item.color) === String(producto.color)) ||
+    candidatas.find((item) => normalizarColorNombre(item.color) === normalizarColorNombre(producto.color)) ||
     candidatas[0]
   );
 };
@@ -398,6 +485,75 @@ export const buscarVariantePorId = (catalogo, idVariante) => {
   return null;
 };
 
+// 11b. Variante EXACTA de un color (y talla, si aplica). A diferencia de
+//      getVariantePorTalla nunca cae en una variante de OTRO color: si el
+//      color elegido no tiene esa talla devuelve la primera variante de ese
+//      color. Devuelve null solo si el color no existe en el producto.
+export const getVarianteDeColor = (producto, color, talla, catalogoCompleto) => {
+  if (!producto) return null;
+  const clave = normalizarColorNombre(color);
+  const variantes = variantesDe(producto, catalogoCompleto).filter(Boolean);
+  const delColor = clave
+    ? variantes.filter((item) => normalizarColorNombre(item.color) === clave)
+    : variantes;
+  if (delColor.length === 0) return null;
+
+  const objetivo = tallaVisible(talla);
+  if (objetivo) {
+    const exacta = delColor.find(
+      (item) => normalizarTalla(tallaVisible(item.size)) === normalizarTalla(objetivo)
+    );
+    if (exacta) return exacta;
+  }
+  return delColor.find((item) => !tallaVisible(item.size)) || delColor[0];
+};
+
+const HEX_VALIDO = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+// Hex de un color: el codigo_hex real de la tabla color si es válido; si
+// no, el de la paleta de apoyo por nombre.
+export const hexDeColor = (nombre, codigoHex) => {
+  const hex = String(codigoHex || '').trim();
+  if (HEX_VALIDO.test(hex)) return hex;
+  if (HEX_VALIDO.test(`#${hex}`)) return `#${hex}`;
+  return getColorHex(nombre);
+};
+
+// Estilo del circulito de color de una línea del carrito. Tolera líneas
+// viejas de localStorage sin color_hex (usa el nombre).
+export const estiloColorLinea = (linea) => {
+  const hex = String(linea?.color_hex || '').trim();
+  if (HEX_VALIDO.test(hex)) return { backgroundColor: hex };
+  return getColorStyle(linea?.color);
+};
+
+// Datos visuales que guarda una línea del carrito para ESA variante: nombre
+// del color, su hex y su foto (galería del color -> imagen propia de la
+// variante -> imagen principal del producto).
+export const datosVisualesVariante = (variante, grupo = null) => {
+  const color = String(variante?.color || '').trim();
+  const fuenteFotos = variante?.imagenes_por_color ? variante : grupo || variante;
+  const fotoColor = color
+    ? obtenerFotosDeColor(
+        { ...fuenteFotos, imagenes: [], imagen: '' },
+        color,
+        { optimizarCloudinary: false }
+      )[0]
+    : '';
+  const image =
+    fotoColor ||
+    variante?.imagen_variante ||
+    variante?.image ||
+    variante?.imagen ||
+    grupo?.image ||
+    '';
+  return {
+    color,
+    color_hex: color ? hexDeColor(color, variante?.codigo_hex) : '',
+    image,
+  };
+};
+
 // 12. Stock de un producto agrupado: suma las variantes. Si alguna no
 //     informa stock se deja en null para no bloquear la compra por error.
 export const stockProducto = (producto) => {
@@ -409,3 +565,4 @@ export const stockProducto = (producto) => {
 
   return stocks.reduce((total, stock) => total + stock, 0);
 };
+

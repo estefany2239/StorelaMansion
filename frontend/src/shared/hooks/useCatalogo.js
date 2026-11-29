@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { obtenerProductos } from '../services/api'
 import { urlImagen } from '../utils/imagenes'
-import { stockProducto, tallaVisible } from '../utils/catalogo'
+import { normalizarImagenesProducto, stockProducto, tallaVisible } from '../utils/catalogo'
 
 // Nombre de la categoría en Neon -> id que usa el catálogo del frontend
 const ID_CATEGORIA = {
@@ -20,6 +20,20 @@ const formatearPrecio = (valor) => '$' + Number(valor).toLocaleString('es-CO')
 // Cada fila es UNA variante real (id_variante + talla + color + stock).
 const adaptarVariante = (p) => {
   const categoria = sinTildes(p.categoria || '')
+  const galeria = normalizarImagenesProducto(p)
+  const imagenesProcesadas = galeria.imagenes.map(urlImagen).filter(Boolean)
+  const imagen = imagenesProcesadas[0] || urlImagen(galeria.imagen)
+  const imagenes = imagenesProcesadas.length ? imagenesProcesadas : (imagen ? [imagen] : [])
+  let mapaFotosColor = p.imagenes_por_color
+  if (typeof mapaFotosColor === 'string') {
+    try { mapaFotosColor = JSON.parse(mapaFotosColor) } catch { mapaFotosColor = {} }
+  }
+  const imagenes_por_color = mapaFotosColor && typeof mapaFotosColor === 'object' && !Array.isArray(mapaFotosColor)
+    ? Object.fromEntries(Object.entries(mapaFotosColor).map(([color, fotos]) => [
+      String(color).trim(),
+      Array.isArray(fotos) ? fotos.map(urlImagen).filter(Boolean).slice(0, 6) : [],
+    ]).filter(([color, fotos]) => color && fotos.length))
+    : {}
   return {
     id: p.id_variante,
     id_variante: p.id_variante,
@@ -30,6 +44,10 @@ const adaptarVariante = (p) => {
     gender: p.genero,
     size: tallaVisible(p.talla),
     color: p.color || '',
+    // Hex real del color (tabla color) y foto propia de la variante: el
+    // carrito los usa para mostrar el circulito y la foto de ESTA variante.
+    codigo_hex: p.codigo_hex || '',
+    imagen_variante: p.imagen_variante ? urlImagen(p.imagen_variante) : '',
     // Stock real de la variante (producto_variante.stock). Viaja en el
     // producto y se copia a cada línea del carrito para respetar el tope.
     // Sin dato (null/undefined/vacío) queda null y no se aplica tope local.
@@ -43,7 +61,10 @@ const adaptarVariante = (p) => {
     // Precio numérico real de la variante (para filtros y ordenamientos).
     // `price` sigue siendo el string formateado que muestra la tarjeta.
     precio: Number.isFinite(Number(p.precio)) ? Number(p.precio) : null,
-    image: urlImagen(p.imagen),
+    image: imagen,
+    imagen,
+    imagenes,
+    imagenes_por_color,
   }
 }
 

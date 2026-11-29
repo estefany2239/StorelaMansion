@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
+import { leerParametrosPaginacion, armarRespuestaPaginada } from '../utils/paginacion.js'
 import {
   buscarProductosVenta,
   tallasProductoVenta,
   coloresProductoVenta,
   varianteProductoVenta,
-  clientesPanelVenta,
 } from '../services/catalogoVentas.js'
 import {
   verificarToken,
@@ -17,7 +17,9 @@ import {
 import {
   esContraEntrega,
   saldoPendiente,
+  recalcularVenta,
   montoMinimo,
+  montoRequerido,
   registrar,
   abonoPorClave,
   traducirEstadoMonto,
@@ -26,6 +28,7 @@ import {
   ESTADOS,
   ESTADO_INICIAL,
   ESTADO_EN_PREPARACION,
+  ESTADO_DESPACHADO,
   ESTADO_CANCELADO,
   ESTADO_ENTREGADO,
   cambiarEstadoPedido,
@@ -39,10 +42,10 @@ import {
 } from '../utils/ubicaciones.js'
 import {
   METODOS_ENVIO,
-  calcularCostoEnvio,
   metodosEnvioPermitidos,
   validarUbicacionCodigos,
 } from '../utils/envios.js'
+import { costoEnvioPedido } from '../services/tarifasEnvio.js'
 import multer from 'multer'
 import {
   guardar as guardarComprobante,
@@ -50,15 +53,22 @@ import {
   leerParaRevision,
   marcarAprobado,
   marcarRechazado,
+  marcarParcial,
+  marcarCorreccion,
+  ESTADO_CORRECCION,
   resumen as resumenComprobantes,
   detectarTipoComprobante,
   MAX_BYTES_COMPROBANTE,
   MAX_INTENTOS_COMPROBANTE,
+  MAX_NUMERO_INTENTO,
 } from '../services/comprobantes.js'
 import {
   enviarCorreo,
   plantillaPagoAprobado,
   plantillaPagoRechazado,
+  plantillaPagoParcial,
+  plantillaPagoCorreccion,
+  describirErrorCorreo,
 } from '../services/correos.js'
 
 const router = Router()
@@ -88,6 +98,10 @@ const notificarDecisionComprobante = async ({
   idPedido,
   idComprobante,
   motivo = null,
+  montoRecibido = null,
+  falta = null,
+  nota = null,
+  montoAbonado = null,
 }) => {
   const { rows } = await pool.query(
     `SELECT p.id_pedido, u.correo,
@@ -107,7 +121,22 @@ const notificarDecisionComprobante = async ({
           nombre: datos.nombre,
           numeroPedido: datos.id_pedido,
         })
-      : plantillaPagoRechazado({
+      : tipo === 'pago_parcial'
+        ? plantillaPagoParcial({
+            nombre: datos.nombre,
+            numeroPedido: datos.id_pedido,
+            montoRecibido,
+            falta,
+            nota,
+          })
+        : tipo === 'pago_correccion'
+          ? plantillaPagoCorreccion({
+              nombre: datos.nombre,
+              numeroPedido: datos.id_pedido,
+              motivo,
+              montoAbonado,
+            })
+          : plantillaPagoRechazado({
           nombre: datos.nombre,
           numeroPedido: datos.id_pedido,
           motivo,
@@ -140,6 +169,10 @@ const notificarDecisionComprobante = async ({
     )
     return true
   } catch (error) {
+    console.error(
+      `[comprobantes] No se pudo enviar el correo "${tipo}" del pedido ${idPedido}:`,
+      describirErrorCorreo(error)
+    )
     await pool
       .query(
         `UPDATE notificacion_correo SET estado = 'Fallido', error = $2 WHERE id = $1`,
@@ -148,6 +181,39 @@ const notificarDecisionComprobante = async ({
       .catch(() => {})
     return false
   }
+}
+
+// id_venta opcional (body o query) para operar sobre los comprobantes de una
+// venta adicional. undefined = no vino (modo pedido); lanza 400 si es inválido.
+const leerIdVentaOpcional = (req) => {
+  const crudo = req.body?.id_venta ?? req.query?.id_venta
+  if (crudo === undefined || crudo === null || String(crudo).trim() === '') return undefined
+  const idVenta = Number(String(crudo).trim())
+  if (!Number.isInteger(idVenta) || idVenta <= 0) {
+    throw new ErrorHttp(400, 'El id_venta no es válido', 'id_venta')
+  }
+  return idVenta
+}
+
+// Bloquea (FOR UPDATE) una venta adicional y valida que pertenezca al pedido
+// y no esté anulada. Devuelve la fila de la venta.
+const bloquearVentaAdicional = async (client, idPedido, idVenta) => {
+  const { rows } = await client.query(
+    `SELECT id_venta, id_pedido, es_adicional, estado, estado_pago,
+            total::float8 AS total
+       FROM venta
+      WHERE id_venta = $1
+      FOR UPDATE`,
+    [idVenta]
+  )
+  const venta = rows[0]
+  if (!venta || !venta.es_adicional || venta.id_pedido !== idPedido) {
+    throw new ErrorHttp(404, 'Venta adicional no encontrada para este pedido')
+  }
+  if (venta.estado === 'Anulada') {
+    throw new ErrorHttp(409, 'La venta adicional está anulada')
+  }
+  return venta
 }
 
 const subidaComprobante = multer({
@@ -257,11 +323,21 @@ const SELECT_PEDIDO = `
          u.telefono,
          COALESCE(
            p.metodo_pago,
-           (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido ORDER BY id_pago LIMIT 1)
+           (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL ORDER BY id_pago LIMIT 1)
          ) AS metodo_pago,
          COALESCE(p.estado_pago, 'No aplica') AS estado_pago,
-         (SELECT COALESCE(SUM(monto), 0)::float8 FROM pago WHERE id_pedido = p.id_pedido) AS monto_pagado,
-         (p.total - (SELECT COALESCE(SUM(monto), 0) FROM pago WHERE id_pedido = p.id_pedido))::float8 AS saldo,
+         -- Misma regla que montoRequerido() de services/abonos.js.
+         (CASE
+            WHEN BTRIM(COALESCE(
+                   p.metodo_pago,
+                   (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL ORDER BY id_pago LIMIT 1),
+                   ''
+                 )) LIKE 'Contra entrega%'
+              THEN ROUND(p.total * 0.5)
+            ELSE p.total
+          END)::float8 AS monto_requerido,
+         (SELECT COALESCE(SUM(monto), 0)::float8 FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL) AS monto_pagado,
+         (p.total - (SELECT COALESCE(SUM(monto), 0) FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL))::float8 AS saldo,
          (SELECT direccion_entrega FROM domicilio WHERE id_pedido = p.id_pedido ORDER BY id_domicilio LIMIT 1) AS direccion,
          (SELECT metodo_envio FROM domicilio WHERE id_pedido = p.id_pedido ORDER BY id_domicilio LIMIT 1) AS metodo_envio,
          (SELECT departamento FROM domicilio WHERE id_pedido = p.id_pedido ORDER BY id_domicilio LIMIT 1) AS departamento,
@@ -343,7 +419,7 @@ const adjuntarPagos = async (pedidos) => {
 
   const ids = pedidos.map((p) => p.id)
   const { rows } = await pool.query(
-    `${SELECT_PAGOS} WHERE id_pedido = ANY($1::int[]) ORDER BY id_pago`,
+    `${SELECT_PAGOS} WHERE id_pedido = ANY($1::int[]) AND id_venta IS NULL ORDER BY id_pago`,
     [ids]
   )
 
@@ -363,6 +439,91 @@ const adjuntarPagos = async (pedidos) => {
   return pedidos.map((p) => ({ ...p, pagos: porPedido.get(p.id) || [] }))
 }
 
+// Agrega a cada pedido sus ventas adicionales con sus líneas, y
+// total_general = pedido.total + totales de las adicionales no anuladas.
+// Dos consultas para toda la lista (nunca una por pedido). No cambia
+// items, total, saldo ni estado de pago del pedido.
+const adjuntarVentasAdicionales = async (pedidos) => {
+  if (pedidos.length === 0) return pedidos
+
+  const ids = pedidos.map((p) => p.id)
+  const { rows: ventas } = await pool.query(
+    `SELECT v.id_pedido,
+            v.id_venta,
+            ('V-' || LPAD(v.id_venta::text, 5, '0')) AS codigo,
+            v.total::float8 AS total,
+            v.estado,
+            v.estado_pago,
+            EXISTS (
+              SELECT 1 FROM comprobante_pago c
+               WHERE c.id_venta = v.id_venta AND c.estado = 'Pendiente'
+            ) AS tiene_comprobante_pendiente
+       FROM venta v
+      WHERE v.id_pedido = ANY($1::int[])
+        AND v.es_adicional = TRUE
+      ORDER BY v.id_venta`,
+    [ids]
+  )
+
+  const lineasPorVenta = new Map()
+  if (ventas.length > 0) {
+    const { rows: lineas } = await pool.query(
+      `SELECT dv.id_venta,
+              dv.id_variante,
+              p.nombre,
+              t.nombre AS talla,
+              c.nombre AS color,
+              dv.cantidad,
+              dv.precio_unitario::float8 AS precio_unitario
+         FROM detalle_venta dv
+         JOIN producto_variante pv ON pv.id_variante = dv.id_variante
+         JOIN producto p ON p.id_producto = pv.id_producto
+         LEFT JOIN talla t ON t.id_talla = pv.id_talla
+         LEFT JOIN color c ON c.id_color = pv.id_color
+        WHERE dv.id_venta = ANY($1::int[])
+        ORDER BY dv.id_venta, dv.id_detalle`,
+      [ventas.map((v) => v.id_venta)]
+    )
+    for (const fila of lineas) {
+      if (!lineasPorVenta.has(fila.id_venta)) lineasPorVenta.set(fila.id_venta, [])
+      lineasPorVenta.get(fila.id_venta).push({
+        id_variante: fila.id_variante,
+        nombre: fila.nombre,
+        talla: fila.talla,
+        color: fila.color,
+        cantidad: fila.cantidad,
+        precio_unitario: fila.precio_unitario,
+      })
+    }
+  }
+
+  const porPedido = new Map()
+  for (const venta of ventas) {
+    if (!porPedido.has(venta.id_pedido)) porPedido.set(venta.id_pedido, [])
+    porPedido.get(venta.id_pedido).push({
+      id_venta: venta.id_venta,
+      codigo: venta.codigo,
+      total: venta.total,
+      estado: venta.estado,
+      estado_pago: venta.estado_pago,
+      tiene_comprobante_pendiente: venta.tiene_comprobante_pendiente,
+      items: lineasPorVenta.get(venta.id_venta) || [],
+    })
+  }
+
+  return pedidos.map((p) => {
+    const adicionales = porPedido.get(p.id) || []
+    const totalAdicionales = adicionales
+      .filter((v) => v.estado !== 'Anulada')
+      .reduce((acumulado, v) => acumulado + Number(v.total || 0), 0)
+    return {
+      ...p,
+      ventas_adicionales: adicionales,
+      total_general: Math.round((Number(p.total || 0) + totalAdicionales) * 100) / 100,
+    }
+  })
+}
+
 // Quita los datos personales de documento/teléfono: solo se entregan a quien
 // tenga el privilegio Pedidos:Consultar (el Cliente nunca lo tiene).
 const sinDatosDocumento = (pedido) => {
@@ -375,7 +536,8 @@ const obtenerPedidoPorId = async (id) => {
   if (rows.length === 0) return null
   const conItems = await adjuntarItems(rows)
   const conPagos = await adjuntarPagos(conItems)
-  return conPagos[0]
+  const conAdicionales = await adjuntarVentasAdicionales(conPagos)
+  return conAdicionales[0]
 }
 
 const normalizarItems = (items) => {
@@ -399,6 +561,65 @@ const normalizarItems = (items) => {
   }
 
   return cantidades
+}
+
+const bloquearVariantesPedido = async (client, cantidades) => {
+  const ids = [...cantidades.keys()].sort((a, b) => a - b)
+  const { rows } = await client.query(
+    `SELECT pv.id_variante, pv.stock, p.precio::float8 AS precio,
+            p.estado AS activo, p.nombre
+       FROM producto_variante pv
+       JOIN producto p ON p.id_producto = pv.id_producto
+      WHERE pv.id_variante = ANY($1::int[])
+      FOR UPDATE OF pv`,
+    [ids]
+  )
+  const variantes = new Map(rows.map((fila) => [fila.id_variante, fila]))
+  for (const id of ids) {
+    const variante = variantes.get(id)
+    if (!variante) throw new ErrorHttp(400, `La variante ${id} no existe`)
+    if (!variante.activo) throw new ErrorHttp(409, `El producto "${variante.nombre}" no está disponible`)
+    if (cantidades.get(id) > variante.stock) {
+      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}" (disponible: ${variante.stock})`)
+    }
+  }
+  return { ids, variantes }
+}
+
+const guardarItemsYDescontarStock = async (client, idPedido, cantidades, ids, variantes) => {
+  for (const id of ids) {
+    const variante = variantes.get(id)
+    const cantidad = cantidades.get(id)
+    const { rows: existentes } = await client.query(
+      `SELECT id_detalle FROM detalle_pedido
+        WHERE id_pedido = $1 AND id_variante = $2
+        FOR UPDATE`,
+      [idPedido, id]
+    )
+    if (existentes.length > 0) {
+      await client.query(
+        `UPDATE detalle_pedido
+            SET cantidad = cantidad + $1, precio_unitario = $2
+          WHERE id_detalle = $3`,
+        [cantidad, variante.precio, existentes[0].id_detalle]
+      )
+    } else {
+      await client.query(
+        `INSERT INTO detalle_pedido (id_pedido, id_variante, cantidad, precio_unitario)
+         VALUES ($1, $2, $3, $4)`,
+        [idPedido, id, cantidad, variante.precio]
+      )
+    }
+    const actualizado = await client.query(
+      `UPDATE producto_variante
+          SET stock = stock - $1
+        WHERE id_variante = $2 AND stock >= $1`,
+      [cantidad, id]
+    )
+    if (actualizado.rowCount === 0) {
+      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}"`)
+    }
+  }
 }
 
 const normalizarPago = (body) => {
@@ -527,35 +748,22 @@ const crearPedidoTransaccion = async (client, {
   estadoPago = ESTADO_PAGO_PENDIENTE,
   origen = 'Tienda virtual',
 }) => {
-  const ids = [...cantidades.keys()].sort((a, b) => a - b)
-
-  const { rows: variantes } = await client.query(
-    `SELECT pv.id_variante, pv.stock, p.precio::float8 AS precio,
-            p.estado AS activo, p.nombre
-       FROM producto_variante pv
-       JOIN producto p ON p.id_producto = pv.id_producto
-      WHERE pv.id_variante = ANY($1::int[])
-      FOR UPDATE OF pv`,
-    [ids]
-  )
-  const mapa = new Map(variantes.map((v) => [v.id_variante, v]))
-
-  for (const id of ids) {
-    const variante = mapa.get(id)
-    const cantidad = cantidades.get(id)
-    if (!variante) throw new ErrorHttp(400, `La variante ${id} no existe`)
-    if (!variante.activo) throw new ErrorHttp(409, `El producto "${variante.nombre}" no está disponible`)
-    if (cantidad > variante.stock) {
-      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}" (disponible: ${variante.stock})`)
-    }
-  }
+  const { ids, variantes: mapa } = await bloquearVariantesPedido(client, cantidades)
 
   const subtotal = ids.reduce(
     (acumulado, id) => acumulado + mapa.get(id).precio * cantidades.get(id),
     0
   )
+  // El envío se recalcula aquí, en la misma transacción, con el subtotal
+  // real; nunca se usa un valor enviado por el cliente. Transportadora
+  // queda pendiente (no suma al total) hasta que el admin la cotice.
   const { costo: costoEnvio, pendiente: costoEnvioPendiente } =
-    calcularCostoEnvio(metodoEnvio)
+    await costoEnvioPedido(client, {
+      metodoEnvio,
+      departamento: entrega.departamento,
+      municipio: entrega.municipio,
+      subtotal,
+    })
   const total = subtotal + (costoEnvioPendiente ? 0 : costoEnvio)
 
   const { rows: pedidoRows } = await client.query(
@@ -578,24 +786,7 @@ const crearPedidoTransaccion = async (client, {
   )
   const idPedido = pedidoRows[0].id_pedido
 
-  for (const id of ids) {
-    const variante = mapa.get(id)
-    const cantidad = cantidades.get(id)
-    await client.query(
-      `INSERT INTO detalle_pedido (id_pedido, id_variante, cantidad, precio_unitario)
-       VALUES ($1, $2, $3, $4)`,
-      [idPedido, id, cantidad, variante.precio]
-    )
-    const actualizado = await client.query(
-      `UPDATE producto_variante
-          SET stock = stock - $1
-        WHERE id_variante = $2 AND stock >= $1`,
-      [cantidad, id]
-    )
-    if (actualizado.rowCount === 0) {
-      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}"`)
-    }
-  }
+  await guardarItemsYDescontarStock(client, idPedido, cantidades, ids, mapa)
 
   const { rows: ventaRows } = await client.query(
     `INSERT INTO venta (id_pedido, id_cliente, nombre_cliente, id_vendedor,
@@ -615,7 +806,7 @@ const crearPedidoTransaccion = async (client, {
        FROM pedido p
        JOIN usuario u ON u.id_usuario = p.id_usuario
       WHERE p.id_pedido = $1
-     ON CONFLICT (id_pedido) DO NOTHING
+     ON CONFLICT (id_pedido) WHERE es_adicional = FALSE DO NOTHING
      RETURNING id_venta`,
     [idPedido, origen]
   )
@@ -649,6 +840,85 @@ const crearPedidoTransaccion = async (client, {
   )
 
   return idPedido
+}
+
+// Métodos aceptados para un pago registrado por el personal (mismos que
+// POST /:id/abonos).
+const METODOS_PAGO_PERSONAL = ['Efectivo', 'Transferencia', 'Nequi', 'Bancolombia', 'QR']
+
+// Crea una VENTA ADICIONAL enlazada a un pedido (pedido ya bloqueado FOR
+// UPDATE y variantes ya bloqueadas por bloquearVariantesPedido) en la
+// transacción del llamador. El pedido original no cambia: ni total, ni
+// saldo, ni pagos, ni detalle_pedido. origen y metodo_pago se copian de la
+// venta principal del pedido (la que creó crearPedidoTransaccion); si no
+// existiera, se usa el mismo valor por defecto que crearPedidoTransaccion
+// ('Tienda virtual') y el metodo_pago del pedido. No hace COMMIT.
+const crearVentaAdicionalTransaccion = async (client, {
+  pedido,
+  cantidades,
+  ids,
+  variantes,
+  idVendedor,
+}) => {
+  const { rows: principalRows } = await client.query(
+    `SELECT origen, metodo_pago
+       FROM venta
+      WHERE id_pedido = $1 AND es_adicional = FALSE
+      LIMIT 1`,
+    [pedido.id_pedido]
+  )
+  const origen = principalRows[0]?.origen || 'Tienda virtual'
+  const metodoPago = principalRows[0]?.metodo_pago ?? pedido.metodo_pago
+
+  // El precio sale SIEMPRE de la variante bloqueada, nunca del body.
+  const total = ids.reduce(
+    (acumulado, id) => acumulado + variantes.get(id).precio * cantidades.get(id),
+    0
+  )
+
+  const { rows: ventaRows } = await client.query(
+    `INSERT INTO venta (id_pedido, id_cliente, nombre_cliente, id_vendedor,
+                         fecha, metodo_pago, estado, total, origen,
+                         estado_pago, fecha_pago, es_adicional)
+     VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'Completada', $6, $7,
+             'Pendiente', NULL, TRUE)
+     RETURNING id_venta, total::float8 AS total`,
+    [
+      pedido.id_pedido,
+      pedido.id_usuario,
+      pedido.nombre_cliente,
+      idVendedor,
+      metodoPago,
+      total,
+      origen,
+    ]
+  )
+  const idVenta = ventaRows[0].id_venta
+
+  // Líneas + descuento de stock UNA sola vez por variante (igual que
+  // POST /api/ventas): la condición stock >= cantidad protege la carrera.
+  for (const id of ids) {
+    const variante = variantes.get(id)
+    const cantidad = cantidades.get(id)
+
+    await client.query(
+      `INSERT INTO detalle_venta (id_venta, id_variante, cantidad, precio_unitario)
+       VALUES ($1, $2, $3, $4)`,
+      [idVenta, id, cantidad, variante.precio]
+    )
+
+    const actualizado = await client.query(
+      `UPDATE producto_variante
+          SET stock = stock - $1
+        WHERE id_variante = $2 AND stock >= $1`,
+      [cantidad, id]
+    )
+    if (actualizado.rowCount === 0) {
+      throw new ErrorHttp(409, `Stock insuficiente para "${variante.nombre}"`)
+    }
+  }
+
+  return { id_venta: idVenta, total: ventaRows[0].total }
 }
 
 
@@ -739,7 +1009,7 @@ router.post('/:id/pago/confirmar', requierePrivilegio('Pedidos', 'Cambiar estado
     }
 
     const { rows: pagosRows } = await client.query(
-      'SELECT 1 FROM pago WHERE id_pedido = $1 LIMIT 1',
+      'SELECT 1 FROM pago WHERE id_pedido = $1 AND id_venta IS NULL LIMIT 1',
       [id]
     )
     if (pagosRows.length > 0) {
@@ -838,10 +1108,29 @@ router.post('/:id/pago/rechazar', requierePrivilegio('Pedidos', 'Cambiar estado'
   }
 })
 
+// Subida de comprobantes: el Cliente sube los de su pedido (y los de sus
+// ventas adicionales). El personal solo puede subir el de una venta adicional
+// (con id_venta) y necesita Pedidos:Actualizar. Va después de multer porque
+// id_venta puede llegar en el cuerpo multipart.
+const autorizarSubidaComprobante = (req, res, next) => {
+  if (req.usuario?.rol === 'Cliente') return next()
+
+  let idVenta
+  try {
+    idVenta = leerIdVentaOpcional(req)
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message, campo: error.campo })
+  }
+  if (idVenta === undefined) {
+    return res.status(403).json({ error: 'No tienes permisos para acceder a este recurso' })
+  }
+  return requierePrivilegio('Pedidos', 'Actualizar')(req, res, next)
+}
+
 router.post(
   '/:id/comprobantes',
-  soloRoles('Cliente'),
   recibirComprobante,
+  autorizarSubidaComprobante,
   async (req, res) => {
     const id = Number.parseInt(req.params.id, 10)
     if (Number.isNaN(id)) {
@@ -864,26 +1153,59 @@ router.post(
       if (!pedido) {
         throw new ErrorHttp(404, 'Pedido no encontrado')
       }
-      if (pedido.id_usuario !== req.usuario.id) {
+      // El personal ya pasó por autorizarSubidaComprobante (solo con id_venta).
+      if (req.usuario.rol === 'Cliente' && pedido.id_usuario !== req.usuario.id) {
         throw new ErrorHttp(403, 'No tienes permisos para acceder a este recurso')
       }
       if (pedido.estado === ESTADO_CANCELADO) {
         throw new ErrorHttp(409, 'El pedido está cancelado')
       }
-      if (pedido.estado !== ESTADO_INICIAL) {
-        throw new ErrorHttp(409, 'Solo se puede subir el comprobante a un pedido Registrado')
-      }
 
-      const resumen = await resumenComprobantes(id, client)
+      // Con id_venta el comprobante es de una venta adicional del pedido:
+      // intento, pendiente y aprobado se calculan solo para esa venta.
+      const idVenta = leerIdVentaOpcional(req)
+      let resumen
+      if (idVenta !== undefined) {
+        const venta = await bloquearVentaAdicional(client, id, idVenta)
+        if (venta.estado_pago === 'Pagada') {
+          throw new ErrorHttp(409, 'Esta venta adicional ya está pagada')
+        }
+        resumen = await resumenComprobantes(id, client, { idVenta })
+        if (resumen.pendiente) {
+          throw new ErrorHttp(409, 'Ya existe un comprobante pendiente de revisión para esta venta adicional')
+        }
+        if (resumen.aprobado) {
+          throw new ErrorHttp(409, 'El pago de esta venta adicional ya fue aprobado')
+        }
+        if (resumen.intentos >= MAX_INTENTOS_COMPROBANTE) {
+          throw new ErrorHttp(409, 'Se alcanzó el máximo de 3 intentos para esta venta adicional')
+        }
+      } else {
+        resumen = await resumenComprobantes(id, client)
 
-      if (resumen.pendiente) {
-        throw new ErrorHttp(409, 'Ya existe un comprobante pendiente de revisión para este pedido')
-      }
-      if (resumen.aprobado) {
-        throw new ErrorHttp(409, 'El pago de este pedido ya fue aprobado')
-      }
-      if (resumen.intentos >= MAX_INTENTOS_COMPROBANTE) {
-        throw new ErrorHttp(409, 'Se alcanzó el máximo de 3 intentos para este pedido')
+        // Tras una aprobación PARCIAL el cliente sube el complemento aunque
+        // el pedido ya haya avanzado (sin estar Entregado ni Cancelado). Lo
+        // mismo tras una CORRECCIÓN SOLICITADA: sube el comprobante corregido.
+        const esComplemento =
+          ['Parcial', ESTADO_CORRECCION].includes(resumen.ultimo_estado) &&
+          [ESTADO_INICIAL, ESTADO_EN_PREPARACION, ESTADO_DESPACHADO].includes(pedido.estado)
+
+        if (pedido.estado !== ESTADO_INICIAL && !esComplemento) {
+          throw new ErrorHttp(409, 'Solo se puede subir el comprobante a un pedido Registrado')
+        }
+        if (resumen.pendiente) {
+          throw new ErrorHttp(409, 'Ya existe un comprobante pendiente de revisión para este pedido')
+        }
+        if (resumen.aprobado) {
+          throw new ErrorHttp(409, 'El pago de este pedido ya fue aprobado')
+        }
+        // Los comprobantes 'Parcial' no cuentan para el máximo de 3 intentos.
+        if (resumen.intentos_contables >= MAX_INTENTOS_COMPROBANTE) {
+          throw new ErrorHttp(409, 'Se alcanzó el máximo de 3 intentos para este pedido')
+        }
+        if (resumen.siguiente_intento > MAX_NUMERO_INTENTO) {
+          throw new ErrorHttp(409, 'Este pedido ya no admite más comprobantes')
+        }
       }
 
       if (!req.file) {
@@ -907,6 +1229,7 @@ router.post(
       const comprobante = await guardarComprobante(
         {
           idPedido: id,
+          idVenta: idVenta ?? null,
           subidoPor: req.usuario.id,
           contenido: req.file.buffer,
           tipoMime,
@@ -916,17 +1239,21 @@ router.post(
         client
       )
 
-      await client.query(
-        'UPDATE pedido SET estado_pago = $1 WHERE id_pedido = $2',
-        [ESTADO_PAGO_PENDIENTE, id]
-      )
+      // El estado de pago del pedido solo cambia con comprobantes del pedido.
+      if (idVenta === undefined) {
+        await client.query(
+          'UPDATE pedido SET estado_pago = $1 WHERE id_pedido = $2',
+          [ESTADO_PAGO_PENDIENTE, id]
+        )
+      }
 
       await client.query('COMMIT')
       res.status(201).json(comprobante)
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
       if (error.status) {
-        return res.status(error.status).json({ error: error.message })
+        const detalle = error.campo ? { error: error.message, campo: error.campo } : { error: error.message }
+        return res.status(error.status).json(detalle)
       }
       if (error.code === '23505') {
         return res.status(409).json({
@@ -941,8 +1268,8 @@ router.post(
   }
 )
 
-// POST /:id/comprobantes/:idc/aprobar -> confirma el pago del pedido y deja
-// la venta Pagada (salvo Contra entrega, que se cobra al entregar).
+// POST /:id/comprobantes/:idc/aprobar -> confirma el pago sin cambiar el
+// estado logístico del pedido.
 router.post(
   '/:id/comprobantes/:idc/aprobar',
   requierePrivilegio('Pedidos', 'Actualizar'),
@@ -955,6 +1282,7 @@ router.post(
 
     const client = await pool.connect()
     let comprobanteRevisado = null
+    let esComprobanteDeVenta = false
     try {
       await client.query('BEGIN')
 
@@ -982,45 +1310,86 @@ router.post(
         throw new ErrorHttp(409, 'El comprobante ya fue revisado')
       }
 
-      comprobanteRevisado = await marcarAprobado(id, idc, req.usuario.id, client)
-      if (!comprobanteRevisado) {
-        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
-      }
-
-      await client.query(
-        `UPDATE pedido
-            SET estado_pago = $1,
-                estado = CASE WHEN estado = $2 THEN $3 ELSE estado END
-          WHERE id_pedido = $4`,
-        [ESTADO_PAGO_CONFIRMADO, ESTADO_INICIAL, ESTADO_EN_PREPARACION, id]
-      )
-
-      // Contra entrega: el PRIMER abono (50 % redondeado a pesos) se calcula
-      // SIEMPRE en el servidor, con id_comprobante; nunca con un valor que
-      // mande el cliente. Se registra solo si no hay pagos previos para no
-      // superar el saldo. La venta queda Pagada cuando el saldo llegue a 0
-      // (recalcularVenta, al registrarse el abono o al entregarse).
-      if (esContraEntrega(pedido.metodo_pago)) {
-        const saldoAlAprobar = await saldoPendiente(client, id)
-        if (saldoAlAprobar > 0) {
-          await registrar(client, {
-            idPedido: id,
-            registradoPor: req.usuario.id,
-            monto: Math.min(Math.round(Number(pedido.total) * 0.5), saldoAlAprobar),
-            metodo: pedido.metodo_pago,
-            observacion: 'Abono parcial',
-            idComprobante: idc,
-          })
+      // Comprobante de una VENTA ADICIONAL: registra el pago con id_venta
+      // por el total de esa venta y marca SOLO esa venta como Pagada. No
+      // toca estado ni estado_pago del pedido, su saldo, sus pagos ni la
+      // venta principal.
+      if (comprobante.id_venta) {
+        esComprobanteDeVenta = true
+        const venta = await bloquearVentaAdicional(client, id, comprobante.id_venta)
+        if (venta.estado_pago === 'Pagada') {
+          throw new ErrorHttp(409, 'Esta venta adicional ya está pagada')
         }
+
+        comprobanteRevisado = await marcarAprobado(id, idc, req.usuario.id, client)
+        if (!comprobanteRevisado) {
+          throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+        }
+
+        // El comprobante es de una transferencia: el pago se guarda con ese
+        // método (uno de los aceptados para pagos del personal).
+        await registrar(client, {
+          idPedido: id,
+          idVenta: venta.id_venta,
+          registradoPor: req.usuario.id,
+          monto: venta.total,
+          metodo: 'Transferencia',
+          observacion: 'Pago de venta adicional confirmado por comprobante',
+          idComprobante: idc,
+          claveIdempotencia: `comprobante:${idc}`,
+        })
       } else {
+        comprobanteRevisado = await marcarAprobado(id, idc, req.usuario.id, client)
+        if (!comprobanteRevisado) {
+          throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+        }
+
         await client.query(
-          `UPDATE venta
-              SET estado_pago = 'Pagada',
-                  fecha_pago = COALESCE(fecha_pago, CURRENT_DATE)
-            WHERE id_pedido = $1
-              AND estado_pago <> 'Pagada'`,
-          [id]
+          'UPDATE pedido SET estado_pago = $1 WHERE id_pedido = $2',
+          [ESTADO_PAGO_CONFIRMADO, id]
         )
+
+        // Contra entrega: el PRIMER abono (50 % redondeado a pesos) se calcula
+        // SIEMPRE en el servidor, con id_comprobante; nunca con un valor que
+        // mande el cliente. Se registra solo si no hay pagos previos para no
+        // superar el saldo. La venta queda Pagada cuando el saldo llegue a 0
+        // (recalcularVenta, al registrarse el abono o al entregarse).
+        // Si ya hubo abonos (p. ej. una aprobación PARCIAL previa) solo se
+        // registra lo que falta para llegar al 50 %; sin abonos previos el
+        // monto es exactamente el mismo de siempre.
+        if (esContraEntrega(pedido.metodo_pago)) {
+          const saldoAlAprobar = await saldoPendiente(client, id)
+          const abonadoPrevio = Number(pedido.total) - saldoAlAprobar
+          const faltaRequerido = Math.max(
+            0,
+            montoRequerido(pedido.metodo_pago, pedido.total) - abonadoPrevio
+          )
+          if (saldoAlAprobar > 0 && faltaRequerido > 0) {
+            await registrar(client, {
+              idPedido: id,
+              registradoPor: req.usuario.id,
+              monto: Math.min(faltaRequerido, saldoAlAprobar),
+              metodo: pedido.metodo_pago,
+              observacion: 'Abono parcial',
+              idComprobante: idc,
+            })
+          }
+        } else {
+          const saldoAlAprobar = await saldoPendiente(client, id)
+          if (saldoAlAprobar > 0) {
+            await registrar(client, {
+              idPedido: id,
+              registradoPor: req.usuario.id,
+              monto: saldoAlAprobar,
+              metodo: pedido.metodo_pago,
+              observacion: 'Pago total confirmado por comprobante',
+              idComprobante: idc,
+              claveIdempotencia: `comprobante:${idc}`,
+            })
+          } else {
+            await recalcularVenta(client, id)
+          }
+        }
       }
 
       await client.query('COMMIT')
@@ -1037,13 +1406,17 @@ router.post(
 
     // A partir de aquí la decisión ya está confirmada: un fallo del correo
     // solo se informa y queda registrado, nunca revierte la aprobación.
+    // La plantilla habla del pago del PEDIDO: no se envía para comprobantes
+    // de una venta adicional.
     let correoEnviado = false
     try {
-      correoEnviado = await notificarDecisionComprobante({
-        tipo: 'pago_aprobado',
-        idPedido: id,
-        idComprobante: idc,
-      })
+      if (!esComprobanteDeVenta) {
+        correoEnviado = await notificarDecisionComprobante({
+          tipo: 'pago_aprobado',
+          idPedido: id,
+          idComprobante: idc,
+        })
+      }
     } catch (error) {
       console.error('Error al registrar la notificación de pago aprobado:', error.message)
     }
@@ -1061,6 +1434,353 @@ router.post(
       return res.json({
         id,
         comprobante: comprobanteRevisado,
+        correo_enviado: correoEnviado,
+      })
+    }
+  }
+)
+
+// POST /:id/comprobantes/:idc/aprobar-parcial -> el pago del comprobante es
+// válido pero no cubre lo requerido. En UNA transacción registra un pago
+// confirmado por el monto recibido (idempotente por comprobante) y marca el
+// comprobante 'Parcial'. estado_pago NO pasa a 'Pago confirmado' y el estado
+// logístico del pedido no se toca: el cliente sube un complemento que se
+// aprueba con el flujo normal. Solo para comprobantes del pedido (no de
+// ventas adicionales).
+router.post(
+  '/:id/comprobantes/:idc/aprobar-parcial',
+  requierePrivilegio('Pedidos', 'Actualizar'),
+  async (req, res) => {
+    const id = Number.parseInt(req.params.id, 10)
+    const idc = Number.parseInt(req.params.idc, 10)
+    if (Number.isNaN(id) || Number.isNaN(idc)) {
+      return res.status(400).json({ error: 'Identificador inválido' })
+    }
+
+    const crudo = Number(req.body?.monto)
+    if (!Number.isFinite(crudo) || crudo <= 0) {
+      return res.status(400).json({
+        error: 'Indica el monto recibido (mayor que 0)',
+        campo: 'monto',
+      })
+    }
+    if (crudo > 999999999) {
+      return res.status(400).json({
+        error: 'El monto excede el máximo permitido (999999999)',
+        campo: 'monto',
+      })
+    }
+    const monto = Math.round(crudo * 100) / 100
+
+    const notaCruda = req.body?.nota
+    if (notaCruda !== undefined && notaCruda !== null && typeof notaCruda !== 'string') {
+      return res.status(400).json({ error: 'La nota no es válida', campo: 'nota' })
+    }
+    const nota = String(notaCruda ?? '').trim()
+    if (nota.length > 300) {
+      return res.status(400).json({
+        error: 'La nota debe tener máximo 300 caracteres',
+        campo: 'nota',
+      })
+    }
+
+    const client = await pool.connect()
+    let comprobanteRevisado = null
+    let faltaDespues = 0
+    try {
+      await client.query('BEGIN')
+
+      const { rows } = await client.query(
+        `SELECT id_pedido, estado, total, estado_pago, metodo_pago
+           FROM pedido
+          WHERE id_pedido = $1
+          FOR UPDATE`,
+        [id]
+      )
+      const pedido = rows[0]
+
+      if (!pedido) {
+        throw new ErrorHttp(404, 'Pedido no encontrado')
+      }
+      if (pedido.estado === ESTADO_CANCELADO) {
+        throw new ErrorHttp(409, 'El pedido está cancelado')
+      }
+
+      const comprobante = await leerParaRevision(id, idc, client)
+      if (!comprobante) {
+        throw new ErrorHttp(404, 'Comprobante no encontrado')
+      }
+      if (comprobante.estado !== 'Pendiente') {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+      if (comprobante.id_venta) {
+        throw new ErrorHttp(409, 'La aprobación parcial no aplica a comprobantes de ventas adicionales')
+      }
+
+      // Lo que falta para el monto requerido (misma regla que Aprobar),
+      // nunca por encima del saldo real del pedido.
+      const saldo = await saldoPendiente(client, id)
+      const abonado = Number(pedido.total) - saldo
+      const falta = Math.max(
+        0,
+        Math.min(montoRequerido(pedido.metodo_pago, pedido.total) - abonado, saldo)
+      )
+      if (falta <= 0) {
+        throw new ErrorHttp(409, 'El pedido ya cubre el monto requerido. Usa "Aprobar".')
+      }
+      if (monto >= falta) {
+        throw new ErrorHttp(
+          400,
+          'El monto recibido cubre lo que falta. Usa "Aprobar" en lugar de "Aprobar parcial".',
+          'monto'
+        )
+      }
+
+      comprobanteRevisado = await marcarParcial(
+        id, idc, req.usuario.id, monto, nota || null, client
+      )
+      if (!comprobanteRevisado) {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+
+      await registrar(client, {
+        idPedido: id,
+        registradoPor: req.usuario.id,
+        monto,
+        metodo: pedido.metodo_pago || 'Transferencia',
+        observacion: nota
+          ? `Pago parcial confirmado por comprobante: ${nota}`.slice(0, 500)
+          : 'Pago parcial confirmado por comprobante',
+        idComprobante: idc,
+        claveIdempotencia: `comprobante:${idc}`,
+      })
+
+      faltaDespues = Math.max(0, Math.round((falta - monto) * 100) / 100)
+
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      if (error.status) {
+        const detalle = error.campo ? { error: error.message, campo: error.campo } : { error: error.message }
+        return res.status(error.status).json(detalle)
+      }
+      console.error('Error en POST /api/pedidos/:id/comprobantes/:idc/aprobar-parcial:', error.message)
+      return res.status(500).json({ error: 'No se pudo aprobar parcialmente el comprobante' })
+    } finally {
+      client.release()
+    }
+
+    // La decisión ya está guardada: un fallo del correo solo se informa.
+    let correoEnviado = false
+    try {
+      correoEnviado = await notificarDecisionComprobante({
+        tipo: 'pago_parcial',
+        idPedido: id,
+        idComprobante: idc,
+        montoRecibido: monto,
+        falta: faltaDespues,
+        nota: nota || null,
+      })
+    } catch (error) {
+      console.error('Error al registrar la notificación de pago parcial:', error.message)
+    }
+
+    try {
+      const actualizado = await obtenerPedidoPorId(id)
+      const comprobanteActualizado = await leerComprobantes(id, { idComprobante: idc })
+      return res.json({
+        ...actualizado,
+        comprobante: comprobanteActualizado,
+        monto_recibido: monto,
+        falta: faltaDespues,
+        correo_enviado: correoEnviado,
+      })
+    } catch (error) {
+      console.error('Error al cargar el pedido tras la aprobación parcial:', error.message)
+      return res.json({
+        id,
+        comprobante: comprobanteRevisado,
+        monto_recibido: monto,
+        falta: faltaDespues,
+        correo_enviado: correoEnviado,
+      })
+    }
+  }
+)
+
+// POST /:id/comprobantes/:idc/solicitar-correccion -> el comprobante no se
+// puede validar (ilegible, monto o datos que no coinciden, archivo
+// equivocado). No es un rechazo definitivo: el comprobante pasa a
+// 'Corrección solicitada' con su motivo y el cliente sube uno nuevo.
+// Opcional: con registrar_abono = true se registra, en la MISMA transacción,
+// un abono por el monto recibido (mismas reglas que aprobar-parcial). Sin
+// abono no se toca ningún pago, total, abonado ni saldo. estado_pago y el
+// estado logístico del pedido no cambian. Solo comprobantes del pedido.
+router.post(
+  '/:id/comprobantes/:idc/solicitar-correccion',
+  requierePrivilegio('Pedidos', 'Actualizar'),
+  async (req, res) => {
+    const id = Number.parseInt(req.params.id, 10)
+    const idc = Number.parseInt(req.params.idc, 10)
+    if (Number.isNaN(id) || Number.isNaN(idc)) {
+      return res.status(400).json({ error: 'Identificador inválido' })
+    }
+
+    const motivoCrudo = req.body?.motivo
+    if (motivoCrudo !== undefined && motivoCrudo !== null && typeof motivoCrudo !== 'string') {
+      return res.status(400).json({ error: 'El motivo no es válido', campo: 'motivo' })
+    }
+    const motivo = String(motivoCrudo ?? '').trim()
+    if (motivo.length < 10 || motivo.length > 500) {
+      return res.status(400).json({
+        error: 'El motivo de la corrección debe tener entre 10 y 500 caracteres',
+        campo: 'motivo',
+      })
+    }
+
+    const registrarAbono = req.body?.registrar_abono === true
+    let monto = null
+    if (registrarAbono) {
+      const crudo = Number(req.body?.monto)
+      if (!Number.isFinite(crudo) || crudo <= 0) {
+        return res.status(400).json({
+          error: 'Indica el monto recibido (mayor que 0)',
+          campo: 'monto',
+        })
+      }
+      if (crudo > 999999999) {
+        return res.status(400).json({
+          error: 'El monto excede el máximo permitido (999999999)',
+          campo: 'monto',
+        })
+      }
+      monto = Math.round(crudo * 100) / 100
+    }
+
+    const client = await pool.connect()
+    let comprobanteRevisado = null
+    try {
+      await client.query('BEGIN')
+
+      const { rows } = await client.query(
+        `SELECT id_pedido, estado, total, estado_pago, metodo_pago
+           FROM pedido
+          WHERE id_pedido = $1
+          FOR UPDATE`,
+        [id]
+      )
+      const pedido = rows[0]
+
+      if (!pedido) {
+        throw new ErrorHttp(404, 'Pedido no encontrado')
+      }
+      if (pedido.estado === ESTADO_CANCELADO) {
+        throw new ErrorHttp(409, 'El pedido está cancelado')
+      }
+      if (pedido.estado === ESTADO_ENTREGADO) {
+        throw new ErrorHttp(409, 'El pedido ya fue entregado')
+      }
+
+      const comprobante = await leerParaRevision(id, idc, client)
+      if (!comprobante) {
+        throw new ErrorHttp(404, 'Comprobante no encontrado')
+      }
+      if (comprobante.estado !== 'Pendiente') {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+      if (comprobante.id_venta) {
+        throw new ErrorHttp(409, 'La solicitud de corrección no aplica a comprobantes de ventas adicionales')
+      }
+
+      // Pedido cerrado: ya avanzó y está pagado por completo.
+      const saldo = await saldoPendiente(client, id)
+      const abonado = Number(pedido.total) - saldo
+      if (pedido.estado !== ESTADO_INICIAL && abonado >= Number(pedido.total)) {
+        throw new ErrorHttp(409, 'El pedido está cerrado: ya avanzó y su pago está completo')
+      }
+
+      if (registrarAbono) {
+        // Misma regla que aprobar-parcial: lo que falta para el requerido,
+        // nunca por encima del saldo real del pedido.
+        const falta = Math.max(
+          0,
+          Math.min(montoRequerido(pedido.metodo_pago, pedido.total) - abonado, saldo)
+        )
+        if (falta <= 0) {
+          throw new ErrorHttp(409, 'El pedido ya cubre el monto requerido: no hace falta registrar un abono')
+        }
+        if (monto >= falta) {
+          throw new ErrorHttp(
+            400,
+            'El monto debe ser menor a lo que falta. Si el pago cubre lo que falta, usa "Aprobar".',
+            'monto'
+          )
+        }
+      }
+
+      comprobanteRevisado = await marcarCorreccion(
+        id, idc, req.usuario.id, motivo, monto, client
+      )
+      if (!comprobanteRevisado) {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+
+      if (registrarAbono) {
+        await registrar(client, {
+          idPedido: id,
+          registradoPor: req.usuario.id,
+          monto,
+          metodo: pedido.metodo_pago || 'Transferencia',
+          observacion: `Abono registrado al solicitar corrección del comprobante: ${motivo}`.slice(0, 500),
+          idComprobante: idc,
+          claveIdempotencia: `comprobante:${idc}`,
+        })
+      }
+
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      if (error.status) {
+        const detalle = error.campo ? { error: error.message, campo: error.campo } : { error: error.message }
+        return res.status(error.status).json(detalle)
+      }
+      console.error('Error en POST /api/pedidos/:id/comprobantes/:idc/solicitar-correccion:', error.message)
+      return res.status(500).json({ error: 'No se pudo solicitar la corrección del comprobante' })
+    } finally {
+      client.release()
+    }
+
+    // La decisión ya está guardada: un fallo del correo solo se informa.
+    let correoEnviado = false
+    try {
+      correoEnviado = await notificarDecisionComprobante({
+        tipo: 'pago_correccion',
+        idPedido: id,
+        idComprobante: idc,
+        motivo,
+        montoAbonado: monto,
+      })
+    } catch (error) {
+      console.error('Error al registrar la notificación de corrección solicitada:', error.message)
+    }
+
+    try {
+      const actualizado = await obtenerPedidoPorId(id)
+      const comprobanteActualizado = await leerComprobantes(id, { idComprobante: idc })
+      return res.json({
+        ...actualizado,
+        comprobante: comprobanteActualizado,
+        abono_registrado: registrarAbono,
+        monto_abonado: monto,
+        correo_enviado: correoEnviado,
+      })
+    } catch (error) {
+      console.error('Error al cargar el pedido tras solicitar la corrección:', error.message)
+      return res.json({
+        id,
+        comprobante: comprobanteRevisado,
+        abono_registrado: registrarAbono,
+        monto_abonado: monto,
         correo_enviado: correoEnviado,
       })
     }
@@ -1089,6 +1809,7 @@ router.post(
 
     const client = await pool.connect()
     let comprobanteRevisado = null
+    let esComprobanteDeVenta = false
     try {
       await client.query('BEGIN')
 
@@ -1116,15 +1837,21 @@ router.post(
         throw new ErrorHttp(409, 'El comprobante ya fue revisado')
       }
 
+      esComprobanteDeVenta = Boolean(comprobante.id_venta)
+
       comprobanteRevisado = await marcarRechazado(id, idc, req.usuario.id, motivo, client)
       if (!comprobanteRevisado) {
         throw new ErrorHttp(409, 'El comprobante ya fue revisado')
       }
 
-      await client.query(
-        'UPDATE pedido SET estado_pago = $1 WHERE id_pedido = $2',
-        [ESTADO_PAGO_RECHAZADO, id]
-      )
+      // Rechazar el comprobante de una venta adicional solo cambia el estado
+      // del comprobante; el pedido no se toca.
+      if (!esComprobanteDeVenta) {
+        await client.query(
+          'UPDATE pedido SET estado_pago = $1 WHERE id_pedido = $2',
+          [ESTADO_PAGO_RECHAZADO, id]
+        )
+      }
 
       await client.query('COMMIT')
     } catch (error) {
@@ -1140,12 +1867,14 @@ router.post(
 
     let correoEnviado = false
     try {
-      correoEnviado = await notificarDecisionComprobante({
-        tipo: 'pago_rechazado',
-        idPedido: id,
-        idComprobante: idc,
-        motivo,
-      })
+      if (!esComprobanteDeVenta) {
+        correoEnviado = await notificarDecisionComprobante({
+          tipo: 'pago_rechazado',
+          idPedido: id,
+          idComprobante: idc,
+          motivo,
+        })
+      }
     } catch (error) {
       console.error('Error al registrar la notificación de pago rechazado:', error.message)
     }
@@ -1176,9 +1905,15 @@ router.get(
     const id = Number.parseInt(req.params.id, 10)
 
     try {
-      const historial = await leerComprobantes(id)
+      // Sin id_venta: historial del pedido. Con ?id_venta: el de esa venta
+      // adicional del pedido.
+      const idVenta = leerIdVentaOpcional(req)
+      const historial = await leerComprobantes(id, { idVenta: idVenta ?? null })
       res.json(historial)
     } catch (error) {
+      if (error.status) {
+        return res.status(error.status).json({ error: error.message })
+      }
       console.error('Error en GET /api/pedidos/:id/comprobantes:', error.message)
       res.status(500).json({ error: 'No se pudo cargar el historial de comprobantes' })
     }
@@ -1229,7 +1964,8 @@ router.get('/mis', soloRoles('Cliente'), async (req, res) => {
     )
     const conItems = await adjuntarItems(rows)
     const conPagos = await adjuntarPagos(conItems)
-    res.json(conPagos.map(sinDatosDocumento))
+    const conAdicionales = await adjuntarVentasAdicionales(conPagos)
+    res.json(conAdicionales.map(sinDatosDocumento))
   } catch (error) {
     console.error('Error en GET /api/pedidos/mis:', error.message)
     res.status(500).json({ error: 'No se pudieron cargar tus pedidos' })
@@ -1239,19 +1975,36 @@ router.get('/mis', soloRoles('Cliente'), async (req, res) => {
 // GET / -> lista de pedidos (requiere Pedidos:Consultar)
 router.get('/', requierePrivilegio('Pedidos', 'Consultar'), async (req, res) => {
   try {
-    const { rows } = await pool.query(`${SELECT_PEDIDO} ORDER BY p.id_pedido DESC`)
-    let filtradas = rows
-    if (req.query.con_saldo === '1' || req.query.con_saldo === 'true') {
-      filtradas = filtradas.filter((pedido) => Number(pedido.saldo_pendiente) > 0)
+    const todos = req.query.todos === '1'
+    const { pagina, limite, offset } = leerParametrosPaginacion(req, {
+      limitePorDefecto: todos ? 1000 : 6,
+      limiteMaximo: todos ? 1000 : 50,
+    })
+    const valores = []
+    const condiciones = []
+    const busqueda = String(req.query.busqueda ?? req.query.q ?? '').trim()
+    if (busqueda) {
+      valores.push(`%${busqueda}%`)
+      condiciones.push(`(p.id_pedido::text ILIKE $${valores.length} OR (u.nombres || ' ' || u.apellidos) ILIKE $${valores.length} OR u.correo ILIKE $${valores.length})`)
     }
-    const conItems = await adjuntarItems(filtradas)
+    if (['1', 'true'].includes(String(req.query.con_saldo || '').toLowerCase())) {
+      condiciones.push(`(p.total - (SELECT COALESCE(SUM(monto), 0) FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL)) > 0`)
+    }
+    const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : ''
+    const from = `FROM pedido p JOIN usuario u ON u.id_usuario = p.id_usuario LEFT JOIN pedido_abonos pa ON pa.id_pedido = p.id_pedido ${where}`
+    const [{ rows }, conteo] = await Promise.all([
+      pool.query(`${SELECT_PEDIDO} ${where} ORDER BY p.id_pedido DESC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`, [...valores, limite, offset]),
+      pool.query(`SELECT COUNT(*)::int AS total ${from}`, valores),
+    ])
+    const conItems = await adjuntarItems(rows)
     const conPagos = await adjuntarPagos(conItems)
-    const enriquecidas = conPagos.map((pedido) => ({
+    const conAdicionales = await adjuntarVentasAdicionales(conPagos)
+    const enriquecidas = conAdicionales.map((pedido) => ({
       ...pedido,
       modalidad: pedido.es_contra_entrega ? 'Contra entrega' : 'Pago anticipado',
       estado_pago_etiqueta: traducirEstadoMonto(pedido.estado_monto),
     }))
-    res.json(enriquecidas)
+    res.json(todos ? enriquecidas : armarRespuestaPaginada(enriquecidas, conteo.rows[0]?.total, pagina, limite))
   } catch (error) {
     console.error('Error en GET /api/pedidos:', error.message)
     res.status(500).json({ error: 'No se pudieron cargar los pedidos' })
@@ -1263,7 +2016,37 @@ router.get('/', requierePrivilegio('Pedidos', 'Consultar'), async (req, res) => 
 
 router.get('/panel/clientes', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
   try {
-    const rows = await clientesPanelVenta()
+    const busqueda = String(req.query.q ?? '')
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+    if (busqueda.length < 2) return res.json([])
+    const { rows } = await pool.query(
+      `SELECT u.id_usuario AS id,
+              TRIM(u.nombres || ' ' || u.apellidos) AS nombre,
+              u.tipo_documento,
+              u.documento,
+              u.correo,
+              u.telefono,
+              u.direccion
+         FROM usuario u
+         JOIN rol r ON r.id_rol = u.id_rol
+        WHERE r.nombre = 'Cliente'
+          AND u.estado = TRUE
+          AND STRPOS(
+                TRANSLATE(
+                  LOWER(CONCAT_WS(' ', TRIM(u.nombres || ' ' || u.apellidos),
+                    u.tipo_documento, u.documento, u.correo)),
+                  'áéíóúüñ', 'aeiouun'
+                ),
+                $1
+              ) > 0
+        ORDER BY nombre, u.id_usuario
+        LIMIT 20`,
+      [busqueda]
+    )
     res.json(rows)
   } catch (error) {
     console.error('Error en GET /api/pedidos/panel/clientes:', error.message)
@@ -1274,12 +2057,103 @@ router.get('/panel/clientes', requierePrivilegio('Pedidos', 'Crear'), async (req
 router.get('/panel/productos', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
   try {
     const texto = String(req.query.q ?? '').trim()
-    if (texto.replace(/s+/g, '').length < 2) return res.json([])
+    if (texto.replace(/\s+/g, '').length < 2) return res.json([])
     const rows = await buscarProductosVenta(texto)
-    res.json(rows)
+    const nombres = Array.from(new Set(rows.map((r) => r.nombre).filter(Boolean)))
+    let tipoPorNombre = {}
+    if (nombres.length > 0) {
+      const { rows: categorias } = await pool.query(
+        `SELECT nombre, id_categoria, COALESCE(tipo_talla, '') AS tipo_talla
+           FROM categoria
+          WHERE nombre = ANY($1)`,
+        [nombres]
+      )
+      for (const c of categorias) {
+        tipoPorNombre[c.nombre] = {
+          id_categoria: c.id_categoria,
+          nombre: c.nombre,
+          tipo_talla: c.tipo_talla || 'ninguna',
+        }
+      }
+    }
+    const ids = rows.map((r) => r.id_producto ?? r.id)
+    let imagenesPorId = new Map()
+    if (ids.length) {
+      try {
+        const { rows: fotos } = await pool.query(
+          `SELECT p.id_producto,
+                  COALESCE(
+                    NULLIF(p.imagenes->>0, ''),
+                    (SELECT NULLIF(pv.imagen, '')
+                       FROM producto_variante pv
+                      WHERE pv.id_producto = p.id_producto
+                        AND NULLIF(pv.imagen, '') IS NOT NULL
+                      ORDER BY pv.id_variante
+                      LIMIT 1)
+                  ) AS imagen,
+                  p.imagenes_por_color
+             FROM producto p
+            WHERE p.id_producto = ANY($1::int[])`,
+          [ids]
+        )
+        imagenesPorId = new Map(fotos.map((foto) => [foto.id_producto, foto]))
+      } catch (error) {
+        console.warn('No se pudieron resolver las imágenes de productos:', error.message)
+      }
+    }
+    const respuesta = rows.map((r) => {
+      const idProducto = r.id_producto ?? r.id
+      const fotos = imagenesPorId.get(idProducto)
+      return {
+        ...r,
+        imagen: fotos?.imagen || null,
+        imagenes_por_color: fotos?.imagenes_por_color || {},
+        categoria: tipoPorNombre[r.nombre] || null,
+      }
+    })
+    res.json(respuesta)
   } catch (error) {
     console.error('Error en GET /api/pedidos/panel/productos:', error.message)
     res.status(500).json({ error: 'No se pudieron buscar los productos' })
+  }
+})
+
+// GET /panel/productos/:id/variantes -> todas las variantes del producto con
+// su stock y precio (para el frontend: filtrar tallas/colores dependientes).
+router.get('/panel/productos/:id/variantes', requierePrivilegio('Pedidos', 'Crear'), async (req, res) => {
+  const idProducto = Number.parseInt(req.params.id, 10)
+  if (Number.isNaN(idProducto) || idProducto <= 0) {
+    return res.status(400).json({ error: 'El id del producto no es válido' })
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT pv.id_variante,
+             pv.id_talla,
+             t.nombre AS talla,
+             pv.id_color,
+             c.nombre AS color,
+             pv.stock,
+             p.precio::float8 AS precio
+        FROM producto_variante pv
+        JOIN producto p
+          ON p.id_producto = pv.id_producto AND p.estado = TRUE
+        LEFT JOIN talla t ON t.id_talla = pv.id_talla
+        LEFT JOIN color c ON c.id_color = pv.id_color
+       WHERE pv.id_producto = $1
+       ORDER BY pv.id_variante`,
+      [idProducto]
+    )
+    res.json(rows.map((v) => ({
+      id_variante: v.id_variante,
+      talla: v.talla,
+      color: v.color,
+      stock: v.stock,
+      precio: v.precio,
+    })))
+  } catch (error) {
+    console.error('Error en GET /api/pedidos/panel/productos/:id/variantes:', error.message)
+    res.status(500).json({ error: 'No se pudieron cargar las variantes del producto' })
   }
 })
 
@@ -1427,6 +2301,9 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
               pa.monto::float8 AS monto,
               pa.referencia,
               pa.id_comprobante,
+              cp.estado AS estado_comprobante,
+              cp.monto_aprobado::float8 AS monto_aprobado_comprobante,
+              cp.nota_revision AS nota_revision_comprobante,
               pa.observacion,
               TRIM(ru.nombres || ' ' || ru.apellidos) AS usuario,
               (pe.total - SUM(pa.monto) OVER (
@@ -1437,7 +2314,9 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
          JOIN pedido pe ON pe.id_pedido = pa.id_pedido
          LEFT JOIN usuario uc ON uc.id_usuario = pe.id_usuario
          LEFT JOIN usuario ru ON ru.id_usuario = pa.registrado_por
+         LEFT JOIN comprobante_pago cp ON cp.id_comprobante = pa.id_comprobante
         WHERE pa.id_pedido = $1
+          AND pa.id_venta IS NULL
         ORDER BY pa.registrado_en DESC, pa.id_pago DESC`,
       [id]
     )
@@ -1468,7 +2347,7 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
       }
       const { rows: fallback } = await pool.query(
         `SELECT total::float8 AS total,
-                COALESCE((SELECT SUM(monto) FROM pago WHERE id_pedido = p.id_pedido), 0)::float8
+                COALESCE((SELECT SUM(monto) FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL), 0)::float8
                   AS total_abonado
            FROM pedido p
           WHERE p.id_pedido = $1`,
@@ -1488,7 +2367,23 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
       }
     }
 
-    res.json({ abonos, totales })
+    // Último comprobante del pedido si tiene corrección solicitada (con o
+    // sin abono), para mostrar la etiqueta y su motivo junto a los abonos.
+    const { rows: correccionRows } = await pool.query(
+      `SELECT id_comprobante AS id, nota_revision AS motivo,
+              monto_aprobado::float8 AS monto_abonado,
+              revisado_en AS fecha_revision
+         FROM (
+           SELECT * FROM comprobante_pago
+            WHERE id_pedido = $1 AND id_venta IS NULL
+            ORDER BY creado_en DESC, id_comprobante DESC
+            LIMIT 1
+         ) ultimo
+        WHERE estado = $2`,
+      [id, ESTADO_CORRECCION]
+    )
+
+    res.json({ abonos, totales, correccion: correccionRows[0] || null })
   } catch (error) {
     console.error('Error en GET /api/pedidos/:id/abonos:', error.message)
     res.status(500).json({ error: 'No se pudo cargar el historial de abonos' })
@@ -1523,7 +2418,7 @@ router.post('/:id/abonos', requierePrivilegio('Abonos', 'Crear'), async (req, re
     const monto = Math.round(crudo * 100) / 100
 
     const metodo = String(req.body?.metodo || '').trim()
-    if (!['Efectivo', 'Transferencia', 'Nequi', 'Bancolombia', 'QR'].includes(metodo)) {
+    if (!METODOS_PAGO_PERSONAL.includes(metodo)) {
       return res.status(400).json({
         error: 'El método del abono debe ser Efectivo, Transferencia, Nequi, Bancolombia o QR',
         campo: 'metodo',
@@ -1559,14 +2454,14 @@ router.post('/:id/abonos', requierePrivilegio('Abonos', 'Crear'), async (req, re
       if (clave) {
         const previo = await abonoPorClave(client, clave)
         if (previo) {
-          if (previo.id_pedido !== id) {
+          if (previo.id_pedido !== id || previo.id_venta !== null) {
             await client.query('ROLLBACK')
             return res.status(409).json({ error: 'La clave de idempotencia ya fue usada en otro pedido' })
           }
           const saldo = await saldoPendiente(client, id)
           const { rows: ventaRows } = await client.query(
             `SELECT estado_pago, TO_CHAR(fecha_pago, 'YYYY-MM-DD') AS fecha_pago
-               FROM venta WHERE id_pedido = $1`,
+               FROM venta WHERE id_pedido = $1 AND es_adicional = FALSE`,
             [id]
           )
           const { rows: estadoRows } = await client.query(
@@ -1677,19 +2572,14 @@ router.post('/panel', requierePrivilegio('Pedidos', 'Crear'), async (req, res) =
       return res.status(400).json({ error: "Modalidad inválida. Usa: Contra entrega o Pago anticipado", campo: 'modalidad' })
     }
 
-    let fecha = req.body?.fecha
-    if (fecha !== undefined && fecha !== null && String(fecha).trim() !== '') {
-      fecha = String(fecha).trim()
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-        return res.status(400).json({ error: 'La fecha debe tener formato YYYY-MM-DD', campo: 'fecha' })
-      }
-      const hoy = new Date().toISOString().slice(0, 10)
-      if (fecha > hoy) {
-        return res.status(400).json({ error: 'La fecha no puede ser futura', campo: 'fecha' })
-      }
-    } else {
-      fecha = null
-    }
+    // La fecha del pedido del panel siempre es la de hoy en Bogotá, calculada
+    // en el servidor. Se ignora cualquier fecha enviada por el cliente.
+    const fecha = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
 
     const cantidades = normalizarItems(req.body?.items)
     const entregaInput = req.body?.entrega || {}
@@ -1789,6 +2679,111 @@ router.post('/panel', requierePrivilegio('Pedidos', 'Crear'), async (req, res) =
     }
     console.error('Error en POST /api/pedidos/panel:', error.message)
     res.status(500).json({ error: 'No se pudo crear el pedido' })
+  } finally {
+    client.release()
+  }
+})
+
+// Endpoint retirado: los productos agregados a un pedido ya no modifican el
+// pedido; ahora forman una venta adicional enlazada.
+router.post('/:id/items', requierePrivilegio('Pedidos', 'Actualizar'), (req, res) => {
+  res.status(410).json({ error: 'Usa POST /api/pedidos/:id/ventas-adicionales' })
+})
+
+// POST /:id/ventas-adicionales -> crea una VENTA ADICIONAL enlazada a un
+// pedido Registrado (Pedidos:Actualizar). El pedido original NO cambia.
+// Body: { items: [{ id_variante, cantidad }], pago?: 'ninguno' | 'aprobado',
+//         metodo_pago?: string }
+// venta no tiene columna de clave de idempotencia: el frontend bloquea el
+// doble clic.
+router.post('/:id/ventas-adicionales', requierePrivilegio('Pedidos', 'Actualizar'), async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Identificador de pedido inválido' })
+  }
+
+  const client = await pool.connect()
+  try {
+    const cantidades = normalizarItems(req.body?.items)
+
+    const modoPago = String(req.body?.pago ?? '').trim() || 'ninguno'
+    if (!['ninguno', 'aprobado'].includes(modoPago)) {
+      throw new ErrorHttp(400, 'El pago debe ser "ninguno" o "aprobado"', 'pago')
+    }
+    let metodoPago = null
+    if (modoPago === 'aprobado') {
+      metodoPago = String(req.body?.metodo_pago || '').trim()
+      if (!METODOS_PAGO_PERSONAL.includes(metodoPago)) {
+        throw new ErrorHttp(
+          400,
+          `El método de pago debe ser ${METODOS_PAGO_PERSONAL.join(', ')}`,
+          'metodo_pago'
+        )
+      }
+    }
+
+    await client.query('BEGIN')
+
+    const { rows } = await client.query(
+      `SELECT p.id_pedido, p.estado, p.id_usuario, p.metodo_pago,
+              TRIM(u.nombres || ' ' || u.apellidos) AS nombre_cliente
+         FROM pedido p
+         JOIN usuario u ON u.id_usuario = p.id_usuario
+        WHERE p.id_pedido = $1
+        FOR UPDATE OF p`,
+      [id]
+    )
+    const pedido = rows[0]
+    if (!pedido) throw new ErrorHttp(404, 'Pedido no encontrado')
+    if (pedido.estado !== ESTADO_INICIAL) {
+      throw new ErrorHttp(409, 'Solo se pueden agregar productos a pedidos en estado Registrado')
+    }
+
+    const { ids, variantes } = await bloquearVariantesPedido(client, cantidades)
+    const venta = await crearVentaAdicionalTransaccion(client, {
+      pedido,
+      cantidades,
+      ids,
+      variantes,
+      idVendedor: req.usuario.id,
+    })
+
+    if (modoPago === 'aprobado') {
+      await registrar(client, {
+        idPedido: id,
+        idVenta: venta.id_venta,
+        registradoPor: req.usuario.id,
+        monto: venta.total,
+        metodo: metodoPago,
+        observacion: 'Pago de venta adicional',
+        claveIdempotencia: `venta-adicional:${venta.id_venta}`,
+      })
+    }
+
+    await client.query('COMMIT')
+
+    const actualizado = await obtenerPedidoPorId(id)
+    const adicional = (actualizado?.ventas_adicionales || []).find(
+      (v) => v.id_venta === venta.id_venta
+    )
+    res.status(201).json({
+      venta: {
+        id_venta: venta.id_venta,
+        codigo: adicional?.codigo ?? `V-${String(venta.id_venta).padStart(5, '0')}`,
+        total: adicional?.total ?? venta.total,
+        estado_pago: adicional?.estado_pago ?? (modoPago === 'aprobado' ? 'Pagada' : 'Pendiente'),
+        items: adicional?.items ?? [],
+      },
+      pedido: actualizado,
+    })
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {})
+    if (error.status) {
+      const detalle = error.campo ? { error: error.message, campo: error.campo } : { error: error.message }
+      return res.status(error.status).json(detalle)
+    }
+    console.error('Error en POST /api/pedidos/:id/ventas-adicionales:', error.message)
+    res.status(500).json({ error: 'No se pudo crear la venta adicional' })
   } finally {
     client.release()
   }

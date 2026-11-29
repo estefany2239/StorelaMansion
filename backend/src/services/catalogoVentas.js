@@ -12,19 +12,26 @@ export const buscarProductosVenta = async (texto) => {
             p.nombre,
             p.codigo,
             p.precio::float8 AS precio,
-            SUM(pv.stock)::int AS stock_total,
-            COUNT(*)::int AS variantes_disponibles
+            COALESCE(SUM(pv.stock), 0)::int AS stock_total,
+            (COUNT(pv.id_variante) FILTER (WHERE pv.stock > 0))::int AS variantes_disponibles
        FROM producto p
-       JOIN producto_variante pv
-         ON pv.id_producto = p.id_producto AND pv.stock > 0
+       LEFT JOIN producto_variante pv
+         ON pv.id_producto = p.id_producto
       WHERE p.estado = TRUE
         AND (
           STRPOS(${SIN_ESPACIOS_SQL('p.nombre')}, $1) > 0
           OR STRPOS(${SIN_ESPACIOS_SQL('p.codigo')}, $1) > 0
         )
       GROUP BY p.id_producto, p.nombre, p.codigo, p.precio
-      ORDER BY p.nombre
-      LIMIT 15`,
+      ORDER BY CASE
+                 WHEN LEFT(${SIN_ESPACIOS_SQL('p.nombre')}, LENGTH($1)) = $1
+                   OR LEFT(${SIN_ESPACIOS_SQL('p.codigo')}, LENGTH($1)) = $1 THEN 0
+                 ELSE 1
+               END,
+               p.nombre,
+               p.codigo,
+               p.id_producto
+      LIMIT 30`,
     [patron]
   )
   return rows

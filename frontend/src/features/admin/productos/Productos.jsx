@@ -11,13 +11,23 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
-  Shirt
+  Shirt,
+  Barcode,
+  LayoutGrid,
+  Users,
+  Ruler,
+  Palette,
+  Boxes,
+  Tag,
+  Package,
+  ImageOff
 } from "lucide-react";
 
 import "./Productos.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
@@ -34,6 +44,7 @@ import {
 } from "../../../shared/services/api";
 
 import { urlImagen } from "../../../shared/utils/imagenes";
+import AgregadorFotos from "./AgregadorFotos";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -80,8 +91,35 @@ const crearFormularioVacio = () => ({
   idVarianteGeneral: null,
   estado: "Activo",
   imagen: "",
+  imagenes: [],
+  imagenes_por_color: {},
   variantes: []
 });
+
+const normalizarFotosFormulario = (imagenes, imagen = "") => {
+  const fuente = Array.isArray(imagenes) && imagenes.length
+    ? imagenes
+    : (imagen ? [imagen] : []);
+  return [...new Set(fuente
+    .filter((foto) => typeof foto === "string")
+    .map((foto) => foto.trim())
+    .filter(Boolean))].slice(0, 6);
+};
+
+const normalizarClaveColor = (color) => String(color || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const normalizarGaleriasColor = (galerias) => {
+  let fuente = galerias;
+  if (typeof fuente === "string") {
+    try { fuente = JSON.parse(fuente); } catch { fuente = {}; }
+  }
+  if (!fuente || typeof fuente !== "object" || Array.isArray(fuente)) return {};
+  return Object.fromEntries(Object.entries(fuente).flatMap(([color, fotos]) => {
+    const nombre = String(color || "").trim();
+    const lista = normalizarFotosFormulario(fotos);
+    return nombre && lista.length ? [[nombre, lista]] : [];
+  }));
+};
 
 export default function Productos({ user }) {
   // =====================================================
@@ -159,8 +197,51 @@ export default function Productos({ user }) {
 
   const [guardando, setGuardando] = useState(false);
 
-  const [errorVistaPreviaImagen, setErrorVistaPreviaImagen] =
-    useState(false);
+  const [subidasFotosEnCurso, setSubidasFotosEnCurso] = useState({});
+  const [coloresFotosConocidos, setColoresFotosConocidos] = useState([]);
+
+  const coloresVariantesActuales = [...new Map((formulario.variantes || [])
+    .map((variante) => String(variante.color || "").trim())
+    .filter(Boolean)
+    .map((color) => [normalizarClaveColor(color), color])).values()];
+  const coloresVariantesClave = JSON.stringify(coloresVariantesActuales);
+  useEffect(() => {
+    setColoresFotosConocidos((actuales) => [...new Map([...actuales, ...coloresVariantesActuales]
+      .map((color) => [normalizarClaveColor(color), color])).values()]);
+  }, [coloresVariantesClave]);
+
+  const coloresGaleriasRender = [...new Map([
+    ...coloresFotosConocidos,
+    ...Object.keys(formulario.imagenes_por_color || {}),
+    ...coloresVariantesActuales,
+  ].filter(Boolean).map((color) => [normalizarClaveColor(color), color])).values()];
+  const fotosPorColor = (color) => {
+    const entrada = Object.entries(formulario.imagenes_por_color || {})
+      .find(([nombre]) => normalizarClaveColor(nombre) === normalizarClaveColor(color));
+    return entrada?.[1] || [];
+  };
+  const cambiarFotosPorColor = (color, fotos) => {
+    setFormulario((actual) => {
+      const imagenes_por_color = { ...(actual.imagenes_por_color || {}) };
+      const clave = color.trim();
+      const claveExistente = Object.keys(imagenes_por_color)
+        .find((nombre) => nombre !== clave && normalizarClaveColor(nombre) === normalizarClaveColor(color));
+      if (claveExistente) delete imagenes_por_color[claveExistente];
+      const lista = normalizarFotosFormulario(fotos);
+      if (lista.length) imagenes_por_color[clave] = lista;
+      else delete imagenes_por_color[clave];
+      return { ...actual, imagenes_por_color };
+    });
+  };
+  const informarSubidaFotos = (clave, activa) => {
+    setSubidasFotosEnCurso((actual) => {
+      const siguiente = { ...actual };
+      if (activa) siguiente[clave] = true;
+      else delete siguiente[clave];
+      return siguiente;
+    });
+  };
+  const haySubidasFotosEnCurso = Object.values(subidasFotosEnCurso).some(Boolean);
 
   const REGLAS_PRODUCTO = {
     nombre: (valor) => {
@@ -348,7 +429,8 @@ export default function Productos({ user }) {
     setPendienteCategoria(null);
     limpiarValidacion();
     setModoEdicion(false);
-    setErrorVistaPreviaImagen(false);
+    setColoresFotosConocidos([]);
+    setSubidasFotosEnCurso({});
     setMostrarModal(true);
   };
 
@@ -372,6 +454,7 @@ export default function Productos({ user }) {
   };
 
   const cargarProductoEnFormulario = (datos) => {
+    const imagenes = normalizarFotosFormulario(datos.imagenes, datos.imagen);
     const variantes = (datos.variantes || []).map(
       (variante, indice) => ({
         clave: variante.id_variante
@@ -409,7 +492,9 @@ export default function Productos({ user }) {
       stock: tipo === "ninguna" ? Number(primeraVariante?.stock) || 0 : 0,
       idVarianteGeneral: tipo === "ninguna" ? (primeraVariante?.id_variante ?? null) : null,
       estado: datos.estado || "Activo",
-      imagen: datos.imagen || "",
+      imagen: imagenes[0] || "",
+      imagenes,
+      imagenes_por_color: normalizarGaleriasColor(datos.imagenes_por_color),
       variantes: variantesCargadas
     });
 
@@ -418,7 +503,8 @@ export default function Productos({ user }) {
     setErroresVariantes({});
     setErrorTallasGeneral("");
     setSeccionTallasAbierta(true);
-    setErrorVistaPreviaImagen(false);
+    setColoresFotosConocidos([]);
+    setSubidasFotosEnCurso({});
   };
 
   const abrirEditar = async (producto) => {
@@ -539,13 +625,8 @@ export default function Productos({ user }) {
     const siguiente = { ...formulario, [campo]: valor };
 
     setFormulario(siguiente);
-    if (campo === "imagen") setErrorVistaPreviaImagen(false);
     revisarCampo(campo, valor, siguiente);
   };
-
-  // =====================================================
-  // VALIDAR VARIANTES
-  // =====================================================
 
   const validarVariantes = () => {
     if (formulario.variantes.length === 0) {
@@ -559,17 +640,19 @@ export default function Productos({ user }) {
     }
 
     const nuevosErrores = {};
-    const tallasVistas = new Set();
+    const combinacionesVistas = new Set();
 
     formulario.variantes.forEach((variante) => {
       const talla = String(variante.talla || "").trim();
+      const colorNormalizado = String(variante.color || "").trim().toLowerCase();
+      const combinacion = `${talla.toUpperCase()}|${colorNormalizado}`;
       let errorTalla = "";
 
       if (tipoTallaActual !== "ninguna") {
         if (!talla) {
           errorTalla = "Selecciona una talla.";
-        } else if (tallasVistas.has(talla)) {
-          errorTalla = "Esta talla ya está agregada.";
+        } else if (combinacionesVistas.has(combinacion)) {
+          errorTalla = "Esta talla ya está agregada en ese color.";
         } else if (
           tipoTallaActual === "numerica" &&
           !esTallaNumerica(talla)
@@ -584,7 +667,7 @@ export default function Productos({ user }) {
             "Esta categoría usa tallas de letra (XS, S, M, L, XL o XXL).";
         }
 
-        if (talla) tallasVistas.add(talla);
+        if (talla) combinacionesVistas.add(combinacion);
       }
 
       let errorStock = "";
@@ -664,7 +747,14 @@ export default function Productos({ user }) {
   };
 
   const construirPayload = () => {
-    const coloresUnicos = [...new Set((formulario.variantes || []).map((v) => String(v.color || "").trim()).filter(Boolean))];
+    const coloresUnicos = [...new Map((formulario.variantes || []).map((v) => String(v.color || "").trim()).filter(Boolean)
+      .map((color) => [normalizarClaveColor(color), color])).values()];
+    const galeriasNormalizadas = new Map(Object.entries(formulario.imagenes_por_color || {})
+      .map(([color, fotos]) => [normalizarClaveColor(color), normalizarFotosFormulario(fotos)]));
+    const imagenes_por_color = Object.fromEntries(coloresUnicos.flatMap((color) => {
+      const fotos = galeriasNormalizadas.get(normalizarClaveColor(color)) || [];
+      return fotos.length ? [[color, fotos]] : [];
+    }));
     const datos = {
       nombre: formulario.nombre.trim(),
       categoria: formulario.categoria,
@@ -673,7 +763,9 @@ export default function Productos({ user }) {
       colores: coloresUnicos,
       precio: Number(formulario.precio),
       estado: formulario.estado,
-      imagen: formulario.imagen.trim()
+      imagen: formulario.imagenes[0] || "",
+      imagenes: formulario.imagenes,
+      imagenes_por_color
     };
 
     if (tipoTallaActual === "ninguna") {
@@ -1020,16 +1112,21 @@ export default function Productos({ user }) {
               <tr key={producto.id}>
 
                 <td>
-                  {urlImagen(producto.imagen) ? (
-                    <img
-                      className="producto-image"
-                      src={urlImagen(producto.imagen)}
-                      alt={producto.nombre}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="producto-image producto-image-empty"></div>
-                  )}
+                  <div className="producto-image-wrap">
+                    {urlImagen(producto.imagen) ? (
+                      <img
+                        className="producto-image"
+                        src={urlImagen(producto.imagen, { ancho: 200 })}
+                        alt={producto.nombre}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="producto-image producto-image-empty"></div>
+                    )}
+                    {Array.isArray(producto.imagenes) && producto.imagenes.length > 1 && (
+                      <span className="producto-image-count">+{producto.imagenes.length - 1}</span>
+                    )}
+                  </div>
                 </td>
 
                 <td>
@@ -1318,42 +1415,38 @@ export default function Productos({ user }) {
                 <div className="producto-form-group" />
               </div>
 
-              <div className="producto-form-group producto-imagen-group">
-                <label>IMAGEN</label>
-                <div className="producto-imagen-dropzone">
-                  <span className="producto-imagen-titulo">Copia aquí el enlace de la imagen</span>
-                  <span className="producto-imagen-ayuda">
-                    Pega el enlace o nombre del archivo de imagen (.jpg, .png, .webp).
-                  </span>
-                  <input
-                    type="text"
-                    className="producto-imagen-input"
-                    placeholder="https://..."
-                    title="Enlace de la imagen o nombre del archivo en src/assets/img"
-                    aria-label="Enlace o nombre del archivo de la imagen"
-                    value={formulario.imagen}
-                    disabled={guardando}
-                    onChange={(e) => cambiarCampo("imagen", e.target.value)}
-                  />
+              <div className="producto-fotos-sections">
+                <AgregadorFotos
+                  titulo="FOTOS DEL PRODUCTO"
+                  color="general"
+                  fotos={formulario.imagenes}
+                  onChange={(fotos) => setFormulario((actual) => ({ ...actual, imagenes: fotos, imagen: fotos[0] || "" }))}
+                  categoria={formulario.categoria}
+                  producto={formulario.nombre}
+                  disabled={guardando}
+                  galleryKey="general"
+                  onUploadingChange={informarSubidaFotos}
+                />
+                <div className="producto-fotos-por-color">
+                  <h4>FOTOS POR COLOR</h4>
+                  {coloresGaleriasRender.map((color) => (
+                    <AgregadorFotos
+                      key={normalizarClaveColor(color)}
+                      titulo={`Color: ${color}`}
+                      color={color}
+                      fotos={fotosPorColor(color)}
+                      onChange={(fotos) => cambiarFotosPorColor(color, fotos)}
+                      categoria={formulario.categoria}
+                      producto={formulario.nombre}
+                      disabled={guardando}
+                      visible={coloresVariantesActuales.some((actual) => normalizarClaveColor(actual) === normalizarClaveColor(color))}
+                      galleryKey={`color:${normalizarClaveColor(color)}`}
+                      onUploadingChange={informarSubidaFotos}
+                    />
+                  ))}
+                  {coloresVariantesActuales.length === 0 && <p className="producto-fotos-empty">Agrega variantes con color para organizar fotos por color.</p>}
                 </div>
-
-                {urlImagen(formulario.imagen) && (
-                  <img
-                    className="producto-imagen-preview"
-                    src={urlImagen(formulario.imagen)}
-                    alt="Vista previa de la imagen"
-                    onLoad={() => setErrorVistaPreviaImagen(false)}
-                    onError={() => setErrorVistaPreviaImagen(true)}
-                  />
-                )}
-
-                {errorVistaPreviaImagen && (
-                  <span className="producto-imagen-error">
-                    No se pudo cargar la imagen. Revisa el enlace o el nombre.
-                  </span>
-                )}
               </div>
-
               <div className="producto-tallas-card">
                 <button
                   type="button"
@@ -1554,7 +1647,7 @@ export default function Productos({ user }) {
                 type="button"
                 className="producto-cancel-button"
                 onClick={cerrarModal}
-                disabled={guardando}
+                disabled={guardando || haySubidasFotosEnCurso}
               >
                 Cancelar
               </button>
@@ -1563,7 +1656,7 @@ export default function Productos({ user }) {
                 type="button"
                 className="producto-create-button"
                 onClick={guardarProducto}
-                disabled={guardando}
+                disabled={guardando || haySubidasFotosEnCurso}
               >
                 {guardando
                   ? "Guardando..."
@@ -1599,236 +1692,201 @@ export default function Productos({ user }) {
 
       {mostrarDetalle &&
         productoSeleccionado && (
-          <div className="producto-modal-overlay">
+          <DetalleModal
+            titulo="Detalle del Producto"
+            onCerrar={cerrarDetalle}
+            pie={
+              <>
+                {/* Estado: mismo interruptor de siempre (si hay permiso) */}
+                {puedeCambiarEstado && (
+                  <button
+                    type="button"
+                    className={
+                      productoSeleccionado.estado === "Activo"
+                        ? "estado-toggle activo"
+                        : "estado-toggle inactivo"
+                    }
+                    onClick={() => {
+                      cambiarEstado(productoSeleccionado);
+                    }}
+                    title="Cambiar estado"
+                  >
+                    <span className="estado-toggle-circle"></span>
+                  </button>
+                )}
 
-            <div className="producto-modal">
-
-              <div className="producto-modal-header">
-
-                <h3>
-                  Detalle del Producto
-                </h3>
-
-                <button
-                  type="button"
-                  className="producto-modal-close"
-                  onClick={cerrarDetalle}
+                <span
+                  className={
+                    productoSeleccionado.estado === "Activo"
+                      ? "detalle-modal-estado activo"
+                      : "detalle-modal-estado inactivo"
+                  }
                 >
-                  <X size={21} />
-                </button>
+                  <span className="detalle-modal-estado-punto" aria-hidden="true" />
+                  Estado: {productoSeleccionado.estado}
+                </span>
+              </>
+            }
+          >
 
-              </div>
+            <div className="detalle-modal-top">
 
-              <div className="producto-modal-body">
-
-                <div className="producto-detail-top">
-
+              <div className="detalle-modal-foto">
+                {productoSeleccionado.imagen ? (
                   <img
-                    src={
-                      urlImagen(
-                        productoSeleccionado.imagen
-                      )
-                    }
-                    alt={
-                      productoSeleccionado.nombre
-                    }
+                    src={urlImagen(productoSeleccionado.imagen, { ancho: 1000 })}
+                    alt={productoSeleccionado.nombre}
                   />
-
-                  <div>
-
-                    <strong>
-                      {productoSeleccionado.nombre}
-                    </strong>
-
-                    <span>
-                      {productoSeleccionado.codigo || "—"}
-                    </span>
-
-                  </div>
-
-                </div>
-
-                <div className="producto-form-row">
-
-                  <div className="producto-info-group">
-
-                    <label>CATEGORÍA</label>
-
-                    <div className="producto-info-value">
-                      {productoSeleccionado.categoria}
-                    </div>
-
-                  </div>
-
-                  <div className="producto-info-group">
-
-                    <label>GÉNERO</label>
-
-                    <div className="producto-info-value">
-                      {productoSeleccionado.genero ||
-                        generoFijo(productoSeleccionado.categoria) ||
-                        "—"}
-                    </div>
-
-                  </div>
-
-                </div>
-
-                <div className="producto-info-group">
-                  <label>VARIANTES</label>
-
-                  {Array.isArray(productoSeleccionado.variantes) && productoSeleccionado.variantes.length > 0 ? (
-                    <div className="producto-detalle-variantes-scroll">
-                      <table className="producto-detalle-tabla">
-                        <thead>
-                          <tr>
-                            <th>TALLA</th>
-                            <th>COLOR</th>
-                            <th>STOCK</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {productoSeleccionado.variantes.map((variante) => {
-                            const colorObj = colores.find(
-                              (c) => (typeof c === "string" ? c : c?.nombre) === variante.color
-                            );
-                            const colorHex =
-                              typeof colorObj === "string" ? null : colorObj?.hex || null;
-
-                            return (
-                              <tr key={variante.id_variante ?? `${variante.talla || "sin-talla"}-${variante.color || "sin-color"}`}>
-                                <td>{variante.talla || "—"}</td>
-                                <td>
-                                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                    <span
-                                      aria-hidden="true"
-                                      style={{
-                                        width: "14px",
-                                        height: "14px",
-                                        borderRadius: "999px",
-                                        border: "1px solid #d1d5db",
-                                        background: colorHex || "#f3f4f6",
-                                        flex: "0 0 14px"
-                                      }}
-                                    />
-                                    <span>{variante.color || "—"}</span>
-                                  </div>
-                                </td>
-                                <td>{Number(variante.stock) || 0}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="producto-info-value">Sin variantes</div>
-                  )}
-                </div>
-
-                <div className="producto-form-row">
-
-                  <div className="producto-info-group">
-
-                    <label>
-                      PRECIO DE VENTA
-                    </label>
-
-                    <div className="producto-info-value">
-                      {formatearPrecio(
-                        productoSeleccionado.precio
-                      )}
-                    </div>
-
-                  </div>
-
-                  <div className="producto-info-group">
-
-                    <label>
-                      STOCK DISPONIBLE
-                    </label>
-
-                    <div className="producto-info-value">
-
-                      {productoSeleccionado.stock}
-
-                      {productoSeleccionado.stock <=
-                        STOCK_MINIMO && (
-                        <span className="producto-detail-warning">
-                          Stock mínimo
-                        </span>
-                      )}
-
-                    </div>
-
-                  </div>
-
-                </div>
-
-                {/* ESTADO EN DETALLE */}
-
-                <div className="producto-info-group">
-
-                  <label>ESTADO</label>
-
-                  <div className="producto-info-value">
-
-                    <div className="producto-estado-control">
-
-                      {puedeCambiarEstado && (
-                        <button
-                          type="button"
-                          className={
-                            productoSeleccionado.estado ===
-                            "Activo"
-                              ? "estado-toggle activo"
-                              : "estado-toggle inactivo"
-                          }
-                          onClick={() => {
-                            cambiarEstado(
-                              productoSeleccionado
-                            );
-                          }}
-                          title="Cambiar estado"
-                        >
-                          <span className="estado-toggle-circle"></span>
-                        </button>
-                      )}
-
-                      <span
-                        className={
-                          productoSeleccionado.estado ===
-                          "Activo"
-                            ? "estado-label activo"
-                            : "estado-label inactivo"
-                        }
-                      >
-                        {productoSeleccionado.estado.toUpperCase()}
-                      </span>
-
-                    </div>
-
-                  </div>
-
-                </div>
-
+                ) : (
+                  <ImageOff size={40} strokeWidth={1.5} aria-hidden="true" />
+                )}
               </div>
 
-              <div className="producto-modal-footer">
+              <div className="detalle-modal-resumen">
 
-                <button
-                  type="button"
-                  className="producto-cancel-button detail-cerrar-button"
-                  onClick={cerrarDetalle}
-                >
-                  Cerrar
-                </button>
+                <h4 className="detalle-modal-nombre">
+                  {productoSeleccionado.nombre}
+                </h4>
+
+                <span className="detalle-modal-codigo">
+                  <Barcode size={15} aria-hidden="true" />
+                  {productoSeleccionado.codigo || "—"}
+                </span>
+
+                <div className="detalle-modal-grid">
+
+                  <div className="detalle-modal-dato">
+                    <span className="detalle-modal-dato-icono">
+                      <LayoutGrid size={17} aria-hidden="true" />
+                    </span>
+                    <div className="detalle-modal-dato-texto">
+                      <span className="detalle-modal-dato-etiqueta">Categoría</span>
+                      <span className="detalle-modal-dato-valor">
+                        {productoSeleccionado.categoria || "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="detalle-modal-dato">
+                    <span className="detalle-modal-dato-icono">
+                      <Users size={17} aria-hidden="true" />
+                    </span>
+                    <div className="detalle-modal-dato-texto">
+                      <span className="detalle-modal-dato-etiqueta">Género</span>
+                      <span className="detalle-modal-dato-valor">
+                        {productoSeleccionado.genero ||
+                          generoFijo(productoSeleccionado.categoria) ||
+                          "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                </div>
 
               </div>
 
             </div>
 
-          </div>
+            <section className="detalle-modal-seccion">
+
+              <h4 className="detalle-modal-seccion-titulo">Variantes</h4>
+
+              {Array.isArray(productoSeleccionado.variantes) && productoSeleccionado.variantes.length > 0 ? (
+                <div className="detalle-modal-tabla-wrap">
+                  <table className="detalle-modal-tabla">
+                    <thead>
+                      <tr>
+                        <th>
+                          <span className="detalle-modal-th">
+                            <Ruler size={13} aria-hidden="true" /> TALLA
+                          </span>
+                        </th>
+                        <th>
+                          <span className="detalle-modal-th">
+                            <Palette size={13} aria-hidden="true" /> COLOR
+                          </span>
+                        </th>
+                        <th>
+                          <span className="detalle-modal-th">
+                            <Boxes size={13} aria-hidden="true" /> STOCK
+                          </span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {productoSeleccionado.variantes.map((variante) => {
+                        const colorObj = colores.find(
+                          (c) => (typeof c === "string" ? c : c?.nombre) === variante.color
+                        );
+                        const colorHex =
+                          typeof colorObj === "string" ? null : colorObj?.hex || null;
+                        const hexNormal = String(colorHex || "").trim().toLowerCase();
+                        const esClaro =
+                          !colorHex ||
+                          ["#fff", "#ffffff", "#fefefe", "#fafafa", "#f5f5f5"].includes(hexNormal) ||
+                          /blanco/i.test(variante.color || "");
+                        const stock = Number(variante.stock) || 0;
+
+                        return (
+                          <tr key={variante.id_variante ?? `${variante.talla || "sin-talla"}-${variante.color || "sin-color"}`}>
+                            <td>{variante.talla || "—"}</td>
+                            <td>
+                              <span className="detalle-modal-color">
+                                <span
+                                  aria-hidden="true"
+                                  className={`detalle-modal-color-punto${esClaro ? " claro" : ""}`}
+                                  style={{ background: colorHex || "#f3f4f6" }}
+                                />
+                                <span>{variante.color || "—"}</span>
+                              </span>
+                            </td>
+                            <td className={stock === 0 ? "detalle-modal-stock-cero" : undefined}>
+                              {stock}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="detalle-modal-vacio">Sin variantes</div>
+              )}
+
+            </section>
+
+            <div className="detalle-modal-grid">
+
+              <div className="detalle-modal-dato grande detalle-modal-tarjeta--destacada">
+                <span className="detalle-modal-dato-icono">
+                  <Tag size={20} aria-hidden="true" />
+                </span>
+                <div className="detalle-modal-dato-texto">
+                  <span className="detalle-modal-dato-etiqueta">Precio de venta</span>
+                  <span className="detalle-modal-dato-valor">
+                    {formatearPrecio(productoSeleccionado.precio)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="detalle-modal-dato grande detalle-modal-tarjeta--destacada">
+                <span className="detalle-modal-dato-icono">
+                  <Package size={20} aria-hidden="true" />
+                </span>
+                <div className="detalle-modal-dato-texto">
+                  <span className="detalle-modal-dato-etiqueta">Stock disponible</span>
+                  <span className="detalle-modal-dato-valor">
+                    {productoSeleccionado.stock}
+                    {productoSeleccionado.stock <= STOCK_MINIMO && (
+                      <span className="detalle-modal-aviso">Stock mínimo</span>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+          </DetalleModal>
         )}
 
         {productoEliminar && (

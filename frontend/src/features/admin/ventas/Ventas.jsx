@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 
 import {
   Plus,
@@ -13,7 +13,18 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  DollarSign
+  DollarSign,
+  Receipt,
+  Link2,
+  Hash,
+  ClipboardList,
+  User as UserIcon,
+  CalendarDays,
+  CalendarCheck,
+  CreditCard,
+  BadgeCheck,
+  Store,
+  Wallet
 } from "lucide-react";
 
 import "./Ventas.css";
@@ -21,8 +32,16 @@ import { construirComprobantePdf } from "./comprobanteVentaPdf";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal, {
+  DetalleColor,
+  DetalleDato,
+  DetalleEstado,
+  DetalleMiniatura,
+  DetalleSeccion
+} from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
+import usePaginacionBackend from "../hooks/usePaginacionBackend";
 
 import { tienePermiso } from "../utils/permisos";
 
@@ -43,7 +62,6 @@ import {
   crearVenta
 } from "../../../shared/services/api";
 
-const REGISTROS_POR_PAGINA = 6;
 
 const METODOS_PAGO = ["Efectivo", "Transferencia"];
 
@@ -110,6 +128,7 @@ const mapearVentaBackend = (venta) => {
     idVenta: venta.id,
     idPedido: venta.id_pedido ?? null,
     numeroPedido: venta.numero_pedido ?? venta.id_pedido ?? null,
+    esAdicional: Boolean(venta.es_adicional),
     cliente: venta.cliente || "—",
     clienteNombre: venta.cliente_nombre || venta.cliente || "—",
     clienteCorreo: venta.cliente_correo || "",
@@ -201,8 +220,12 @@ export default function Ventas({ user }) {
   const [errorResumen, setErrorResumen] = useState("");
   const [sinPermisos, setSinPermisos] = useState(false);
 
-  const [busqueda, setBusqueda] = useState("");
-  const [paginaActual, setPaginaActual] = useState(1);
+  const cargarPaginaVentas = useCallback(
+    ({ pagina, limite, busqueda }) => obtenerVentas({ pagina, limite, busqueda }),
+    []
+  );
+  const listaVentas = usePaginacionBackend(cargarPaginaVentas, {}, { limite: 6 });
+  const { busqueda, setBusqueda, pagina, setPagina } = listaVentas;
 
   const [mostrarModal, setMostrarModal] = useState(false);
   const [mostrarDetalle, setMostrarDetalle] = useState(false);
@@ -247,21 +270,7 @@ export default function Ventas({ user }) {
   const { toast, mostrarToast } = useToast();
 
   const cargarVentas = async () => {
-    setCargandoVentas(true);
-
-    try {
-      const respuesta = await obtenerVentas();
-      setVentas((respuesta || []).map(mapearVentaBackend));
-      setErrorVentas("");
-      setSinPermisos(false);
-    } catch (error) {
-      setErrorVentas(
-        mensajeErrorVenta(error, "No se pudieron cargar las ventas")
-      );
-      if (error?.status === 403) setSinPermisos(true);
-    } finally {
-      setCargandoVentas(false);
-    }
+    await listaVentas.recargar();
   };
 
   const cargarResumen = async () => {
@@ -294,7 +303,7 @@ export default function Ventas({ user }) {
 
       if (resultadoVentas.status === "fulfilled") {
         setVentas(
-          (resultadoVentas.value || []).map(mapearVentaBackend)
+          (resultadoVentas.value?.datos || []).map(mapearVentaBackend)
         );
         setErrorVentas("");
       } else {
@@ -342,38 +351,14 @@ export default function Ventas({ user }) {
     await Promise.all([cargarVentas(), cargarResumen()]);
   };
 
-  const ventasFiltradas = useMemo(() => {
-    const texto = busqueda.toLowerCase().trim();
+  useEffect(() => {
+    setVentas((listaVentas.datos || []).map(mapearVentaBackend));
+    setCargandoVentas(listaVentas.cargando);
+    setErrorVentas(listaVentas.error?.message || "");
+  }, [listaVentas.datos, listaVentas.cargando, listaVentas.error]);
 
-    if (!texto) return ventas;
-
-    return ventas.filter((venta) => {
-      const contenido = [
-        venta.id,
-        venta.cliente,
-        venta.metodoPago,
-        venta.origen,
-        venta.estadoPago,
-        ...venta.productos.map((producto) => producto.nombre)
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return contenido.includes(texto);
-    });
-  }, [ventas, busqueda]);
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(ventasFiltradas.length / REGISTROS_POR_PAGINA)
-  );
-
-  const paginaSegura = Math.min(paginaActual, totalPaginas);
-  const inicio = (paginaSegura - 1) * REGISTROS_POR_PAGINA;
-  const ventasPaginadas = ventasFiltradas.slice(
-    inicio,
-    inicio + REGISTROS_POR_PAGINA
-  );
+  const ventasFiltradas = ventas;
+  const ventasPaginadas = ventas;
 
   const reiniciarSelector = () => {
     solicitudSelectorRef.current += 1;
@@ -830,7 +815,6 @@ export default function Ventas({ user }) {
       notificarInventarioActualizado();
       await Promise.all([recargarDatos(), cargarCatalogosVenta()]);
       setBusqueda("");
-      setPaginaActual(1);
     } catch (error) {
       mostrarToast(
         mensajeErrorVenta(error, "No se pudo registrar la venta"),
@@ -1007,7 +991,6 @@ export default function Ventas({ user }) {
                 value={busqueda}
                 onChange={(e) => {
                   setBusqueda(e.target.value);
-                  setPaginaActual(1);
                 }}
               />
             </div>
@@ -1087,6 +1070,9 @@ export default function Ventas({ user }) {
                   <tr key={venta.id}>
                     <td>
                       <strong className="venta-id">{venta.id}</strong>
+                      {venta.esAdicional && (
+                        <span className="venta-adicional-tag">Adicional</span>
+                      )}
                       {venta.estado === "Anulada" && (
                         <span className="venta-anulada-tag">Anulada</span>
                       )}
@@ -1231,9 +1217,9 @@ export default function Ventas({ user }) {
             </table>
 
             <Pagination
-              currentPage={paginaSegura}
-              totalPages={totalPaginas}
-              onPageChange={setPaginaActual}
+              currentPage={pagina}
+              totalPages={listaVentas.paginacion.totalPaginas}
+              onPageChange={setPagina}
             />
           </div>
         </>
@@ -1917,164 +1903,127 @@ export default function Ventas({ user }) {
       )}
 
       {mostrarDetalle && ventaSeleccionada && (
-        <div className="venta-modal-overlay">
-          <div className="venta-modal">
-            <div className="venta-modal-header">
-              <h3>Detalle de venta</h3>
-
-              <button
-                type="button"
-                className="venta-modal-close"
-                onClick={cerrarDetalle}
-              >
-                <X size={21} />
-              </button>
+        <DetalleModal
+          titulo="Detalle de venta"
+          onCerrar={cerrarDetalle}
+          ancho="lg"
+          pie={
+            <DetalleEstado
+              etiqueta="Estado de pago"
+              estado={ventaSeleccionada.estadoPago}
+            />
+          }
+        >
+          <div className="detalle-modal-top sin-foto">
+            <div className="detalle-modal-avatar" aria-hidden="true">
+              <Receipt size={30} />
             </div>
-
-            <div className="venta-modal-body">
-              <div className="venta-form-row">
-                <div className="venta-info-group">
-                  <label>NÚMERO DE VENTA</label>
-                  <div className="venta-info-value">
-                    {ventaSeleccionada.id}
-                  </div>
-                </div>
-
-                <div className="venta-info-group">
-                  <label>PEDIDO RELACIONADO</label>
-                  <div className="venta-info-value">
-                    {ventaSeleccionada.idPedido
-                      ? `#${ventaSeleccionada.idPedido}`
-                      : "—"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="venta-form-row">
-                <div className="venta-info-group">
-                  <label>CLIENTE</label>
-                  <div className="venta-info-value">
-                    {ventaSeleccionada.cliente}
-                  </div>
-                </div>
-
-                <div className="venta-info-group">
-                  <label>FECHA DE REGISTRO</label>
-                  <div className="venta-info-value">
-                    {formatearFecha(ventaSeleccionada.fecha)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="venta-form-row">
-                <div className="venta-info-group">
-                  <label>MÉTODO DE PAGO</label>
-                  <div className="venta-info-value">
-                    {ventaSeleccionada.metodoPago}
-                  </div>
-                </div>
-
-                <div className="venta-info-group">
-                  <label>ESTADO DE PAGO</label>
-                  <div className="venta-info-value venta-info-badge">
-                    <span
-                      className={
-                        ventaSeleccionada.estadoPago === "Pagada"
-                          ? "venta-pago-badge pagada"
-                          : "venta-pago-badge pendiente"
-                      }
-                    >
-                      {ventaSeleccionada.estadoPago}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="venta-form-row">
-                <div className="venta-info-group">
-                  <label>ORIGEN</label>
-                  <div className="venta-info-value">
-                    {ventaSeleccionada.origen}
-                  </div>
-                </div>
-
-                <div className="venta-info-group">
-                  <label>FECHA DE PAGO</label>
-                  <div className="venta-info-value">
-                    {ventaSeleccionada.fechaPago
-                      ? formatearFecha(ventaSeleccionada.fechaPago)
-                      : "—"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="venta-products">
-                <label>DETALLE DE PRODUCTOS</label>
-
-                <div className="venta-products-list">
-                  {ventaSeleccionada.productos.length > 0 ? (
-                    ventaSeleccionada.productos.map((producto, index) => (
-                      <div className="venta-product" key={index}>
-                        <div>
-                          <strong>{producto.nombre}</strong>
-                          <span>
-                            {[
-                              producto.talla
-                                ? `Talla: ${producto.talla}`
-                                : "",
-                              `Color: ${producto.color}`
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                          <span>
-                            Cantidad: {producto.cantidad} · Precio unitario:{" "}
-                            {formatearPrecio(producto.precio)}
-                          </span>
-                        </div>
-
-                        <strong className="venta-product-subtotal">
-                          {formatearPrecio(
-                            producto.subtotal ||
-                              producto.precio * producto.cantidad
-                          )}
-                        </strong>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="venta-no-products">
-                      No hay productos registrados.
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="venta-total-box">
-                <span>TOTAL</span>
-                <strong>
-                  {formatearPrecio(ventaSeleccionada.total)}
-                </strong>
-              </div>
-
-              {ventaSeleccionada.estado === "Anulada" && (
-                <div className="venta-closed-info">
-                  Esta venta se encuentra anulada. Solo está disponible para
-                  consulta y no puede ser modificada.
-                </div>
+            <div className="detalle-modal-resumen">
+              <h4 className="detalle-modal-nombre">Venta {ventaSeleccionada.id}</h4>
+              <p className="detalle-modal-sub">{ventaSeleccionada.cliente}</p>
+              {(ventaSeleccionada.esAdicional || ventaSeleccionada.idPedido) && (
+                <span className="detalle-modal-codigo">
+                  <Link2 size={14} aria-hidden="true" />
+                  Enlazada al pedido #{ventaSeleccionada.numeroPedido ?? ventaSeleccionada.idPedido}
+                </span>
               )}
             </div>
-
-            <div className="venta-modal-footer">
-              <button
-                type="button"
-                className="venta-cancel-button detail-cerrar-button"
-                onClick={cerrarDetalle}
-              >
-                Cerrar
-              </button>
-            </div>
           </div>
-        </div>
+
+          <div className="detalle-modal-grid">
+            <DetalleDato icono={Hash} etiqueta="Número de venta">
+              {ventaSeleccionada.id}
+            </DetalleDato>
+            <DetalleDato icono={ClipboardList} etiqueta="Pedido relacionado">
+              {ventaSeleccionada.idPedido ? `#${ventaSeleccionada.idPedido}` : "—"}
+            </DetalleDato>
+            <DetalleDato icono={UserIcon} etiqueta="Cliente">
+              {ventaSeleccionada.cliente}
+            </DetalleDato>
+            <DetalleDato icono={CalendarDays} etiqueta="Fecha de registro">
+              {formatearFecha(ventaSeleccionada.fecha)}
+            </DetalleDato>
+            <DetalleDato icono={CreditCard} etiqueta="Método de pago">
+              {ventaSeleccionada.metodoPago}
+            </DetalleDato>
+            <DetalleDato icono={BadgeCheck} etiqueta="Estado de pago">
+              <span
+                className={
+                  ventaSeleccionada.estadoPago === "Pagada"
+                    ? "venta-pago-badge pagada"
+                    : "venta-pago-badge pendiente"
+                }
+              >
+                {ventaSeleccionada.estadoPago}
+              </span>
+            </DetalleDato>
+            <DetalleDato icono={Store} etiqueta="Origen">
+              {ventaSeleccionada.origen}
+            </DetalleDato>
+            <DetalleDato icono={CalendarCheck} etiqueta="Fecha de pago">
+              {ventaSeleccionada.fechaPago
+                ? formatearFecha(ventaSeleccionada.fechaPago)
+                : "—"}
+            </DetalleDato>
+          </div>
+
+          <DetalleSeccion titulo="Detalle de productos">
+            {ventaSeleccionada.productos.length > 0 ? (
+              <div className="detalle-modal-tabla-wrap">
+                <table className="detalle-modal-tabla">
+                  <thead>
+                    <tr>
+                      <th>PRODUCTO</th>
+                      <th>COLOR</th>
+                      <th>TALLA</th>
+                      <th className="num">CANTIDAD</th>
+                      <th className="num">PRECIO UNITARIO</th>
+                      <th className="num">VALOR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ventaSeleccionada.productos.map((producto, index) => (
+                      <tr key={index}>
+                        <td>
+                          <span className="detalle-modal-producto">
+                            <DetalleMiniatura alt={producto.nombre} />
+                            <span className="detalle-modal-producto-nombre">
+                              {producto.nombre}
+                            </span>
+                          </span>
+                        </td>
+                        <td><DetalleColor nombre={producto.color} /></td>
+                        <td>{producto.talla || "—"}</td>
+                        <td className="num">{producto.cantidad}</td>
+                        <td className="num">{formatearPrecio(producto.precio)}</td>
+                        <td className="num">
+                          {formatearPrecio(
+                            producto.subtotal || producto.precio * producto.cantidad
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="detalle-modal-vacio">No hay productos registrados.</p>
+            )}
+          </DetalleSeccion>
+
+          <div className="detalle-modal-grid">
+            <DetalleDato icono={Wallet} etiqueta="Monto total" grande ancho destacada>
+              {formatearPrecio(ventaSeleccionada.total)}
+            </DetalleDato>
+          </div>
+
+          {ventaSeleccionada.estado === "Anulada" && (
+            <div className="detalle-modal-error">
+              Esta venta se encuentra anulada. Solo está disponible para
+              consulta y no puede ser modificada.
+            </div>
+          )}
+        </DetalleModal>
       )}
 
       <ConfirmDialog

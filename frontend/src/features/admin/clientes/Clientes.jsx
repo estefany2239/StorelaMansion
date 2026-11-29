@@ -7,13 +7,21 @@ import {
   MailPlus,
   Pencil,
   Trash2,
-  X
+  X,
+  Hash,
+  User,
+  Mail,
+  Phone,
+  CalendarDays,
+  MapPin,
+  ShoppingBag
 } from "lucide-react";
 
 import "./Clientes.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal, { DetalleDato, DetalleEstado, DetalleSeccion, tonoEstado } from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
@@ -1743,108 +1751,66 @@ if (modoEdicion) {
       {mostrarDetalle &&
         clienteSeleccionado && (
 
-        <div className="cliente-modal-overlay am-overlay">
+        <DetalleModal
+          titulo="Detalle del Cliente"
+          onCerrar={cerrarDetalle}
+          pie={<DetalleEstado estado={clienteSeleccionado.estado} />}
+        >
 
-          <div className="cliente-modal am-modal am-modal--lg">
-
-
-            <div className="cliente-modal-header am-header">
-
-              <h3>
-                Detalle del Cliente
-              </h3>
-
-
-              <button
-                type="button"
-                className="cliente-modal-close am-close"
-                onClick={cerrarDetalle}
-              >
-
-                <X size={21} />
-
-              </button>
-
+          <div className="detalle-modal-top sin-foto">
+            <div className="detalle-modal-avatar" aria-hidden="true">
+              {String(clienteSeleccionado.nombre || "?").charAt(0)}
             </div>
-
-
-            <div className="cliente-modal-body am-body">
-
-              <div className="am-summary-grid">
-                <div className="am-summary-row--3">
-                  <div className="am-summary-card">
-                    <span className="am-summary-label">Nombre completo</span>
-                    <strong className="am-summary-value">{clienteSeleccionado.nombre}</strong>
-                  </div>
-                  <div className="am-summary-card">
-                    <span className="am-summary-label">Correo electronico</span>
-                    <strong className="am-summary-value">{clienteSeleccionado.correo}</strong>
-                  </div>
-                  <div className="am-summary-card">
-                    <span className="am-summary-label">Estado</span>
-                    <span className="am-summary-value"><span className="am-badge">{clienteSeleccionado.estado}</span></span>
-                  </div>
-                </div>
+            <div className="detalle-modal-resumen">
+              <h4 className="detalle-modal-nombre">{clienteSeleccionado.nombre}</h4>
+              <p className="detalle-modal-sub">{clienteSeleccionado.correo}</p>
+              <div className="detalle-modal-chips">
+                <span className="detalle-modal-codigo">
+                  <Hash size={14} aria-hidden="true" />
+                  {clienteSeleccionado.id}
+                </span>
+                <span className={`detalle-modal-chip ${tonoEstado(clienteSeleccionado.estado)}`}>
+                  {clienteSeleccionado.estado}
+                </span>
               </div>
-
-              <div className="am-divider" />
-
-              <div className="am-data-grid">
-                <div className="am-data-col">
-                  <div className="am-data-pill">
-                    <span className="am-data-label">ID Cliente</span>
-                    <span className="am-data-value">{clienteSeleccionado.id}</span>
-                  </div>
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Telefono</span>
-                    <span className="am-data-value">{clienteSeleccionado.telefono}</span>
-                  </div>
-                </div>
-                <div className="am-data-col">
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Fecha de registro</span>
-                    <span className="am-data-value">{formatearFecha(clienteSeleccionado.fecha)}</span>
-                  </div>
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Direccion</span>
-                    <span className="am-data-value">{clienteSeleccionado.direccion}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="cliente-history">
-                <div className="cliente-history-header">
-                  <label>HISTORIAL DE PEDIDOS</label>
-                  <span>{clienteSeleccionado.pedidos} pedidos</span>
-                </div>
-                <div className="cliente-history-item">
-                  <div>
-                    <strong>Historial de compras</strong>
-                    <span>Consulta los pedidos realizados por este cliente.</span>
-                  </div>
-                </div>
-              </div>
-
             </div>
-
-            <div className="cliente-modal-footer am-footer">
-
-              <button
-                type="button"
-                className="cliente-cancel-button detail-cerrar-button am-btn-gold"
-                onClick={cerrarDetalle}
-              >
-
-                Cerrar
-
-              </button>
-
-            </div>
-
-
           </div>
 
-        </div>
+          <div className="detalle-modal-grid">
+            <DetalleDato icono={User} etiqueta="Nombre completo">
+              {clienteSeleccionado.nombre}
+            </DetalleDato>
+            <DetalleDato icono={Mail} etiqueta="Correo electrónico">
+              {clienteSeleccionado.correo}
+            </DetalleDato>
+            <DetalleDato icono={Hash} etiqueta="ID Cliente">
+              {clienteSeleccionado.id}
+            </DetalleDato>
+            <DetalleDato icono={Phone} etiqueta="Teléfono">
+              {clienteSeleccionado.telefono}
+            </DetalleDato>
+            <DetalleDato icono={CalendarDays} etiqueta="Fecha de registro">
+              {formatearFecha(clienteSeleccionado.fecha)}
+            </DetalleDato>
+            <DetalleDato icono={MapPin} etiqueta="Dirección">
+              {clienteSeleccionado.direccion}
+            </DetalleDato>
+          </div>
+
+          <DetalleSeccion
+            titulo="Historial de pedidos"
+            acciones={
+              <span className="detalle-modal-chip dorado">
+                {clienteSeleccionado.pedidos} pedidos
+              </span>
+            }
+          >
+            <DetalleDato icono={ShoppingBag} etiqueta="Historial de compras" ancho>
+              Consulta los pedidos realizados por este cliente.
+            </DetalleDato>
+          </DetalleSeccion>
+
+        </DetalleModal>
 
       )}
 

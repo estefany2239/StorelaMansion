@@ -139,9 +139,9 @@ export default function TurnstileWidget({ accion, onChange, reiniciar = 0 }) {
   const aviso = CLAVE_PUBLICA ? texto : AVISO_SIN_CLAVE;
 
   return (
-    <div className="auth-field auth-captcha">
-      <div className="auth-captcha__widget" ref={contenedor} />
-      {aviso && <div className="auth-field__error">{aviso}</div>}
+    <div className="auth-ui__campo auth-ui__captcha">
+      <div className="auth-ui__captcha-widget" ref={contenedor} />
+      {aviso && <div className="auth-ui__campo-error" role="alert">{aviso}</div>}
     </div>
   );
 }
