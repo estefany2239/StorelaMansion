@@ -13,6 +13,14 @@ class ErrorHttp extends Error {
 export const esContraEntrega = (metodo) =>
   String(metodo || '').trim().startsWith('Contra entrega')
 
+// Monto que debe quedar abonado para confirmar el pago del pedido (la misma
+// regla que ya usa la aprobación de comprobantes): Contra entrega exige el
+// primer abono del 50 % redondeado a pesos; los demás métodos, el total.
+export const montoRequerido = (metodo, total) =>
+  esContraEntrega(metodo)
+    ? Math.round(Number(total || 0) * 0.5)
+    : Number(total || 0)
+
 // Saldo REAL pendiente (total menos lo abonado). Solo cuenta los pagos del
 // pedido (id_venta IS NULL): los de ventas adicionales no. El llamador debe tener
 // bloqueado el pedido con FOR UPDATE en la misma transacción para que el

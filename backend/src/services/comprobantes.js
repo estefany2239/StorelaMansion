@@ -2,6 +2,9 @@ import { pool } from '../config/db.js'
 
 export const MAX_BYTES_COMPROBANTE = 2 * 1024 * 1024
 export const MAX_INTENTOS_COMPROBANTE = 3
+// Tope absoluto del número de intento (CHECK comprobante_pago_intento_check).
+// Los comprobantes 'Parcial' no consumen los 3 intentos, pero sí numeran.
+export const MAX_NUMERO_INTENTO = 10
 
 export const detectarTipoComprobante = (contenido) => {
   if (!Buffer.isBuffer(contenido) || contenido.length === 0) return null
@@ -70,6 +73,8 @@ const COLUMNAS_HISTORIAL = `
   c.nombre_original,
   c.estado,
   c.motivo_rechazo,
+  c.monto_aprobado::float8 AS monto_aprobado,
+  c.nota_revision,
   c.intento,
   c.creado_en AS fecha_carga,
   c.revisado_por AS revisor_id,
@@ -164,9 +169,11 @@ export async function resumen(idPedido, db = pool, { idVenta = null } = {}) {
   const porVenta = idVenta !== null && idVenta !== undefined
   const { rows } = await db.query(
     `SELECT COUNT(*)::int AS intentos,
+            COUNT(*) FILTER (WHERE estado NOT IN ('Parcial', 'Corrección solicitada'))::int AS intentos_contables,
             COALESCE(MAX(intento), 0)::int AS intento_maximo,
             COALESCE(BOOL_OR(estado = 'Pendiente'), FALSE) AS pendiente,
-            COALESCE(BOOL_OR(estado = 'Aprobado'), FALSE) AS aprobado
+            COALESCE(BOOL_OR(estado = 'Aprobado'), FALSE) AS aprobado,
+            (ARRAY_AGG(estado ORDER BY creado_en DESC, id_comprobante DESC))[1] AS ultimo_estado
        FROM comprobante_pago
       WHERE ${porVenta ? 'id_venta = $1' : 'id_pedido = $1 AND id_venta IS NULL'}`,
     [porVenta ? idVenta : idPedido]
@@ -175,10 +182,16 @@ export async function resumen(idPedido, db = pool, { idVenta = null } = {}) {
   const fila = rows[0]
   return {
     intentos: fila.intentos,
+    // Intentos que cuentan para el máximo de 3: un 'Parcial' fue un pago
+    // válido (incompleto) y una 'Corrección solicitada' pide expresamente un
+    // comprobante nuevo; ninguno es un intento fallido. El tope absoluto
+    // sigue siendo MAX_NUMERO_INTENTO.
+    intentos_contables: fila.intentos_contables,
     intento_maximo: fila.intento_maximo,
     siguiente_intento: fila.intento_maximo + 1,
     pendiente: fila.pendiente,
     aprobado: fila.aprobado,
+    ultimo_estado: fila.ultimo_estado || null,
   }
 }
 
@@ -238,6 +251,69 @@ export async function marcarRechazado(
       RETURNING id_comprobante AS id, id_pedido, id_venta, estado, motivo_rechazo,
                 revisado_por AS revisor_id, revisado_en AS fecha_revision`,
     [idPedido, idComprobante, revisadoPor, motivo]
+  )
+  return rows[0] || null
+}
+
+// Aprobación parcial: el pago recibido es válido pero no cubre lo requerido.
+// Guarda el monto aceptado y la nota del revisor; no es un rechazo.
+export async function marcarParcial(
+  idPedido,
+  idComprobante,
+  revisadoPor,
+  montoAprobado,
+  nota,
+  db = pool
+) {
+  const { rows } = await db.query(
+    `UPDATE comprobante_pago
+        SET estado = 'Parcial',
+            motivo_rechazo = NULL,
+            monto_aprobado = $4,
+            nota_revision = $5,
+            revisado_por = $3,
+            revisado_en = now()
+      WHERE id_pedido = $1
+        AND id_comprobante = $2
+        AND estado = 'Pendiente'
+        AND id_venta IS NULL
+      RETURNING id_comprobante AS id, id_pedido, id_venta, estado,
+                monto_aprobado::float8 AS monto_aprobado, nota_revision,
+                revisado_por AS revisor_id, revisado_en AS fecha_revision`,
+    [idPedido, idComprobante, revisadoPor, montoAprobado, nota]
+  )
+  return rows[0] || null
+}
+
+// Corrección solicitada: el comprobante no se pudo validar y el cliente debe
+// subir uno nuevo. No es un rechazo: el motivo va en nota_revision y, si se
+// registró un abono con lo recibido, su valor queda en monto_aprobado.
+export const ESTADO_CORRECCION = 'Corrección solicitada'
+
+export async function marcarCorreccion(
+  idPedido,
+  idComprobante,
+  revisadoPor,
+  motivo,
+  montoAbonado,
+  db = pool
+) {
+  const { rows } = await db.query(
+    `UPDATE comprobante_pago
+        SET estado = $6,
+            motivo_rechazo = NULL,
+            monto_aprobado = $5,
+            nota_revision = $4,
+            revisado_por = $3,
+            revisado_en = now()
+      WHERE id_pedido = $1
+        AND id_comprobante = $2
+        AND estado = 'Pendiente'
+        AND id_venta IS NULL
+      RETURNING id_comprobante AS id, id_pedido, id_venta, estado,
+                monto_aprobado::float8 AS monto_aprobado, nota_revision,
+                revisado_por AS revisor_id, revisado_en AS fecha_revision`,
+    [idPedido, idComprobante, revisadoPor, motivo, montoAbonado, ESTADO_CORRECCION]
   )
   return rows[0] || null
 }
