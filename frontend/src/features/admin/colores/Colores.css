@@ -578,13 +578,13 @@
    ========================================================= */
 
 .admin-container.admin-dark .colores-search {
-  background: #171717;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.13);
 }
 
 .admin-container.admin-dark .colores-search input {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .colores-search input::placeholder {
@@ -596,7 +596,7 @@
    ========================================================= */
 
 .admin-container.admin-dark .colores-table-container {
-  background: #171717;
+  background: var(--admin-field-bg);
   border-color:
     rgba(212, 175, 55, 0.18);
 }
@@ -618,7 +618,7 @@
 }
 
 .admin-container.admin-dark .color-nombre {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .colores-table .color-hex {
@@ -650,7 +650,7 @@
    ========================================================= */
 
 .admin-container.admin-dark .color-modal {
-  background: #1e1e1e !important;
+  background: var(--admin-card) !important;
 }
 
 .admin-container.admin-dark .color-modal-header {
@@ -659,7 +659,7 @@
 }
 
 .admin-container.admin-dark .color-modal-header h3 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .color-modal-close {
@@ -667,7 +667,7 @@
 }
 
 .admin-container.admin-dark .color-modal-close:hover {
-  background: #292929;
+  background: var(--admin-surface-2);
 }
 
 .admin-container.admin-dark .color-form-group label {
@@ -676,10 +676,10 @@
 
 .admin-container.admin-dark .color-form-group input,
 .admin-container.admin-dark .color-form-group select {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .color-form-group input::placeholder {
@@ -687,7 +687,7 @@
 }
 
 .admin-container.admin-dark .color-form-group input:disabled {
-  background: #222222;
+  background: var(--admin-card);
   color: #888888;
 }
 
@@ -704,5 +704,5 @@
 }
 
 .admin-container.admin-dark .color-cancel-button:hover {
-  background: #292929;
+  background: var(--admin-surface-2);
 }

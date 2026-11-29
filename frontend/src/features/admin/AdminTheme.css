@@ -4,25 +4,26 @@
    ========================================================= */
 
 .admin-container.admin-dark {
-  --admin-bg: #1c1c1c;
-  --admin-card: #262626;
-  --admin-sidebar: var(--admin-surface-2);
+  /* Mismos valores que la paleta oscura única de AdminLayout.css */
+  --admin-bg: #161616;
+  --admin-card: #1e1e1e;
+  --admin-sidebar: #1b1b1b;
   --admin-text: #f2f2f2;
-  --admin-text-secondary: #c9c9c9;
-  --admin-text-muted: #9a9a9a;
+  --admin-text-secondary: #a8a8a8;
+  --admin-text-muted: #a0a0a0;
   --admin-gold: #d4af37;
   --admin-gold-light: #e7c75c;
   --admin-gold-dark: #a98718;
   --admin-btn-primary: #d4af37;
   --admin-btn-primary-hover: #e7c75c;
-  --admin-border: rgba(212, 175, 55, 0.16);
-  --admin-hover: #303030;
+  --admin-border: #333333;
+  --admin-hover: #2c2c2c;
   --admin-grad: linear-gradient(135deg, var(--admin-cta-gold), var(--admin-cta-gold-light));
   --admin-on-gold: #1c1c1c;
-  --admin-surface-2: #2e2e2e;
+  --admin-surface-2: #262626;
   --admin-overlay: rgba(0, 0, 0, 0.62);
   --admin-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-  --admin-sidebar-bg: var(--admin-hover);
+  --admin-sidebar-bg: #1b1b1b;
   --admin-sidebar-border: #333333;
   --admin-sidebar-hover: rgba(212, 175, 55, 0.08);
   --admin-sidebar-active: rgba(212, 175, 55, 0.12);
@@ -45,7 +46,7 @@
 
 .admin-container.admin-dark .admin-main,
 .admin-container.admin-dark .admin-content {
-  background: var(--admin-card) !important;
+  background: var(--admin-bg) !important;
   color: var(--admin-text) !important;
 }
 

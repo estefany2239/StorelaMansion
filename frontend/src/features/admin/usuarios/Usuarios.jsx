@@ -8,13 +8,22 @@ import {
   Trash2,
   X,
   ShieldCheck,
-  MailPlus
+  MailPlus,
+  Hash,
+  User,
+  Mail,
+  Shield,
+  Phone,
+  CalendarDays,
+  MapPin,
+  Send
 } from "lucide-react";
 
 import "./Usuarios.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal, { DetalleDato, DetalleEstado, DetalleSeccion, tonoEstado } from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
@@ -1363,123 +1372,78 @@ export default function Usuarios({ user }) {
       {mostrarDetalle &&
         usuarioSeleccionado && (
 
-        <div className="usuario-detail-overlay am-overlay">
+        <DetalleModal
+          titulo="Detalle del Usuario"
+          onCerrar={cerrarDetalle}
+          pie={<DetalleEstado estado={usuarioSeleccionado.estado} />}
+        >
 
-          <div className="usuario-detail-modal am-modal am-modal--lg">
-
-            <div className="usuario-detail-modal-header am-header">
-
-              <h3>
-                Detalle del Usuario
-              </h3>
-
-              <button
-                type="button"
-                className="usuario-detail-modal-close am-close"
-                onClick={cerrarDetalle}
-              >
-
-                <X size={21} />
-
-              </button>
-
+          <div className="detalle-modal-top sin-foto">
+            <div className="detalle-modal-avatar" aria-hidden="true">
+              {String(usuarioSeleccionado.nombre || "?").charAt(0)}
             </div>
-
-            <div className="usuario-detail-modal-body am-body">
-
-              <div className="am-summary-grid">
-                <div className="am-summary-row--3">
-                  <div className="am-summary-card">
-                    <span className="am-summary-label">Nombre completo</span>
-                    <strong className="am-summary-value">{usuarioSeleccionado.nombre}</strong>
-                  </div>
-                  <div className="am-summary-card">
-                    <span className="am-summary-label">Correo electronico</span>
-                    <strong className="am-summary-value">{usuarioSeleccionado.correo}</strong>
-                  </div>
-                  <div className="am-summary-card">
-                    <span className="am-summary-label">Estado</span>
-                    <span className="am-summary-value"><span className="am-badge">{usuarioSeleccionado.estado}</span></span>
-                  </div>
-                </div>
+            <div className="detalle-modal-resumen">
+              <h4 className="detalle-modal-nombre">{usuarioSeleccionado.nombre}</h4>
+              <p className="detalle-modal-sub">{usuarioSeleccionado.correo}</p>
+              <div className="detalle-modal-chips">
+                <span className="detalle-modal-codigo">
+                  <Hash size={14} aria-hidden="true" />
+                  {formatearIdUsuario(usuarioSeleccionado.id)}
+                </span>
+                <span className={`detalle-modal-chip ${tonoEstado(usuarioSeleccionado.estado)}`}>
+                  {usuarioSeleccionado.estado}
+                </span>
               </div>
-
-              <div className="am-divider" />
-
-              <div className="am-data-grid">
-                <div className="am-data-col">
-                  <div className="am-data-pill">
-                    <span className="am-data-label">ID Usuario</span>
-                    <span className="am-data-value">{formatearIdUsuario(usuarioSeleccionado.id)}</span>
-                  </div>
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Rol</span>
-                    <span className="am-data-value">{usuarioSeleccionado.rol}</span>
-                  </div>
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Telefono</span>
-                    <span className="am-data-value">{usuarioSeleccionado.telefono}</span>
-                  </div>
-                </div>
-                <div className="am-data-col">
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Fecha de registro</span>
-                    <span className="am-data-value">{formatearFecha(usuarioSeleccionado.fecha)}</span>
-                  </div>
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Direccion</span>
-                    <span className="am-data-value">{usuarioSeleccionado.direccion}</span>
-                  </div>
-                  <div className="am-data-pill">
-                    <span className="am-data-label">Invitacion</span>
-                    <span className="am-data-value">
-                      {usuarioSeleccionado.cambioContrasenaPendiente ? (
-                        usuarioSeleccionado.invitacionEnviada ? (
-                          <span className="am-badge">Enviada</span>
-                        ) : (
-                          <span className="am-badge">No enviada</span>
-                        )
-                      ) : (
-                        <span className="am-badge">—</span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="usuario-permisos">
-                <div className="usuario-permisos-title">
-                  <ShieldCheck size={18} />
-                  <span>Permisos asociados al rol</span>
-                </div>
-                <div className="usuario-permisos-list">
-                  {usuarioSeleccionado.permisos.map((permiso) => (
-                    <span key={permiso} className="usuario-permiso">
-                      {permiso}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
             </div>
-
-            <div className="usuario-detail-modal-footer am-footer">
-
-              <button
-                type="button"
-                className="usuario-cancel-button detail-cerrar-button am-btn-gold"
-                onClick={cerrarDetalle}
-              >
-
-                Cerrar
-
-              </button>
-
-            </div>
-
           </div>
 
-        </div>
+          <div className="detalle-modal-grid">
+            <DetalleDato icono={User} etiqueta="Nombre completo">
+              {usuarioSeleccionado.nombre}
+            </DetalleDato>
+            <DetalleDato icono={Mail} etiqueta="Correo electrónico">
+              {usuarioSeleccionado.correo}
+            </DetalleDato>
+            <DetalleDato icono={Hash} etiqueta="ID Usuario">
+              {formatearIdUsuario(usuarioSeleccionado.id)}
+            </DetalleDato>
+            <DetalleDato icono={Shield} etiqueta="Rol">
+              {usuarioSeleccionado.rol}
+            </DetalleDato>
+            <DetalleDato icono={Phone} etiqueta="Teléfono">
+              {usuarioSeleccionado.telefono}
+            </DetalleDato>
+            <DetalleDato icono={CalendarDays} etiqueta="Fecha de registro">
+              {formatearFecha(usuarioSeleccionado.fecha)}
+            </DetalleDato>
+            <DetalleDato icono={MapPin} etiqueta="Dirección">
+              {usuarioSeleccionado.direccion}
+            </DetalleDato>
+            <DetalleDato icono={Send} etiqueta="Invitación">
+              {usuarioSeleccionado.cambioContrasenaPendiente ? (
+                usuarioSeleccionado.invitacionEnviada ? (
+                  <span className="detalle-modal-chip verde">Enviada</span>
+                ) : (
+                  <span className="detalle-modal-chip ambar">No enviada</span>
+                )
+              ) : (
+                <span className="detalle-modal-chip">—</span>
+              )}
+            </DetalleDato>
+          </div>
+
+          <DetalleSeccion titulo="Permisos asociados al rol">
+            <div className="detalle-modal-etiquetas">
+              {usuarioSeleccionado.permisos.map((permiso) => (
+                <span key={permiso} className="detalle-modal-chip dorado">
+                  <ShieldCheck size={13} aria-hidden="true" />
+                  {permiso}
+                </span>
+              ))}
+            </div>
+          </DetalleSeccion>
+
+        </DetalleModal>
 
       )}
 

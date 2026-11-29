@@ -867,7 +867,7 @@
    ========================================================= */
 
 .admin-container.admin-dark .producto-modal {
-  background: #1e1e1e !important;
+  background: var(--admin-card) !important;
 }
 
 .admin-container.admin-dark .producto-modal-header {
@@ -876,7 +876,7 @@
 }
 
 .admin-container.admin-dark .producto-modal-header h3 {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .producto-modal-close {
@@ -884,7 +884,7 @@
 }
 
 .admin-container.admin-dark .producto-modal-close:hover {
-  background: #292929;
+  background: var(--admin-surface-2);
 }
 
 .admin-container.admin-dark .producto-form-group label,
@@ -894,10 +894,10 @@
 
 .admin-container.admin-dark .producto-form-group input,
 .admin-container.admin-dark .producto-form-group select {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .producto-form-group input::placeholder {
@@ -905,15 +905,15 @@
 }
 
 .admin-container.admin-dark .producto-form-group input:disabled {
-  background: #222222;
+  background: var(--admin-card);
   color: #888888;
 }
 
 .admin-container.admin-dark .producto-info-value {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color:
     rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .producto-detail-top {
@@ -922,7 +922,7 @@
 }
 
 .admin-container.admin-dark .producto-detail-top strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .producto-modal-footer {
@@ -938,7 +938,7 @@
 }
 
 .admin-container.admin-dark .producto-cancel-button:hover {
-  background: #292929;
+  background: var(--admin-surface-2);
 }
 
 /* =========================================================
@@ -1207,7 +1207,7 @@
 
 .admin-container.admin-dark .producto-fotos-por-color {
   border-color: rgba(255, 255, 255, .12);
-  background: #181818;
+  background: var(--admin-field-bg);
 }
 
 .admin-container.admin-dark .producto-fotos-por-color h4,
@@ -1455,7 +1455,7 @@
 
 .admin-container.admin-dark .producto-fotos-input {
   border-color: rgba(255, 255, 255, .16);
-  background: #181818;
+  background: var(--admin-field-bg);
   color: var(--admin-text, #f3f3f3);
 }
 
@@ -1468,7 +1468,7 @@
 
 .admin-container.admin-dark .producto-fotos-color-row select {
   border-color: rgba(255, 255, 255, .16);
-  background: #181818;
+  background: var(--admin-field-bg);
   color: var(--admin-text, #f3f3f3);
 }
 
@@ -1483,14 +1483,14 @@
 .admin-container.admin-dark .producto-foto-preview,
 .admin-container.admin-dark .producto-foto-no-cargada {
   border-color: rgba(255, 255, 255, .16);
-  background: #181818;
+  background: var(--admin-field-bg);
 }
 
 .admin-container.admin-dark .producto-foto-mover button,
 .admin-container.admin-dark .producto-foto-quitar {
   border-color: rgba(255, 255, 255, .16);
   background: rgba(25, 25, 25, .94);
-  color: #f3f3f3;
+  color: var(--admin-text);
 }
 
 @media (max-width: 520px) {
@@ -1953,7 +1953,7 @@
   .producto-tallas-hint {
   border-color:
     rgba(255, 255, 255, 0.14);
-  background: #1b1b1b;
+  background: var(--admin-card);
   color: #a7a7a7;
 }
 
@@ -1961,14 +1961,14 @@
   .producto-imagen-dropzone {
   border-color:
     rgba(255, 255, 255, 0.18);
-  background: #181818;
+  background: var(--admin-field-bg);
   color: #8f9bad;
 }
 
 .admin-container.admin-dark
   .producto-imagen-dropzone:focus-within {
   border-color: #d0a52a;
-  background: #1b1b1b;
+  background: var(--admin-card);
 }
 
 .admin-container.admin-dark
@@ -1987,7 +1987,7 @@
   .producto-imagen-preview {
   border-color:
     rgba(255, 255, 255, 0.14);
-  background: #181818;
+  background: var(--admin-field-bg);
 }
 
 .admin-container.admin-dark
@@ -2032,9 +2032,9 @@
 .admin-container.admin-dark .producto-talla-control input,
 .admin-container.admin-dark .producto-talla-control select,
 .admin-container.admin-dark .producto-stock-general input {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .producto-talla-control input::placeholder,
@@ -2087,7 +2087,7 @@
 }
 
 .admin-container.admin-dark .producto-detalle-tabla th {
-  background: #181818;
+  background: var(--admin-field-bg);
   color: var(--admin-text-secondary);
 }
 

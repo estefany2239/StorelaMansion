@@ -889,7 +889,7 @@
 .admin-container.admin-dark .domicilio-producto-nombre,
 .admin-container.admin-dark .domicilio-producto-precio {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -913,13 +913,13 @@
 
 .admin-container.admin-dark .domicilio-info-value {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 

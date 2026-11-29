@@ -1157,3 +1157,174 @@
   color: var(--admin-gold) !important;
 }
 
+
+/* =========================================================
+   DETALLE DEL ROL: MATRIZ DE PERMISOS
+   Scroll propio en ambos ejes, encabezado y columna "Módulo"
+   fijos. Estilo neutro del modal compartido (detalleModal.css);
+   el dorado queda solo en acentos.
+   ========================================================= */
+
+.rol-acceso-total {
+  gap: 5px;
+}
+
+.rol-matriz-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--admin-text-muted);
+  font-size: 0.78rem;
+}
+
+.rol-matriz-leyenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.detalle-modal-tabla-wrap.rol-matriz-wrap {
+  max-height: min(420px, 55vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.detalle-modal-tabla-wrap.rol-matriz-wrap::-webkit-scrollbar {
+  width: 6px;
+}
+
+/* separate: con collapse los bordes de las celdas fijas se pierden */
+.detalle-modal-tabla.rol-matriz {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.rol-matriz th,
+.rol-matriz td {
+  border-bottom: 1px solid var(--dm-linea);
+}
+
+.rol-matriz tbody tr:last-child th,
+.rol-matriz tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Encabezado fijo arriba */
+.rol-matriz thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--dm-borde);
+}
+
+/* Columnas de acción: ancho mínimo uniforme, hasta 2 líneas */
+.rol-matriz thead th.rol-matriz-accion {
+  min-width: 92px;
+  max-width: 104px;
+  padding: 8px 8px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: normal;
+  line-height: 1.25;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+.rol-matriz td.rol-matriz-celda {
+  min-width: 92px;
+  padding: 9px 8px;
+  text-align: center;
+}
+
+.rol-matriz td.rol-matriz-celda svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Primera columna (Módulo) fija a la izquierda */
+.rol-matriz .rol-matriz-modulo {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 140px;
+  padding: 9px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-right: 1px solid var(--dm-borde);
+}
+
+.rol-matriz tbody th.rol-matriz-modulo {
+  background: var(--dm-superficie);
+  color: var(--admin-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Esquina superior izquierda por encima de todo */
+.rol-matriz thead th.rol-matriz-modulo {
+  z-index: 3;
+}
+
+.rol-matriz .priv-check.inactivo {
+  color: #c2c7cf;
+  opacity: 1;
+}
+
+.rol-matriz-leyenda .priv-check.inactivo {
+  color: #c2c7cf;
+  opacity: 1;
+}
+
+.admin-container.admin-dark .rol-matriz tbody th.rol-matriz-modulo {
+  background: var(--dm-superficie) !important;
+  color: var(--admin-text) !important;
+}
+
+.admin-container.admin-dark .rol-matriz .priv-check.inactivo,
+.admin-container.admin-dark .rol-matriz-leyenda .priv-check.inactivo {
+  color: #5f5f5f;
+}
+
+.admin-container.admin-dark .rol-matriz .priv-check.activo,
+.admin-container.admin-dark .rol-matriz-leyenda .priv-check.activo {
+  color: #4ade80;
+}
+
+/* Nota del formulario cuando el rol es Administrador */
+.rol-admin-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  background: rgba(212, 175, 55, 0.06);
+  color: var(--admin-text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.rol-admin-nota svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--admin-gold, #996515);
+}
+
+@media (max-width: 640px) {
+  .rol-matriz .rol-matriz-modulo {
+    min-width: 112px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .rol-matriz thead th.rol-matriz-accion,
+  .rol-matriz td.rol-matriz-celda {
+    min-width: 82px;
+  }
+}

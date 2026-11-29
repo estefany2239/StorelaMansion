@@ -1,0 +1,453 @@
+/* =========================================================
+   STORE LA MANSIÓN - PALETA OSCURA ÚNICA DEL PANEL ADMIN
+   Se importa al final (AdminLayout.jsx) para unificar el modo
+   oscuro. Todo va bajo .admin-container.admin-dark, así que el
+   modo claro no cambia (salvo los botones − / + de cantidad de
+   Compras, que antes eran botones nativos sin estilo).
+
+   Tokens (definidos en AdminLayout.css y AdminTheme.css):
+     --admin-bg          #161616  fondo de página
+     --admin-card        #1e1e1e  tarjetas / modales
+     --admin-surface-2   #262626  superficie elevada / 2ª capa
+     --admin-hover       #2c2c2c
+     --admin-border      #333333
+     --admin-field-bg    #1a1a1a  inputs / selects / buscadores
+     --admin-field-border#3a3a3a
+     --admin-text        #f2f2f2
+     --admin-text-secondary #a8a8a8
+     --admin-placeholder #7f7f7f
+     --admin-gold        #d4af37  (acento existente)
+     --admin-gold-soft   dorado 12% para resaltes
+     --admin-code-text   #e8c35a  códigos / IDs
+   ========================================================= */
+
+/* El prefijo incluye .admin-main para superar las reglas oscuras
+   con !important de AdminTheme.css (todas son de 3 clases). */
+
+/* ---------- 1. <section> del admin ----------
+   index.css pinta todo <section> con var(--site-bg) !important
+   (crema de la tienda). En oscuro eso dejaba bloques crema con texto
+   claro ilegible (Fotos del producto, Color: X, Productos de la venta). */
+.admin-container.admin-dark .admin-main section:not(.admin-content) {
+  background-color: transparent !important;
+  color: inherit !important;
+}
+
+.admin-container.admin-dark .admin-main section.venta-registro-card,
+.admin-container.admin-dark .admin-main section.pedido-registro-card,
+.admin-container.admin-dark .admin-main section.pedido-abonos-modal {
+  background-color: var(--admin-card) !important;
+  color: var(--admin-text) !important;
+}
+
+/* ---------- 2. Campos de formulario ---------- */
+.admin-container.admin-dark .admin-main input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"])),
+.admin-container.admin-dark .admin-main select,
+.admin-container.admin-dark .admin-main textarea {
+  background-color: var(--admin-field-bg) !important;
+  border-color: var(--admin-field-border) !important;
+  color: var(--admin-text) !important;
+  caret-color: var(--admin-gold);
+  color-scheme: dark;
+}
+
+.admin-container.admin-dark .admin-main select option,
+.admin-container.admin-dark .admin-main select optgroup {
+  background-color: var(--admin-card);
+  color: var(--admin-text);
+}
+
+.admin-container.admin-dark .admin-main input::placeholder,
+.admin-container.admin-dark .admin-main textarea::placeholder {
+  color: var(--admin-placeholder) !important;
+  opacity: 1;
+}
+
+.admin-container.admin-dark .admin-main input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])):focus,
+.admin-container.admin-dark .admin-main select:focus,
+.admin-container.admin-dark .admin-main textarea:focus {
+  border-color: var(--admin-gold) !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18) !important;
+  outline: none;
+}
+
+.admin-container.admin-dark .admin-main input:disabled,
+.admin-container.admin-dark .admin-main select:disabled,
+.admin-container.admin-dark .admin-main textarea:disabled,
+.admin-container.admin-dark .admin-main input[readonly],
+.admin-container.admin-dark .admin-main textarea[readonly] {
+  background-color: var(--admin-surface-2) !important;
+  border-color: var(--admin-border) !important;
+  color: var(--admin-text-secondary) !important;
+}
+
+/* Errores de validación: conservar el borde rojo */
+.admin-container.admin-dark .admin-main .input-error,
+.admin-container.admin-dark .admin-main [aria-invalid="true"] {
+  border-color: #ef5350 !important;
+}
+
+/* Autocompletado de Chrome/Edge: sin fondo negro ni texto oscuro */
+.admin-container.admin-dark .admin-main input:-webkit-autofill,
+.admin-container.admin-dark .admin-main input:-webkit-autofill:hover,
+.admin-container.admin-dark .admin-main input:-webkit-autofill:focus,
+.admin-container.admin-dark .admin-main textarea:-webkit-autofill,
+.admin-container.admin-dark .admin-main select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--admin-field-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--admin-field-bg) inset !important;
+  -webkit-text-fill-color: var(--admin-text) !important;
+  caret-color: var(--admin-gold);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* Texto seleccionado legible */
+.admin-container.admin-dark ::selection {
+  background: rgba(212, 175, 55, 0.35);
+  color: #ffffff;
+}
+
+/* ---------- 3. Buscadores (envoltorio + input transparente) ---------- */
+.admin-container.admin-dark .admin-main .admin-navbar-search,
+.admin-container.admin-dark .admin-main .abonos-search,
+.admin-container.admin-dark .admin-main .categorias-search,
+.admin-container.admin-dark .admin-main .clientes-search,
+.admin-container.admin-dark .admin-main .colores-search,
+.admin-container.admin-dark .admin-main .compras-search,
+.admin-container.admin-dark .admin-main .compras-buscador,
+.admin-container.admin-dark .admin-main .domicilios-search,
+.admin-container.admin-dark .admin-main .pedidos-search,
+.admin-container.admin-dark .admin-main .productos-search,
+.admin-container.admin-dark .admin-main .proveedores-search,
+.admin-container.admin-dark .admin-main .roles-search,
+.admin-container.admin-dark .admin-main .tallas-search,
+.admin-container.admin-dark .admin-main .usuarios-search,
+.admin-container.admin-dark .admin-main .ventas-search,
+.admin-container.admin-dark .admin-main .venta-producto-buscador {
+  background-color: var(--admin-field-bg) !important;
+  border-color: var(--admin-field-border) !important;
+  color: var(--admin-text-secondary) !important;
+}
+
+.admin-container.admin-dark .admin-main .admin-navbar-search:focus-within,
+.admin-container.admin-dark .admin-main .abonos-search:focus-within,
+.admin-container.admin-dark .admin-main .categorias-search:focus-within,
+.admin-container.admin-dark .admin-main .clientes-search:focus-within,
+.admin-container.admin-dark .admin-main .colores-search:focus-within,
+.admin-container.admin-dark .admin-main .compras-search:focus-within,
+.admin-container.admin-dark .admin-main .compras-buscador:focus-within,
+.admin-container.admin-dark .admin-main .domicilios-search:focus-within,
+.admin-container.admin-dark .admin-main .pedidos-search:focus-within,
+.admin-container.admin-dark .admin-main .productos-search:focus-within,
+.admin-container.admin-dark .admin-main .proveedores-search:focus-within,
+.admin-container.admin-dark .admin-main .roles-search:focus-within,
+.admin-container.admin-dark .admin-main .tallas-search:focus-within,
+.admin-container.admin-dark .admin-main .usuarios-search:focus-within,
+.admin-container.admin-dark .admin-main .ventas-search:focus-within,
+.admin-container.admin-dark .admin-main .venta-producto-buscador:focus-within {
+  border-color: var(--admin-gold) !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18) !important;
+}
+
+.admin-container.admin-dark .admin-main .admin-navbar-search input,
+.admin-container.admin-dark .admin-main .abonos-search input,
+.admin-container.admin-dark .admin-main .categorias-search input,
+.admin-container.admin-dark .admin-main .clientes-search input,
+.admin-container.admin-dark .admin-main .colores-search input,
+.admin-container.admin-dark .admin-main .compras-search input,
+.admin-container.admin-dark .admin-main .compras-buscador input,
+.admin-container.admin-dark .admin-main .domicilios-search input,
+.admin-container.admin-dark .admin-main .pedidos-search input,
+.admin-container.admin-dark .admin-main .productos-search input,
+.admin-container.admin-dark .admin-main .proveedores-search input,
+.admin-container.admin-dark .admin-main .roles-search input,
+.admin-container.admin-dark .admin-main .tallas-search input,
+.admin-container.admin-dark .admin-main .usuarios-search input,
+.admin-container.admin-dark .admin-main .ventas-search input,
+.admin-container.admin-dark .admin-main .venta-producto-buscador input {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--admin-text) !important;
+}
+
+.admin-container.admin-dark .admin-main .admin-navbar-search input:-webkit-autofill,
+.admin-container.admin-dark .admin-main [class*="-search"] input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--admin-field-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--admin-field-bg) inset !important;
+}
+
+.admin-container.admin-dark .admin-main .admin-navbar-search-results,
+.admin-container.admin-dark .admin-main .admin-navbar-profile-menu {
+  background-color: var(--admin-card) !important;
+  border-color: var(--admin-border) !important;
+}
+
+/* ---------- 4. Códigos / IDs (C-000005, PRV-001, ROL-001…) ---------- */
+.admin-container.admin-dark .admin-main .compras-codigo {
+  background: var(--admin-gold-soft) !important;
+  border: 1px solid var(--admin-gold-soft-border);
+  color: var(--admin-code-text) !important;
+}
+
+.admin-container.admin-dark .admin-main .abonos-id-pedido,
+.admin-container.admin-dark .admin-main .categoria-id,
+.admin-container.admin-dark .admin-main .cliente-id,
+.admin-container.admin-dark .admin-main .color-id,
+.admin-container.admin-dark .admin-main .domicilio-id,
+.admin-container.admin-dark .admin-main .pedido-id,
+.admin-container.admin-dark .admin-main .producto-id,
+.admin-container.admin-dark .admin-main .proveedor-id,
+.admin-container.admin-dark .admin-main .rol-id,
+.admin-container.admin-dark .admin-main .talla-id,
+.admin-container.admin-dark .admin-main .usuario-id,
+.admin-container.admin-dark .admin-main .venta-id {
+  color: var(--admin-code-text) !important;
+}
+
+/* ---------- 5. Fondos claros sin variante oscura ---------- */
+
+/* Superficies de segunda capa */
+.admin-container.admin-dark .admin-main .abonos-minimo,
+.admin-container.admin-dark .admin-main .cliente-history-item,
+.admin-container.admin-dark .admin-main .pedido-registro-card .pedido-no-products,
+.admin-container.admin-dark .admin-main .producto-combinaciones-quitadas,
+.admin-container.admin-dark .admin-main .usuario-permisos-list,
+.admin-container.admin-dark .admin-main .venta-no-products,
+.admin-container.admin-dark .admin-main .colores-selector-tarjeta {
+  background: var(--admin-surface-2) !important;
+  border-color: var(--admin-border) !important;
+  color: var(--admin-text) !important;
+}
+
+.admin-container.admin-dark .admin-main .colores-selector-tarjeta:has(input:checked) {
+  background: var(--admin-gold-soft) !important;
+  border-color: var(--admin-gold) !important;
+}
+
+.admin-container.admin-dark .admin-main .usuario-permiso {
+  background: var(--admin-card) !important;
+  border-color: var(--admin-border) !important;
+  color: var(--admin-text) !important;
+}
+
+.admin-container.admin-dark .admin-main .usuarios-table .usuario-actions button {
+  background: var(--admin-surface-2) !important;
+  border-color: var(--admin-border) !important;
+}
+
+/* Matriz de stock (Tallas y variantes) */
+.admin-container.admin-dark .admin-main .producto-matriz-stock {
+  background: var(--admin-card) !important;
+  border-color: var(--admin-border) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-matriz-stock th {
+  background: var(--admin-surface-2) !important;
+  color: var(--admin-text-secondary) !important;
+  border-color: var(--admin-border) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-matriz-stock td {
+  background: var(--admin-field-bg) !important;
+  color: var(--admin-text) !important;
+  border-color: var(--admin-border) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-matriz-stock tbody td:first-child {
+  background: var(--admin-card) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-add-talla {
+  background: var(--admin-gold-soft) !important;
+  border-color: var(--admin-gold-soft-border) !important;
+  color: var(--admin-code-text) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-add-talla:hover {
+  background: rgba(212, 175, 55, 0.2) !important;
+}
+
+/* Tabla de permisos del detalle de rol */
+.admin-container.admin-dark .admin-main .rol-detail-permisos-tabla {
+  background: var(--admin-card) !important;
+  border-color: var(--admin-border) !important;
+}
+
+.admin-container.admin-dark .admin-main .rol-detail-permisos-thead {
+  background: var(--admin-surface-2) !important;
+  color: var(--admin-text-secondary) !important;
+}
+
+/* Miniaturas del modal de detalle compartido */
+.admin-container.admin-dark .admin-main .detalle-modal-mini {
+  background: var(--dm-gris-suave, var(--admin-surface-2)) !important;
+}
+
+/* Estados / píldoras con tintes claros */
+.admin-container.admin-dark .admin-main .domicilio-costo-pendiente,
+.admin-container.admin-dark .admin-main .pedido-estado-option.registrado {
+  background: var(--admin-gold-soft) !important;
+  color: var(--admin-code-text) !important;
+}
+
+.admin-container.admin-dark .admin-main .pedido-estado-option.preparacion {
+  background: rgba(139, 92, 246, 0.2) !important;
+  color: #c4b5fd !important;
+}
+
+.admin-container.admin-dark .admin-main .pedido-estado-option.cancelado,
+.admin-container.admin-dark .admin-main .estado-detalle.inactivo,
+.admin-container.admin-dark .admin-main .venta-estado.cancelada {
+  background: rgba(229, 57, 53, 0.18) !important;
+  color: #ff8a80 !important;
+}
+
+/* ---------- 6. Control de cantidad (Registrar compra) ----------
+   Botones propios 32×32 en vez de los nativos. Usa tokens, así que
+   también se ve bien en modo claro. */
+.admin-container .compras-cantidad-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-container .compras-cantidad-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-surface-2);
+  color: var(--admin-text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.admin-container .compras-cantidad-btn:hover:not(:disabled) {
+  border-color: var(--admin-gold);
+  color: var(--admin-gold);
+  background: rgba(212, 175, 55, 0.12);
+}
+
+.admin-container .compras-cantidad-btn:focus-visible {
+  outline: 2px solid var(--admin-gold);
+  outline-offset: 2px;
+}
+
+.admin-container .compras-cantidad-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-container .compras-cantidad-control .compras-input-numero {
+  width: 64px;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.admin-container .compras-cantidad-control .compras-input-numero::-webkit-outer-spin-button,
+.admin-container .compras-cantidad-control .compras-input-numero::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ---------- 7. Textos secundarios con contraste suficiente ---------- */
+.admin-container.admin-dark .admin-main .producto-modal-form .producto-form-group label,
+.admin-container.admin-dark .admin-main .producto-modal-form .producto-info-group label,
+.admin-container.admin-dark .admin-main .producto-fotos-group > label,
+.admin-container.admin-dark .admin-main .compras-campo > span,
+.admin-container.admin-dark .admin-main .proveedor-field label {
+  color: var(--admin-text-secondary) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-fotos-por-color {
+  background: var(--admin-surface-2) !important;
+  border-color: var(--admin-border) !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-foto-hacer-principal {
+  background: var(--admin-gold-soft) !important;
+  border-color: var(--admin-gold-soft-border) !important;
+  color: var(--admin-code-text) !important;
+  box-shadow: none !important;
+}
+
+.admin-container.admin-dark .admin-main .producto-fotos-empty,
+.admin-container.admin-dark .admin-main .producto-fotos-hint {
+  color: var(--admin-text-secondary) !important;
+}
+
+/* ---------- 8. ConfirmarModal compartido (usado en Compras) ---------- */
+.admin-container.admin-dark .confirmar-modal-card {
+  background: var(--admin-card);
+  border-color: var(--admin-border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.admin-container.admin-dark .confirmar-modal-header {
+  background: var(--admin-surface-2);
+  border-bottom-color: var(--admin-border);
+}
+
+.admin-container.admin-dark .confirmar-modal-header h3 {
+  color: var(--admin-text);
+}
+
+.admin-container.admin-dark .confirmar-modal-body p {
+  color: var(--admin-text-secondary);
+}
+
+.admin-container.admin-dark .confirmar-modal-cancelar {
+  border-color: var(--admin-field-border);
+  background: transparent;
+  color: var(--admin-text);
+}
+
+.admin-container.admin-dark .confirmar-modal-cancelar:hover {
+  background: var(--admin-hover);
+}
+
+/* ---------- 9. Compras: badges y textos con tonos para fondo oscuro ---------- */
+.admin-container.admin-dark .admin-main .compras-badge--confirmada,
+.admin-container.admin-dark .admin-main .compras-badge--parcialmente-recibida {
+  background: rgba(99, 132, 241, 0.2);
+  color: #a5b8fc;
+}
+
+.admin-container.admin-dark .admin-main .compras-badge--recibida,
+.admin-container.admin-dark .admin-main .compras-badge--cerrada,
+.admin-container.admin-dark .admin-main .compras-badge--pago-pagada {
+  background: rgba(22, 163, 74, 0.2);
+  color: #6ee7a0;
+}
+
+.admin-container.admin-dark .admin-main .compras-badge--cerrada-con-faltantes {
+  background: rgba(234, 88, 12, 0.2);
+  color: #fdba74;
+}
+
+.admin-container.admin-dark .admin-main .compras-badge--anulada,
+.admin-container.admin-dark .admin-main .compras-badge--pago-pendiente,
+.admin-container.admin-dark .admin-main .compras-error {
+  background: rgba(229, 57, 53, 0.18);
+  color: #ff8a80;
+}
+
+.admin-container.admin-dark .admin-main .compras-badge--pago-parcialmente-pagada {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+}
+
+.admin-container.admin-dark .admin-main .compras-modal--pago .compras-campo > span,
+.admin-container.admin-dark .admin-main .compras-modal--pago .compras-campo > label {
+  color: var(--admin-text-secondary);
+}
+
+.admin-container.admin-dark .admin-main .compras-link-accion:disabled {
+  color: var(--admin-text-muted);
+}

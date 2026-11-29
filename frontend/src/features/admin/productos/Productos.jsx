@@ -11,13 +11,23 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
-  Shirt
+  Shirt,
+  Barcode,
+  LayoutGrid,
+  Users,
+  Ruler,
+  Palette,
+  Boxes,
+  Tag,
+  Package,
+  ImageOff
 } from "lucide-react";
 
 import "./Productos.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
@@ -1682,237 +1692,201 @@ export default function Productos({ user }) {
 
       {mostrarDetalle &&
         productoSeleccionado && (
-          <div className="producto-modal-overlay">
+          <DetalleModal
+            titulo="Detalle del Producto"
+            onCerrar={cerrarDetalle}
+            pie={
+              <>
+                {/* Estado: mismo interruptor de siempre (si hay permiso) */}
+                {puedeCambiarEstado && (
+                  <button
+                    type="button"
+                    className={
+                      productoSeleccionado.estado === "Activo"
+                        ? "estado-toggle activo"
+                        : "estado-toggle inactivo"
+                    }
+                    onClick={() => {
+                      cambiarEstado(productoSeleccionado);
+                    }}
+                    title="Cambiar estado"
+                  >
+                    <span className="estado-toggle-circle"></span>
+                  </button>
+                )}
 
-            <div className="producto-modal">
-
-              <div className="producto-modal-header">
-
-                <h3>
-                  Detalle del Producto
-                </h3>
-
-                <button
-                  type="button"
-                  className="producto-modal-close"
-                  onClick={cerrarDetalle}
+                <span
+                  className={
+                    productoSeleccionado.estado === "Activo"
+                      ? "detalle-modal-estado activo"
+                      : "detalle-modal-estado inactivo"
+                  }
                 >
-                  <X size={21} />
-                </button>
+                  <span className="detalle-modal-estado-punto" aria-hidden="true" />
+                  Estado: {productoSeleccionado.estado}
+                </span>
+              </>
+            }
+          >
 
-              </div>
+            <div className="detalle-modal-top">
 
-              <div className="producto-modal-body">
-
-                <div className="producto-detail-top">
-
+              <div className="detalle-modal-foto">
+                {productoSeleccionado.imagen ? (
                   <img
-                    src={
-                      urlImagen(
-                        productoSeleccionado.imagen,
-                        { ancho: 1000 }
-                      )
-                    }
-                    alt={
-                      productoSeleccionado.nombre
-                    }
+                    src={urlImagen(productoSeleccionado.imagen, { ancho: 1000 })}
+                    alt={productoSeleccionado.nombre}
                   />
-
-                  <div>
-
-                    <strong>
-                      {productoSeleccionado.nombre}
-                    </strong>
-
-                    <span>
-                      {productoSeleccionado.codigo || "—"}
-                    </span>
-
-                  </div>
-
-                </div>
-
-                <div className="producto-form-row">
-
-                  <div className="producto-info-group">
-
-                    <label>CATEGORÍA</label>
-
-                    <div className="producto-info-value">
-                      {productoSeleccionado.categoria}
-                    </div>
-
-                  </div>
-
-                  <div className="producto-info-group">
-
-                    <label>GÉNERO</label>
-
-                    <div className="producto-info-value">
-                      {productoSeleccionado.genero ||
-                        generoFijo(productoSeleccionado.categoria) ||
-                        "—"}
-                    </div>
-
-                  </div>
-
-                </div>
-
-                <div className="producto-info-group">
-                  <label>VARIANTES</label>
-
-                  {Array.isArray(productoSeleccionado.variantes) && productoSeleccionado.variantes.length > 0 ? (
-                    <div className="producto-detalle-variantes-scroll">
-                      <table className="producto-detalle-tabla">
-                        <thead>
-                          <tr>
-                            <th>TALLA</th>
-                            <th>COLOR</th>
-                            <th>STOCK</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {productoSeleccionado.variantes.map((variante) => {
-                            const colorObj = colores.find(
-                              (c) => (typeof c === "string" ? c : c?.nombre) === variante.color
-                            );
-                            const colorHex =
-                              typeof colorObj === "string" ? null : colorObj?.hex || null;
-
-                            return (
-                              <tr key={variante.id_variante ?? `${variante.talla || "sin-talla"}-${variante.color || "sin-color"}`}>
-                                <td>{variante.talla || "—"}</td>
-                                <td>
-                                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                    <span
-                                      aria-hidden="true"
-                                      style={{
-                                        width: "14px",
-                                        height: "14px",
-                                        borderRadius: "999px",
-                                        border: "1px solid #d1d5db",
-                                        background: colorHex || "#f3f4f6",
-                                        flex: "0 0 14px"
-                                      }}
-                                    />
-                                    <span>{variante.color || "—"}</span>
-                                  </div>
-                                </td>
-                                <td>{Number(variante.stock) || 0}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="producto-info-value">Sin variantes</div>
-                  )}
-                </div>
-
-                <div className="producto-form-row">
-
-                  <div className="producto-info-group">
-
-                    <label>
-                      PRECIO DE VENTA
-                    </label>
-
-                    <div className="producto-info-value">
-                      {formatearPrecio(
-                        productoSeleccionado.precio
-                      )}
-                    </div>
-
-                  </div>
-
-                  <div className="producto-info-group">
-
-                    <label>
-                      STOCK DISPONIBLE
-                    </label>
-
-                    <div className="producto-info-value">
-
-                      {productoSeleccionado.stock}
-
-                      {productoSeleccionado.stock <=
-                        STOCK_MINIMO && (
-                        <span className="producto-detail-warning">
-                          Stock mínimo
-                        </span>
-                      )}
-
-                    </div>
-
-                  </div>
-
-                </div>
-
-                {/* ESTADO EN DETALLE */}
-
-                <div className="producto-info-group">
-
-                  <label>ESTADO</label>
-
-                  <div className="producto-info-value">
-
-                    <div className="producto-estado-control">
-
-                      {puedeCambiarEstado && (
-                        <button
-                          type="button"
-                          className={
-                            productoSeleccionado.estado ===
-                            "Activo"
-                              ? "estado-toggle activo"
-                              : "estado-toggle inactivo"
-                          }
-                          onClick={() => {
-                            cambiarEstado(
-                              productoSeleccionado
-                            );
-                          }}
-                          title="Cambiar estado"
-                        >
-                          <span className="estado-toggle-circle"></span>
-                        </button>
-                      )}
-
-                      <span
-                        className={
-                          productoSeleccionado.estado ===
-                          "Activo"
-                            ? "estado-label activo"
-                            : "estado-label inactivo"
-                        }
-                      >
-                        {productoSeleccionado.estado.toUpperCase()}
-                      </span>
-
-                    </div>
-
-                  </div>
-
-                </div>
-
+                ) : (
+                  <ImageOff size={40} strokeWidth={1.5} aria-hidden="true" />
+                )}
               </div>
 
-              <div className="producto-modal-footer">
+              <div className="detalle-modal-resumen">
 
-                <button
-                  type="button"
-                  className="producto-cancel-button detail-cerrar-button"
-                  onClick={cerrarDetalle}
-                >
-                  Cerrar
-                </button>
+                <h4 className="detalle-modal-nombre">
+                  {productoSeleccionado.nombre}
+                </h4>
+
+                <span className="detalle-modal-codigo">
+                  <Barcode size={15} aria-hidden="true" />
+                  {productoSeleccionado.codigo || "—"}
+                </span>
+
+                <div className="detalle-modal-grid">
+
+                  <div className="detalle-modal-dato">
+                    <span className="detalle-modal-dato-icono">
+                      <LayoutGrid size={17} aria-hidden="true" />
+                    </span>
+                    <div className="detalle-modal-dato-texto">
+                      <span className="detalle-modal-dato-etiqueta">Categoría</span>
+                      <span className="detalle-modal-dato-valor">
+                        {productoSeleccionado.categoria || "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="detalle-modal-dato">
+                    <span className="detalle-modal-dato-icono">
+                      <Users size={17} aria-hidden="true" />
+                    </span>
+                    <div className="detalle-modal-dato-texto">
+                      <span className="detalle-modal-dato-etiqueta">Género</span>
+                      <span className="detalle-modal-dato-valor">
+                        {productoSeleccionado.genero ||
+                          generoFijo(productoSeleccionado.categoria) ||
+                          "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                </div>
 
               </div>
 
             </div>
 
-          </div>
+            <section className="detalle-modal-seccion">
+
+              <h4 className="detalle-modal-seccion-titulo">Variantes</h4>
+
+              {Array.isArray(productoSeleccionado.variantes) && productoSeleccionado.variantes.length > 0 ? (
+                <div className="detalle-modal-tabla-wrap">
+                  <table className="detalle-modal-tabla">
+                    <thead>
+                      <tr>
+                        <th>
+                          <span className="detalle-modal-th">
+                            <Ruler size={13} aria-hidden="true" /> TALLA
+                          </span>
+                        </th>
+                        <th>
+                          <span className="detalle-modal-th">
+                            <Palette size={13} aria-hidden="true" /> COLOR
+                          </span>
+                        </th>
+                        <th>
+                          <span className="detalle-modal-th">
+                            <Boxes size={13} aria-hidden="true" /> STOCK
+                          </span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {productoSeleccionado.variantes.map((variante) => {
+                        const colorObj = colores.find(
+                          (c) => (typeof c === "string" ? c : c?.nombre) === variante.color
+                        );
+                        const colorHex =
+                          typeof colorObj === "string" ? null : colorObj?.hex || null;
+                        const hexNormal = String(colorHex || "").trim().toLowerCase();
+                        const esClaro =
+                          !colorHex ||
+                          ["#fff", "#ffffff", "#fefefe", "#fafafa", "#f5f5f5"].includes(hexNormal) ||
+                          /blanco/i.test(variante.color || "");
+                        const stock = Number(variante.stock) || 0;
+
+                        return (
+                          <tr key={variante.id_variante ?? `${variante.talla || "sin-talla"}-${variante.color || "sin-color"}`}>
+                            <td>{variante.talla || "—"}</td>
+                            <td>
+                              <span className="detalle-modal-color">
+                                <span
+                                  aria-hidden="true"
+                                  className={`detalle-modal-color-punto${esClaro ? " claro" : ""}`}
+                                  style={{ background: colorHex || "#f3f4f6" }}
+                                />
+                                <span>{variante.color || "—"}</span>
+                              </span>
+                            </td>
+                            <td className={stock === 0 ? "detalle-modal-stock-cero" : undefined}>
+                              {stock}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="detalle-modal-vacio">Sin variantes</div>
+              )}
+
+            </section>
+
+            <div className="detalle-modal-grid">
+
+              <div className="detalle-modal-dato grande detalle-modal-tarjeta--destacada">
+                <span className="detalle-modal-dato-icono">
+                  <Tag size={20} aria-hidden="true" />
+                </span>
+                <div className="detalle-modal-dato-texto">
+                  <span className="detalle-modal-dato-etiqueta">Precio de venta</span>
+                  <span className="detalle-modal-dato-valor">
+                    {formatearPrecio(productoSeleccionado.precio)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="detalle-modal-dato grande detalle-modal-tarjeta--destacada">
+                <span className="detalle-modal-dato-icono">
+                  <Package size={20} aria-hidden="true" />
+                </span>
+                <div className="detalle-modal-dato-texto">
+                  <span className="detalle-modal-dato-etiqueta">Stock disponible</span>
+                  <span className="detalle-modal-dato-valor">
+                    {productoSeleccionado.stock}
+                    {productoSeleccionado.stock <= STOCK_MINIMO && (
+                      <span className="detalle-modal-aviso">Stock mínimo</span>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+          </DetalleModal>
         )}
 
         {productoEliminar && (

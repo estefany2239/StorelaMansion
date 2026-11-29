@@ -6,13 +6,19 @@ import {
   Eye,
   Pencil,
   Trash2,
-  X
+  X,
+  Hash,
+  Tag,
+  Package,
+  Users,
+  Image as ImageIcon
 } from "lucide-react";
 
 import "./Categorias.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal, { DetalleDato, DetalleSeccion } from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
@@ -654,114 +660,59 @@ export default function Categorias({ user }) {
 
       {categoriaSeleccionada && (
 
-        <div className="categoria-modal-overlay am-overlay" onClick={cerrarDetalle}>
+        <DetalleModal
+          titulo="Detalle de la Categoría"
+          onCerrar={cerrarDetalle}
+          pie={
+            <span
+              className={`detalle-modal-estado ${categoriaSeleccionada.estado === "Activo" ? "activo" : "inactivo"}`}
+            >
+              <span className="detalle-modal-estado-punto" aria-hidden="true" />
+              Estado: {categoriaSeleccionada.estado}
+            </span>
+          }
+        >
 
-          <div className="categoria-modal am-modal am-modal--sm" onClick={(e) => e.stopPropagation()}>
-
-            <div className="categoria-modal-header am-header">
-              <h3>Detalle de la Categoría</h3>
-              <button type="button" className="categoria-modal-close am-close" onClick={cerrarDetalle}>
-                <X size={19} />
-              </button>
+          <div className="detalle-modal-top sin-foto">
+            <div className="detalle-modal-avatar" aria-hidden="true">
+              {categoriaSeleccionada.nombre.charAt(0)}
             </div>
-
-            <div className="categoria-modal-body am-body">
-
-              <div className="categoria-detail-top">
-                <div className="categoria-detail-avatar">
-                  {categoriaSeleccionada.nombre.charAt(0)}
-                </div>
-                <div>
-                  <strong>{categoriaSeleccionada.nombre}</strong>
-                  <span>{categoriaSeleccionada.id}</span>
-                </div>
-              </div>
-
-              <div className="categoria-form-row">
-
-                <div className="categoria-info-group">
-                  <label>IDENTIFICADOR</label>
-                  <div className="categoria-info-value">{categoriaSeleccionada.id}</div>
-                </div>
-
-                <div className="categoria-info-group">
-                  <label>ESTADO</label>
-                  <div className="categoria-info-value">
-                    <label className="switch-categoria-estado">
-                      <input
-                        type="checkbox"
-                        checked={categoriaSeleccionada.estado === "Activo"}
-                        disabled
-                        readOnly
-                      />
-                      <span className="slider-categoria"></span>
-                      <span className={`estado-categoria-texto ${categoriaSeleccionada.estado === "Activo" ? "activo" : "inactivo"}`}>
-                        {categoriaSeleccionada.estado.toUpperCase()}
-                      </span>
-                    </label>
-                  </div>
-                </div>
-
-              </div>
-
-              <div className="categoria-form-row">
-
-                <div className="categoria-info-group">
-                  <label>NOMBRE</label>
-                  <div className="categoria-info-value">{categoriaSeleccionada.nombre}</div>
-                </div>
-
-                <div className="categoria-info-group">
-                  <label>EN USO POR PRODUCTOS</label>
-                  <div className="categoria-info-value">
-                    {categoriaSeleccionada.productos > 0
-                      ? `Sí (${categoriaSeleccionada.productos})`
-                      : "No"}
-                  </div>
-                </div>
-
-              </div>
-
-              <div className="categoria-form-row">
-
-                <div className="categoria-info-group">
-                  <label>GÉNEROS</label>
-                  <div className="categoria-info-value">
-                    {textoGeneros(categoriaSeleccionada)}
-                  </div>
-                </div>
-
-                <div className="categoria-info-group">
-                  <label>IMAGEN</label>
-                  <div className="categoria-info-value">
-                    {categoriaSeleccionada.imagen || "Sin imagen"}
-                  </div>
-                </div>
-
-              </div>
-
-              <div className="categoria-info-group">
-                <label>DESCRIPCIÓN</label>
-                <div className="categoria-info-value">
-                  {categoriaSeleccionada.descripcion || "—"}
-                </div>
-              </div>
-
+            <div className="detalle-modal-resumen">
+              <h4 className="detalle-modal-nombre">{categoriaSeleccionada.nombre}</h4>
+              <span className="detalle-modal-codigo">
+                <Hash size={14} aria-hidden="true" />
+                {categoriaSeleccionada.id}
+              </span>
             </div>
-
-            <div className="categoria-modal-footer am-footer">
-              <button
-                type="button"
-                className="categoria-cancel-button detail-cerrar-button"
-                onClick={cerrarDetalle}
-              >
-                Cerrar
-              </button>
-            </div>
-
           </div>
 
-        </div>
+          <div className="detalle-modal-grid">
+            <DetalleDato icono={Hash} etiqueta="Identificador">
+              {categoriaSeleccionada.id}
+            </DetalleDato>
+            <DetalleDato icono={Tag} etiqueta="Nombre">
+              {categoriaSeleccionada.nombre}
+            </DetalleDato>
+            <DetalleDato icono={Package} etiqueta="En uso por productos">
+              {categoriaSeleccionada.productos > 0
+                ? `Sí (${categoriaSeleccionada.productos})`
+                : "No"}
+            </DetalleDato>
+            <DetalleDato icono={Users} etiqueta="Géneros">
+              {textoGeneros(categoriaSeleccionada)}
+            </DetalleDato>
+            <DetalleDato icono={ImageIcon} etiqueta="Imagen" ancho>
+              {categoriaSeleccionada.imagen || "Sin imagen"}
+            </DetalleDato>
+          </div>
+
+          <DetalleSeccion titulo="Descripción">
+            <p className="detalle-modal-texto">
+              {categoriaSeleccionada.descripcion || "—"}
+            </p>
+          </DetalleSeccion>
+
+        </DetalleModal>
 
       )}
 

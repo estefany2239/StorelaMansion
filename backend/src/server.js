@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import app from './app.js'
 import { inicializarCategorias } from './models/categorias.js'
+import { sincronizarPermisosAdministrador } from './services/permisosAdministrador.js'
 import { problemaDelSecreto, problemaDeHostnames } from './middlewares/verificarCaptcha.js'
 
 // Variables obligatorias. Se comprueba solo su presencia: nunca se imprime
@@ -49,6 +50,17 @@ const PORT = process.env.PORT || 3000
 inicializarCategorias()
   .then(() => console.log('[categorias] tabla y datos base verificados'))
   .catch((error) => console.error('[categorias] no se pudo preparar la tabla:', error.message))
+  // El rol Administrador recibe los permisos del catálogo que le falten.
+  // Idempotente y ligero; si falla solo se registra, el arranque sigue.
+  .then(() => sincronizarPermisosAdministrador())
+  .then((agregados) => {
+    if (agregados > 0) {
+      console.log(`[permisos] Administrador: ${agregados} permiso(s) asignado(s)`)
+    }
+  })
+  .catch((error) =>
+    console.error('[permisos] no se pudieron sincronizar los permisos del Administrador:', error.message)
+  )
   .finally(() => {
     app.listen(PORT, () => {
       console.log(`Store La Mansión API escuchando en http://localhost:${PORT}`)

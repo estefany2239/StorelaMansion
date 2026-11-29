@@ -7,13 +7,31 @@ import {
   Pencil,
   ChevronRight,
   Loader2,
-  X
+  X,
+  Hash,
+  BadgeCheck,
+  ShoppingBag,
+  User,
+  UserCheck,
+  MapPin,
+  Phone,
+  Truck,
+  Wallet,
+  CalendarClock,
+  CalendarCheck
 } from "lucide-react";
 
 import "./Domicilios.css";
 
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
+import DetalleModal, {
+  DetalleColor,
+  DetalleDato,
+  DetalleEstado,
+  DetalleMiniatura,
+  DetalleSeccion
+} from "../shared/DetalleModal";
 import Toast from "../components/Toast";
 import useToast from "../hooks/useToast";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
@@ -1718,301 +1736,156 @@ export default function Domicilios({ user }) {
       {mostrarDetalle &&
         domicilioSeleccionado && (
 
-        <div className="domicilio-modal-overlay am-overlay">
+        <DetalleModal
+          titulo="Detalle del Domicilio"
+          onCerrar={cerrarDetalle}
+          ancho="lg"
+          pie={<DetalleEstado estado={domicilioSeleccionado.estado} />}
+        >
 
-          <div className="domicilio-modal am-modal am-modal--lg">
-
-
-            <div className="domicilio-modal-header am-header">
-
-              <h3>
-                Detalle del Domicilio
-              </h3>
-
-
-              <button
-                type="button"
-                className="domicilio-modal-close am-close"
-                onClick={cerrarDetalle}
-              >
-
-                <X size={21} />
-
-              </button>
-
+          {detalleEnProceso && (
+            <div className="detalle-modal-vacio">
+              <Loader2 size={20} className="domicilio-spinner" aria-hidden="true" />{" "}
+              Cargando detalle del domicilio...
             </div>
+          )}
 
+          {!detalleEnProceso && detalleError && (
+            <div className="detalle-modal-error">{detalleError}</div>
+          )}
 
-            <div className="domicilio-modal-body am-body">
+          {!detalleEnProceso && !detalleError && (
+            <>
+              <div className="detalle-modal-top sin-foto">
+                <div className="detalle-modal-avatar" aria-hidden="true">
+                  <Truck size={30} />
+                </div>
+                <div className="detalle-modal-resumen">
+                  <h4 className="detalle-modal-nombre">Pedido {domicilioSeleccionado.pedido}</h4>
+                  <p className="detalle-modal-sub">{domicilioSeleccionado.cliente || "—"}</p>
+                  <div className="detalle-modal-chips">
+                    <span className="detalle-modal-codigo">
+                      <Hash size={14} aria-hidden="true" />
+                      {domicilioSeleccionado.codigo}
+                    </span>
+                    <span className={`domicilio-estado ${claseEstado(domicilioSeleccionado.estado)}`}>
+                      {domicilioSeleccionado.estado}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-              {detalleEnProceso && (
-
-                <div className="domicilio-detalle-cargando">
-                  <Loader2
-                    size={22}
-                    className="domicilio-spinner"
-                  />
-                  <span>
-                    Cargando detalle del domicilio...
+              <div className="detalle-modal-grid">
+                <DetalleDato icono={Hash} etiqueta="ID domicilio">
+                  {domicilioSeleccionado.codigo}
+                </DetalleDato>
+                <DetalleDato icono={BadgeCheck} etiqueta="Estado">
+                  <span className={`domicilio-estado ${claseEstado(domicilioSeleccionado.estado)}`}>
+                    {domicilioSeleccionado.estado}
                   </span>
-                </div>
+                </DetalleDato>
+                <DetalleDato icono={ShoppingBag} etiqueta="Pedido">
+                  {`${domicilioSeleccionado.pedido}${domicilioSeleccionado.estadoPedido ? ` (${domicilioSeleccionado.estadoPedido})` : ""}`}
+                </DetalleDato>
+                <DetalleDato icono={User} etiqueta="Cliente">
+                  {domicilioSeleccionado.cliente || "—"}
+                </DetalleDato>
+                <DetalleDato icono={MapPin} etiqueta="Dirección completa">
+                  {[
+                    domicilioSeleccionado.direccion,
+                    domicilioSeleccionado.barrio,
+                    domicilioSeleccionado.municipio,
+                    domicilioSeleccionado.departamento
+                  ]
+                    .filter(Boolean)
+                    .join(" — ") || "—"}
+                </DetalleDato>
+                <DetalleDato icono={Phone} etiqueta="Teléfono">
+                  {domicilioSeleccionado.telefono || "—"}
+                </DetalleDato>
+                <DetalleDato icono={UserCheck} etiqueta="Responsable de la entrega">
+                  {domicilioSeleccionado.responsable || "Sin asignar"}
+                </DetalleDato>
+                <DetalleDato icono={Truck} etiqueta="Método de envío">
+                  {domicilioSeleccionado.metodoEnvio || "—"}
+                </DetalleDato>
+                <DetalleDato icono={CalendarClock} etiqueta="Fecha programada">
+                  {formatearFecha(domicilioSeleccionado.fechaProgramada) || "—"}
+                </DetalleDato>
+                <DetalleDato icono={CalendarCheck} etiqueta="Fecha de entrega">
+                  {formatearFecha(domicilioSeleccionado.fechaEntrega) || "—"}
+                </DetalleDato>
+              </div>
 
-              )}
-
-
-              {!detalleEnProceso && detalleError && (
-
-                <div className="domicilio-aviso-costo">
-                  {detalleError}
-                </div>
-
-              )}
-
-
-              {!detalleEnProceso && !detalleError && (
-
-
-                <>
-
-                  <div className="am-summary-grid">
-                    <div className="am-summary-row--3">
-                      <div className="am-summary-card">
-                        <span className="am-summary-label">Pedido</span>
-                        <strong className="am-summary-value">{domicilioSeleccionado.pedido}</strong>
-                      </div>
-                      <div className="am-summary-card">
-                        <span className="am-summary-label">Cliente</span>
-                        <strong className="am-summary-value">{domicilioSeleccionado.cliente || "—"}</strong>
-                      </div>
-                      <div className="am-summary-card">
-                        <span className="am-summary-label">Estado</span>
-                        <span className="am-summary-value"><span className="am-badge">{domicilioSeleccionado.estado}</span></span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="am-divider" />
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">ID DOMICILIO</span>
-  <span className="am-data-value">{domicilioSeleccionado.codigo}</span>
-</div>
-
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">ESTADO</span>
-  <span className="am-data-value"><span
-                          className={`domicilio-estado ${claseEstado(domicilioSeleccionado.estado)}`}
-                        >
-
-                          {domicilioSeleccionado.estado}
-
-                        </span></span>
-</div>
-
-                  </div>
-
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">PEDIDO</span>
-  <span className="am-data-value">{`${domicilioSeleccionado.pedido}${domicilioSeleccionado.estadoPedido ? ` (${domicilioSeleccionado.estadoPedido})` : ""}`}</span>
-</div>
-
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">CLIENTE</span>
-  <span className="am-data-value">{domicilioSeleccionado.cliente || "—"}</span>
-</div>
-
-                  </div>
-
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">DIRECCIÓN COMPLETA</span>
-  <span className="am-data-value">{[
-                          domicilioSeleccionado.direccion,
-                          domicilioSeleccionado.barrio,
-                          domicilioSeleccionado.municipio,
-                          domicilioSeleccionado.departamento
-                        ]
-                          .filter(Boolean)
-                          .join(" — ") || "—"}</span>
-</div>
-
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">TELÉFONO</span>
-  <span className="am-data-value">{domicilioSeleccionado.telefono || "—"}</span>
-</div>
-
-                  </div>
-
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">COSTO DE ENVÍO</span>
-  <span className="am-data-value">{domicilioSeleccionado.costoEnvioPendiente
-                          ? "Por definir"
-                          : formatearPrecio(
-                              domicilioSeleccionado.costoEnvio
-                            )}</span>
-</div>
-
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">TOTAL DEL PEDIDO</span>
-  <span className="am-data-value">{formatearPrecio(
-                          domicilioSeleccionado.totalPedido
-                        )}</span>
-</div>
-
-                  </div>
-
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">RESPONSABLE DE LA ENTREGA</span>
-  <span className="am-data-value">{domicilioSeleccionado.responsable ||
-                          "Sin asignar"}</span>
-</div>
-
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">FECHA PROGRAMADA</span>
-  <span className="am-data-value">{formatearFecha(
-                          domicilioSeleccionado.fechaProgramada
-                        ) || "—"}</span>
-</div>
-
-                  </div>
-
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">MÉTODO DE ENVÍO</span>
-  <span className="am-data-value">{domicilioSeleccionado.metodoEnvio || "—"}</span>
-</div>
-
-
-                    <div className="am-data-pill">
-  <span className="am-data-label">FECHA DE ENTREGA</span>
-  <span className="am-data-value">{formatearFecha(
-                          domicilioSeleccionado.fechaEntrega
-                        ) || "—"}</span>
-</div>
-
-                  </div>
-
-
-                  <div className="domicilio-productos-card">
-
-                    <span className="am-data-label">PRODUCTOS DEL PEDIDO</span>
-
-                    <div className="domicilio-productos">
-
-                      {domicilioSeleccionado.productos.map(
-                        (producto, indice) => (
-
-                          <div
-                            key={`${producto.nombre}-${indice}`}
-                            className="domicilio-producto-fila"
-                          >
-
-                            <div className="domicilio-producto-datos">
-
-                              <span className="domicilio-producto-nombre">
-                                {producto.cantidad} × {producto.nombre}
+              <DetalleSeccion titulo="Productos del pedido">
+                {domicilioSeleccionado.productos.length === 0 ? (
+                  <p className="detalle-modal-vacio">El pedido no registra productos.</p>
+                ) : (
+                  <div className="detalle-modal-tabla-wrap">
+                    <table className="detalle-modal-tabla">
+                      <thead>
+                        <tr>
+                          <th>PRODUCTO</th>
+                          <th>COLOR</th>
+                          <th>TALLA</th>
+                          <th className="num">CANTIDAD</th>
+                          <th className="num">VALOR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {domicilioSeleccionado.productos.map((producto, indice) => (
+                          <tr key={`${producto.nombre}-${indice}`}>
+                            <td>
+                              <span className="detalle-modal-producto">
+                                <DetalleMiniatura alt={producto.nombre} />
+                                <span className="detalle-modal-producto-nombre">
+                                  {producto.nombre}
+                                </span>
                               </span>
-
-                              <span className="domicilio-producto-meta">
-                                {producto.talla ? `Talla ${producto.talla}` : "Sin talla"}
-                                {producto.color ? ` · ${producto.color}` : ""}
-                              </span>
-
-                            </div>
-
-                            <span className="domicilio-producto-precio">
-                              {formatearPrecio(
-                                producto.precio * producto.cantidad
-                              )}
-                            </span>
-
-                          </div>
-
-                        )
-                      )}
-
-
-                      {domicilioSeleccionado.productos.length === 0 && (
-                        <div className="domicilio-producto-fila">
-                          <span className="domicilio-producto-meta">
-                            El pedido no registra productos.
-                          </span>
-                        </div>
-                      )}
-
-                    </div>
-
+                            </td>
+                            <td><DetalleColor nombre={producto.color} /></td>
+                            <td>{producto.talla ? producto.talla : "Sin talla"}</td>
+                            <td className="num">{producto.cantidad}</td>
+                            <td className="num">
+                              {formatearPrecio(producto.precio * producto.cantidad)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
+                )}
+              </DetalleSeccion>
 
+              <div className="detalle-modal-grid">
+                <DetalleDato icono={Truck} etiqueta="Costo de envío" grande>
+                  {domicilioSeleccionado.costoEnvioPendiente
+                    ? "Por definir"
+                    : formatearPrecio(domicilioSeleccionado.costoEnvio)}
+                </DetalleDato>
+                <DetalleDato icono={Wallet} etiqueta="Total del pedido" grande destacada>
+                  {formatearPrecio(domicilioSeleccionado.totalPedido)}
+                </DetalleDato>
+              </div>
 
-                  <div className="am-data-pill">
+              <DetalleSeccion titulo="Observaciones">
+                <p className="detalle-modal-texto">
+                  {domicilioSeleccionado.observaciones ||
+                    "Sin observaciones para esta entrega."}
+                </p>
+              </DetalleSeccion>
 
-                    <span className="am-data-label">OBSERVACIONES</span>
-                    <span className="am-data-value">{domicilioSeleccionado.observaciones ||
-                        "Sin observaciones para esta entrega."}</span>
-
-                  </div>
-
-
-                  {/* REGLA DE NEGOCIO */}
-
-                  {domicilioSeleccionado.estado ===
-                    "Entregado" && (
-
-                    <div className="domicilio-delivered-info">
-
-                      Entrega confirmada. Este domicilio
-                      no puede ser modificado ni avanzar
-                      nuevamente.
-
-                    </div>
-
-                  )}
-
-                </>
-
+              {/* REGLA DE NEGOCIO */}
+              {domicilioSeleccionado.estado === "Entregado" && (
+                <div className="detalle-modal-texto">
+                  Entrega confirmada. Este domicilio no puede ser modificado
+                  ni avanzar nuevamente.
+                </div>
               )}
+            </>
+          )}
 
-            </div>
-
-
-            <div className="domicilio-modal-footer am-footer">
-
-              <button
-                type="button"
-                className="domicilio-cancel-button detail-cerrar-button am-btn-gold"
-                onClick={cerrarDetalle}
-              >
-
-                Cerrar
-
-              </button>
-
-            </div>
-
-          </div>
-
-        </div>
+        </DetalleModal>
 
       )}
 
