@@ -22,6 +22,7 @@ export const RUTAS_PUBLICAS = [
   'POST /api/auth/verificar/reenviar',
   'GET /api/productos',
   'GET /api/categorias',
+  'GET /api/envio/tarifa',
 ]
 
 const exactas = new Set(RUTAS_PUBLICAS.filter((clave) => !clave.endsWith('/*')))

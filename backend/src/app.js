@@ -21,6 +21,7 @@ import coloresAdminRouter from './routes/coloresAdmin.js'
 import proveedoresAdminRouter from './routes/proveedoresAdmin.js'
 import comprasAdminRouter from './routes/comprasAdmin.js'
 import configuracionRouter from './routes/configuracion.js'
+import envioRouter from './routes/envio.js'
 import pruebasRouter from './routes/pruebas.js'
 import { modoSimulacion } from './services/correos.js'
 import { limitadorGeneral } from './middlewares/limitadores.js'
@@ -93,6 +94,7 @@ app.use('/api/admin/colores', coloresAdminRouter)
 app.use('/api/admin/proveedores', proveedoresAdminRouter)
 app.use('/api/admin/compras', comprasAdminRouter)
 app.use('/api/configuracion', configuracionRouter)
+app.use('/api/envio', envioRouter)
 
 // MODO DE PRUEBA: la bandeja de correos simulados (que contiene contraseñas
 // temporales) solo se monta fuera de producción y sin BREVO_API_KEY. En
