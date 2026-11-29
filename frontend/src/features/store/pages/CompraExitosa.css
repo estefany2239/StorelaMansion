@@ -13,9 +13,14 @@
 
 .compra-exitosa-card {
   width: 100%;
-  max-width: 470px;
+  max-width: 560px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
   text-align: center;
-  padding: 44px 40px;
+  padding: 40px 32px;
   border-radius: 18px;
   background-color: var(--surface-color);
   border: 1px solid var(--border-color);
@@ -26,19 +31,31 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
   color: var(--gold);
+  animation: compra-exitosa-check 0.4s ease-out both;
+}
+
+@keyframes compra-exitosa-check {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .compra-exitosa-title {
-  margin: 0 0 12px;
+  margin: 0;
   font-family: var(--font-display);
   font-size: 1.9rem;
   color: var(--text-primary);
 }
 
 .compra-exitosa-copy {
-  margin: 0 0 26px;
+  margin: 0;
+  max-width: 460px;
   line-height: 1.6;
   font-size: 15px;
   color: var(--text-secondary);
@@ -48,24 +65,139 @@
   color: var(--gold);
 }
 
-.compra-exitosa-btn {
-  width: 100%;
-  padding: 14px 18px;
-  border: none;
+/* Franja con número y total del pedido */
+.compra-exitosa-resumen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 8px 16px;
   border-radius: 999px;
-  background-color: var(--gold);
-  color: #000000;
-  font-size: 14px;
-  font-weight: 800;
+  border: 1px solid var(--border-color);
+  background-color: var(--surface-secondary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.compra-exitosa-resumen strong {
+  color: var(--text-primary);
+}
+
+.compra-exitosa-resumen-sep {
+  color: var(--gold);
+}
+
+/* Botones */
+.compra-exitosa-acciones {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.compra-exitosa-btn,
+.compra-exitosa-btn-sec {
+  flex: 1 1 0;
+  max-width: 240px;
+  min-height: 50px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   transition:
-    background-color 0.25s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease,
+    background-color 0.2s ease;
+}
+
+/* Principal: mismo degradado que "Confirmar y pagar" */
+.compra-exitosa-btn {
+  border: none;
+  background: linear-gradient(180deg, #d4af37 0%, #e6c65a 100%);
+  color: #1a1407;
+  box-shadow: 0 8px 20px rgba(212, 175, 55, 0.35);
 }
 
 .compra-exitosa-btn:hover {
-  background-color: var(--gold-light);
   transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(212, 175, 55, 0.25);
+  filter: brightness(1.04);
+  box-shadow: 0 10px 22px rgba(212, 175, 55, 0.42);
+}
+
+/* Secundario: borde dorado fino, fondo transparente */
+.compra-exitosa-btn-sec {
+  border: 1px solid var(--gold);
+  background-color: transparent;
+  color: var(--gold-dark);
+}
+
+.compra-exitosa-btn-sec:hover {
+  transform: translateY(-2px);
+  background-color: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+.compra-exitosa-btn:active,
+.compra-exitosa-btn-sec:active {
+  transform: translateY(0);
+}
+
+.compra-exitosa-btn:focus-visible,
+.compra-exitosa-btn-sec:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Móvil: botones apilados a ancho completo */
+@media (max-width: 520px) {
+  .compra-exitosa-section {
+    padding: 40px 14px;
+  }
+
+  .compra-exitosa-card {
+    padding: 32px 20px;
+    gap: 16px;
+  }
+
+  .compra-exitosa-title {
+    font-size: 1.6rem;
+  }
+
+  .compra-exitosa-acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .compra-exitosa-btn,
+  .compra-exitosa-btn-sec {
+    max-width: none;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compra-exitosa-icon {
+    animation: none;
+  }
+
+  .compra-exitosa-btn,
+  .compra-exitosa-btn-sec {
+    transition: none;
+  }
+
+  .compra-exitosa-btn:hover,
+  .compra-exitosa-btn-sec:hover {
+    transform: none;
+  }
 }

@@ -1361,6 +1361,9 @@ export default function App() {
           cartCount={cantidadCarrito}
           onCartClick={() => setIsCartOpen(true)}
 
+          pedido={pedidosCliente[0]}
+          onSeguirComprando={handleSeguirComprando}
+
           onVerMisPedidos={() => {
             setCurrentView("mis-pedidos");
             window.scrollTo({ top: 0, behavior: "smooth" });
