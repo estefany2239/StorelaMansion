@@ -44,3 +44,4 @@ temp/
 *.temp
 *.swp
 coverage/
+backend/scripts/vistaPreviaCorreos.html
