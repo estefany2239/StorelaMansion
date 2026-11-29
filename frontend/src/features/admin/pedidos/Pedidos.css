@@ -646,6 +646,16 @@
   cursor: not-allowed;
 }
 
+/* Acciones bloqueadas en pedido cerrado (modales de comprobante y detalle). */
+button.pedido-accion-cerrada,
+button.pedido-accion-cerrada:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+  transform: none;
+  box-shadow: none;
+}
+
 
 .pedido-actions button.disabled:hover {
   color:
@@ -1674,7 +1684,7 @@
 
 .admin-container.admin-dark .pedido-modal {
   background:
-    #1e1e1e;
+    var(--admin-card);
 }
 
 
@@ -1686,7 +1696,7 @@
 
 .admin-container.admin-dark .pedido-modal-header h3 {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1702,25 +1712,25 @@
 .admin-container.admin-dark .pedido-form-group input,
 .admin-container.admin-dark .pedido-form-group select {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
 .admin-container.admin-dark .pedido-info-value {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1738,7 +1748,7 @@
 
 .admin-container.admin-dark .pedido-product-item strong {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1787,13 +1797,13 @@
 
 .admin-container.admin-dark .pedido-product-edit-field input {
   background:
-    #181818;
+    var(--admin-field-bg);
 
   border-color:
     rgba(255, 255, 255, 0.15);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1802,7 +1812,7 @@
     rgba(212, 175, 55, 0.12);
 
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1820,7 +1830,7 @@
 
 .admin-container.admin-dark .pedido-abonos-resumen-item strong {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1852,7 +1862,7 @@
 .admin-container.admin-dark .pedido-abono-info strong,
 .admin-container.admin-dark .pedido-abono-valor {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -1879,7 +1889,7 @@
 
 .admin-container.admin-dark .pedido-total-box strong {
   color:
-    #ffffff;
+    var(--admin-text);
 }
 
 
@@ -2170,12 +2180,12 @@
 }
 
 .admin-container.admin-dark .pedido-pago-badge.no-aplica {
-  background: #2a2a2a;
+  background: var(--admin-surface-2);
   color: #b0b0b0;
 }
 
 .admin-container.admin-dark .pedido-payment-verification {
-  background: #151515;
+  background: var(--admin-field-bg);
   border-color: #333333;
 }
 
@@ -2188,7 +2198,7 @@
 }
 
 .admin-container.admin-dark .pedido-payment-amount strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .pedido-payment-reject {
@@ -2297,6 +2307,206 @@
 .pedido-comprobante-badge.rechazado {
   background: #fde5e5;
   color: #e53935;
+}
+
+.pedido-comprobante-badge.parcial {
+  background: #fdebd3;
+  color: #b45309;
+}
+
+/* Aprobar parcial: mismo formato que Aprobar/Rechazar, en ámbar/dorado */
+.pedido-payment-partial {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d97706;
+  border-radius: 8px;
+  background: rgba(217, 119, 6, 0.08);
+  color: #b45309;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+.pedido-payment-partial:hover {
+  filter: brightness(0.94);
+}
+
+.pedido-payment-partial:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pedido-comprobante-parcial {
+  margin-top: 14px;
+  padding: 16px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  border: 1px dashed rgba(217, 119, 6, 0.55);
+  border-radius: 10px;
+
+  background: rgba(217, 119, 6, 0.05);
+}
+
+.pedido-comprobante-parcial label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+
+  color: #667085;
+}
+
+.pedido-comprobante-parcial input,
+.pedido-comprobante-parcial textarea {
+  width: 100%;
+  padding: 10px 12px;
+
+  box-sizing: border-box;
+
+  border: 1px solid #d7d7d7;
+  border-radius: 9px;
+  outline: none;
+
+  background: #ffffff;
+
+  font-family: var(--font-body, "Inter", sans-serif);
+  font-size: 14px;
+  color: #222222;
+}
+
+.pedido-comprobante-parcial textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.pedido-comprobante-parcial input:focus,
+.pedido-comprobante-parcial textarea:focus {
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12);
+}
+
+.pedido-comprobante-parcial-resumen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.pedido-comprobante-parcial-resumen div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(217, 119, 6, 0.08);
+}
+
+.pedido-comprobante-parcial-resumen span {
+  font-size: 11px;
+  color: #8a94a6;
+}
+
+.pedido-comprobante-parcial-resumen strong {
+  font-size: 14px;
+  color: #222222;
+}
+
+.pedido-comprobante-parcial-resumen div:last-child strong {
+  color: #b45309;
+}
+
+.admin-container.admin-dark .pedido-comprobante-badge.parcial {
+  background: rgba(217, 119, 6, 0.2);
+  color: #fbbf24;
+}
+
+.admin-container.admin-dark .pedido-payment-partial {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial label,
+.admin-container.admin-dark .pedido-comprobante-parcial-resumen span {
+  color: #a3a3a3;
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial input,
+.admin-container.admin-dark .pedido-comprobante-parcial textarea {
+  border-color: #3a3a3a;
+  background: var(--admin-card);
+  color: #f2f2f2;
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial-resumen div {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial-resumen strong {
+  color: #f2f2f2;
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial-resumen div:last-child strong {
+  color: #fbbf24;
+}
+
+/* Corrección solicitada: el cliente debe subir un comprobante nuevo */
+.pedido-comprobante-badge.correccion {
+  background: #e6ecfd;
+  color: #3557c7;
+}
+
+.admin-container.admin-dark .pedido-comprobante-badge.correccion {
+  background: rgba(99, 132, 241, 0.2);
+  color: #a5b8fc;
+}
+
+.pedido-comprobante-parcial .pedido-comprobante-correccion-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #344054;
+  cursor: pointer;
+}
+
+.pedido-comprobante-parcial .pedido-comprobante-correccion-check input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: #d97706;
+  cursor: pointer;
+}
+
+.admin-container.admin-dark .pedido-comprobante-parcial .pedido-comprobante-correccion-check {
+  color: #e5e5e5;
+}
+
+.pedido-comprobante-parcial textarea[aria-invalid="true"],
+.pedido-comprobante-parcial input[aria-invalid="true"] {
+  border-color: #e53935;
+}
+
+@media (max-width: 600px) {
+  .pedido-comprobante-actions .pedido-payment-partial {
+    width: 100%;
+  }
+
+  .pedido-comprobante-parcial-resumen {
+    grid-template-columns: 1fr;
+  }
 }
 
 .pedido-comprobante-actions {
@@ -2645,7 +2855,7 @@
 }
 
 .admin-container.admin-dark .pedido-comprobante-preview {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.15);
 }
 
@@ -2678,9 +2888,9 @@
 }
 
 .admin-container.admin-dark .pedido-comprobante-rechazo textarea {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .pedido-comprobante-contador {
@@ -2696,7 +2906,7 @@
 }
 
 .admin-container.admin-dark .pedido-comprobante-item-head strong {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .admin-container.admin-dark .pedido-comprobante-item-info > span {
@@ -2708,7 +2918,7 @@
 }
 
 .admin-container.admin-dark .pedido-comprobante-miniatura {
-  background: #181818;
+  background: var(--admin-field-bg);
   border-color: rgba(255, 255, 255, 0.15);
 }
 
@@ -3314,6 +3524,53 @@
 [data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-aviso { color: #fbbf24; }
 .admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.anulada,
 [data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.anulada { color: #f87171; }
+
+/* Detalle del pedido con el modal dorado compartido (DetalleModal): la
+   clase pedido-modal--detalle se conserva solo para las piezas internas
+   (verificación de pago, ventas adicionales, historial, abono). Aquí se
+   anula su caja antigua para que mande detalleModal.css. */
+.detalle-modal.pedido-modal--detalle {
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  max-width: 940px;
+  max-height: calc(100vh - 40px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+}
+
+.admin-container.admin-dark .detalle-modal.pedido-modal--detalle {
+  border: 1px solid #333333;
+}
+
+.detalle-modal.pedido-modal--detalle .detalle-ver-mas {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.detalle-modal.pedido-modal--detalle .detalle-historial-wrap,
+.detalle-modal.pedido-modal--detalle .detalle-ventas-adicionales {
+  margin-top: 0;
+}
+
+.detalle-modal.pedido-modal--detalle .detalle-modal-footer-info {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .detalle-modal.pedido-modal--detalle {
+    max-width: 100%;
+    padding: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .detalle-modal.pedido-modal--detalle {
+    max-height: calc(100vh - 20px);
+    border-radius: 16px;
+  }
+}
 
 /* Responsive */
 @media (max-width: 900px) {

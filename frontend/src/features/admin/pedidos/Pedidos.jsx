@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 
 import {
   Plus,
@@ -14,7 +14,10 @@ import {
   ImageOff,
   Loader2,
   ShoppingBag,
-  Calendar
+  Calendar,
+  Clock,
+  Upload,
+  CheckCircle
 } from "lucide-react";
 
 import "./Pedidos.css";
@@ -42,19 +45,48 @@ import {
   obtenerArchivoComprobantePedido,
   aprobarComprobantePedido,
   rechazarComprobantePedido,
+  solicitarCorreccionComprobantePedido,
   obtenerAbonosPedido,
   registrarAbonoPedido,
   obtenerConfiguracionAbonos,
   crearPedidoPanel,
   crearVentaAdicional,
   subirComprobantePedido,
-  obtenerPedido
+  obtenerPedido,
+  obtenerTarifaEnvio
 } from "../../../shared/services/api";
-import { validarComprobante } from "../../store/data/pedidosCliente";
+import DIVIPOLA from "../../../shared/data/divipola.json";
+import { esValleAburra } from "../../../shared/utils/envio";
+import {
+  validarComprobante,
+  TIPOS_COMPROBANTE_PERMITIDOS,
+  MAX_BYTES_COMPROBANTE
+} from "../../store/data/pedidosCliente";
 
 // Mismos medios que acepta el backend para pagos registrados por el personal
 // (formulario de abonos).
 const METODOS_PAGO_NUEVA_VENTA = ["Efectivo", "Transferencia", "Nequi", "Bancolombia", "QR"];
+
+const OPCIONES_PAGO_NUEVA_VENTA = [
+  ["ninguno", "Sin pago por ahora", Clock],
+  ["comprobante", "Subir comprobante", Upload],
+  ["aprobado", "Aprobar pago ahora", CheckCircle]
+];
+
+// Texto de formatos permitidos derivado de lo que valida validarComprobante.
+const FORMATOS_COMPROBANTE_TEXTO = (() => {
+  const nombres = TIPOS_COMPROBANTE_PERMITIDOS.map((tipo) => tipo.split("/")[1].toUpperCase());
+  const lista = nombres.length > 1
+    ? `${nombres.slice(0, -1).join(", ")} o ${nombres[nombres.length - 1]}`
+    : nombres[0];
+  return `${lista} · máximo ${MAX_BYTES_COMPROBANTE / (1024 * 1024)} MB`;
+})();
+
+const formatearTamanoArchivo = (bytes) => {
+  const valor = Number(bytes) || 0;
+  if (valor < 1024 * 1024) return `${Math.max(1, Math.round(valor / 1024))} KB`;
+  return `${(valor / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+};
 
 
 const SIGUIENTE_ESTADO = {
@@ -69,6 +101,24 @@ const SIGUIENTE_ESTADO = {
 // servidor ignora. Ponlo en true para reactivar la edición completa.
 const EDICION_COMPLETA_PEDIDO = false;
 const IVA_TASA_INCLUIDO = 0.19;
+
+// Etiqueta visible de la modalidad, igual que el checkout del cliente
+// ("Transferencia" / "Contra entrega"). Solo presentación: el valor que se
+// envía y se guarda sigue siendo "Pago anticipado".
+const etiquetaModalidad = (modalidad) =>
+  modalidad === "Pago anticipado" ? "Transferencia" : modalidad || "—";
+
+// "LA ESTRELLA" -> "La Estrella" (los nombres DIVIPOLA vienen en mayúsculas).
+const nombreUbicacionVisible = (nombre) =>
+  String(nombre || "")
+    .toLocaleLowerCase("es-CO")
+    .split(" ")
+    .map((palabra, indice) =>
+      indice > 0 && ["de", "del", "la", "las", "los", "y", "el"].includes(palabra)
+        ? palabra
+        : palabra.charAt(0).toLocaleUpperCase("es-CO") + palabra.slice(1)
+    )
+    .join(" ");
 
 const buscarClientesPedido = async (texto) => {
   const params = new URLSearchParams({ q: texto });
@@ -159,6 +209,11 @@ const mapearPedidoBackend = (pedido) => {
     abonos,
     totalPagado,
     saldo,
+    // Monto que debe quedar abonado para confirmar el pago (lo calcula el
+    // backend con la misma regla de la aprobación de comprobantes).
+    montoRequerido: Number.isFinite(Number(pedido.monto_requerido))
+      ? Number(pedido.monto_requerido)
+      : null,
     // Ventas adicionales enlazadas (productos agregados después). Solo
     // informativo: no cambian total, abonado ni saldo del pedido.
     ventasAdicionales: (Array.isArray(pedido.ventas_adicionales) ? pedido.ventas_adicionales : []).map((venta) => ({
@@ -205,6 +260,17 @@ const fechaHoyBogota = () => {
   return `${parte("year")}-${parte("month")}-${parte("day")}`;
 };
 
+// Pedido cerrado: ya salió de 'Registrado' y no tiene saldo pendiente
+// (abonado >= total). Solo se puede consultar y avanzar su estado.
+const esPedidoCerrado = (pedido) => {
+  if (!pedido || pedido.estado === "Registrado") return false;
+  const total = Number(pedido.total) || 0;
+  const abonado = Number(pedido.totalPagado) || 0;
+  return abonado >= total;
+};
+
+const TEXTO_PEDIDO_CERRADO = "Pedido cerrado";
+
 const claseEstadoPagoMonto = (estadoPago) => {
   const valor = String(estadoPago || "").toLowerCase();
   if (valor.includes("parcial")) return "parcial";
@@ -216,7 +282,41 @@ const claseEstadoComprobante = (estado) => {
   const valor = String(estado || "").toLowerCase();
   if (valor === "aprobado") return "aprobado";
   if (valor === "rechazado") return "rechazado";
+  if (valor === "parcial") return "parcial";
+  if (valor === "corrección solicitada") return "correccion";
   return "pendiente";
+};
+
+const ESTADO_CORRECCION = "Corrección solicitada";
+
+const formatearPesos = (valor) =>
+  new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0
+  }).format(Number(valor) || 0);
+
+// Texto del badge: un comprobante aprobado parcialmente muestra el monto.
+const etiquetaEstadoComprobante = (comprobante) =>
+  comprobante?.estado === "Parcial"
+    ? `Parcial · ${formatearPesos(comprobante.monto_aprobado)}`
+    : comprobante?.estado === ESTADO_CORRECCION && Number(comprobante.monto_aprobado) > 0
+      ? `${ESTADO_CORRECCION} · abono ${formatearPesos(comprobante.monto_aprobado)}`
+      : comprobante?.estado || "";
+
+// Requerido / ya abonado / falta para el formulario de aprobación parcial.
+const resumenPagoRequerido = (pedido) => {
+  if (!pedido) return { requerido: 0, abonado: 0, falta: 0 };
+
+  const requerido =
+    pedido.montoRequerido !== null && pedido.montoRequerido !== undefined
+      ? pedido.montoRequerido
+      : montoPagoEsperado(pedido);
+  const abonado = Number(pedido.totalPagado) || 0;
+  const saldo = Math.max(0, Number(pedido.saldo) || 0);
+  const falta = Math.max(0, Math.min(requerido - abonado, saldo));
+
+  return { requerido, abonado, falta };
 };
 
 const montoPagoEsperado = (pedido) => {
@@ -568,6 +668,29 @@ export default function Pedidos({ user }) {
   const [comprobanteEnProceso, setComprobanteEnProceso] =
     useState(false);
 
+  // Solicitar corrección (comprobante que no se puede validar). Reemplaza
+  // a "Aprobar parcial": puede registrar un abono opcional.
+  const [mostrarCorreccionComprobante, setMostrarCorreccionComprobante] =
+    useState(false);
+
+  const [motivoCorreccion, setMotivoCorreccion] =
+    useState("");
+
+  const [errorMotivoCorreccion, setErrorMotivoCorreccion] =
+    useState("");
+
+  const [registrarAbonoCorreccion, setRegistrarAbonoCorreccion] =
+    useState(false);
+
+  const [montoCorreccion, setMontoCorreccion] =
+    useState("");
+
+  const [errorMontoCorreccion, setErrorMontoCorreccion] =
+    useState("");
+
+  const [confirmarCorreccion, setConfirmarCorreccion] =
+    useState(false);
+
   const comprobantesSolicitadosRef = useRef(
     new Set()
   );
@@ -621,6 +744,9 @@ export default function Pedidos({ user }) {
 
   const [abonosPedido, setAbonosPedido] = useState([]);
   const [totalesAbonosPedido, setTotalesAbonosPedido] = useState(null);
+  // Corrección solicitada del último comprobante (GET /abonos -> correccion).
+  const [correccionAbonosPedido, setCorreccionAbonosPedido] = useState(null);
+  const [correccionDetalle, setCorreccionDetalle] = useState(null);
   const [cargandoAbonosPedido, setCargandoAbonosPedido] = useState(false);
   const [errorAbonosPedido, setErrorAbonosPedido] = useState("");
 
@@ -670,11 +796,19 @@ export default function Pedidos({ user }) {
     direccion: "",
     modalidad: "Pago anticipado",
     entrega: "",
+    departamentoCodigo: "",
+    municipioCodigo: "",
+    barrio: "",
     abono: "0",
     productos: []
   });
 
   const [errores, setErrores] = useState({});
+
+  // Última respuesta de GET /api/envio/tarifa del Registrar pedido, ligada a
+  // la ubicación y subtotal con los que se pidió (si no coincide: cargando).
+  const [tarifaRegistro, setTarifaRegistro] = useState({ clave: "", estado: "", datos: null });
+  const [reintentoTarifaRegistro, setReintentoTarifaRegistro] = useState(0);
 
   // Editar pedido = agregar productos que forman una VENTA ADICIONAL
   // enlazada al pedido (el pedido original no cambia).
@@ -684,6 +818,18 @@ export default function Pedidos({ user }) {
   const [archivoNuevaVenta, setArchivoNuevaVenta] = useState(null);
   const [errorArchivoNuevaVenta, setErrorArchivoNuevaVenta] = useState("");
   const [guardandoNuevaVenta, setGuardandoNuevaVenta] = useState(false);
+  const [arrastrandoNuevaVenta, setArrastrandoNuevaVenta] = useState(false);
+  // Miniatura del comprobante elegido (solo imágenes). Se libera al cambiar
+  // o quitar el archivo y al desmontar; cerrar el modal lo deja en null.
+  const miniaturaNuevaVenta = useMemo(
+    () => (archivoNuevaVenta && String(archivoNuevaVenta.type).startsWith("image/")
+      ? URL.createObjectURL(archivoNuevaVenta)
+      : ""),
+    [archivoNuevaVenta]
+  );
+  useEffect(() => () => {
+    if (miniaturaNuevaVenta) URL.revokeObjectURL(miniaturaNuevaVenta);
+  }, [miniaturaNuevaVenta]);
   // Al cambiar, las filas nuevas vuelven a consultar las existencias.
   const [versionStockNuevos, setVersionStockNuevos] = useState(0);
   const guardandoNuevaVentaRef = useRef(false);
@@ -803,21 +949,82 @@ export default function Pedidos({ user }) {
   );
   // Pedido guarda iva=0; este desglose referencial asume IVA incluido en precio.
   const ivaIncluidoPedido = Math.round(subtotalPedido * IVA_TASA_INCLUIDO / (1 + IVA_TASA_INCLUIDO));
-  const abonoInicialPedido = Math.max(Number(formulario.abono) || 0, 0);
-  // Resumen de Registrar pedido (allí nunca hubo filas nuevas: mismo
-  // resultado que antes).
-  const subtotalNuevosPedido = 0;
-  const nuevoTotalPedido = subtotalPedido + subtotalNuevosPedido;
-  const nuevoSaldoPedido = Math.max(nuevoTotalPedido - abonoInicialPedido, 0);
+  // ---------------------------------------------------------
+  // Envío del Registrar pedido (mismos catálogo y endpoint que el
+  // checkout). Solo informa: el backend lo recalcula en POST /panel.
+  // ---------------------------------------------------------
+  const departamentoEntrega = DIVIPOLA.departamentos.find(
+    (d) => d.codigo === formulario.departamentoCodigo
+  );
+  const municipiosEntrega = departamentoEntrega?.municipios ?? [];
+  const municipioEntrega = municipiosEntrega.find(
+    (m) => m.codigo === formulario.municipioCodigo
+  );
+  const ubicacionEntregaCompleta = Boolean(departamentoEntrega && municipioEntrega);
+  const entregaEnValle = ubicacionEntregaCompleta && esValleAburra(municipioEntrega.codigo);
+  const metodoEnvioRegistro = !ubicacionEntregaCompleta
+    ? null
+    : entregaEnValle ? "Domicilio" : "Transportadora";
+
+  const claveTarifaRegistro = mostrarModal && !modoEdicion && ubicacionEntregaCompleta
+    ? `${departamentoEntrega.codigo}|${municipioEntrega.codigo}|${subtotalPedido}|${reintentoTarifaRegistro}`
+    : "";
+  const estadoTarifaRegistro = !claveTarifaRegistro
+    ? ""
+    : tarifaRegistro.clave === claveTarifaRegistro ? tarifaRegistro.estado : "cargando";
+  const datosTarifaRegistro = estadoTarifaRegistro === "ok" ? tarifaRegistro.datos : null;
+  const esDomicilioRegistro = metodoEnvioRegistro === "Domicilio";
+  const tarifaDomicilioRegistro =
+    esDomicilioRegistro && datosTarifaRegistro?.tipo === "domicilio" ? datosTarifaRegistro : null;
+  const envioRegistroCargando = esDomicilioRegistro && estadoTarifaRegistro === "cargando";
+  const envioRegistroError = esDomicilioRegistro && estadoTarifaRegistro === "error";
+  const costoEnvioRegistro = tarifaDomicilioRegistro ? Number(tarifaDomicilioRegistro.valor) || 0 : 0;
+  const textoEnvioRegistro = !ubicacionEntregaCompleta
+    ? "Elige la ubicación"
+    : metodoEnvioRegistro === "Transportadora"
+      ? "Por transportadora · se cotiza"
+      : envioRegistroCargando
+        ? "Calculando…"
+        : envioRegistroError
+          ? "No disponible"
+          : tarifaDomicilioRegistro?.gratis
+            ? "Gratis"
+            : tarifaDomicilioRegistro
+              ? `$${costoEnvioRegistro.toLocaleString("es-CO")} · ${tarifaDomicilioRegistro.zona}`
+              : "Por confirmar";
+  const montoTotalRegistro = subtotalPedido + costoEnvioRegistro;
+  // Misma regla que montoRequerido() del backend: 50 % redondeado a pesos.
+  const abonoRequeridoRegistro = Math.round(montoTotalRegistro * 0.5);
+
+  const departamentoTarifaNombre = departamentoEntrega?.nombre || "";
+  const municipioTarifaNombre = municipioEntrega?.nombre || "";
+
+  useEffect(() => {
+    if (!claveTarifaRegistro) return undefined;
+    const controlador = new AbortController();
+    obtenerTarifaEnvio(
+      {
+        departamento: departamentoTarifaNombre,
+        ciudad: municipioTarifaNombre,
+        subtotal: subtotalPedido
+      },
+      { signal: controlador.signal }
+    )
+      .then((datos) => setTarifaRegistro({ clave: claveTarifaRegistro, estado: "ok", datos }))
+      .catch((error) => {
+        if (error?.name === "AbortError") return;
+        setTarifaRegistro({ clave: claveTarifaRegistro, estado: "error", datos: null });
+      });
+    return () => controlador.abort();
+  }, [claveTarifaRegistro, departamentoTarifaNombre, municipioTarifaNombre, subtotalPedido]);
 
   // Venta adicional: Σ precio × cantidad de las filas nuevas (referencial;
   // el backend recalcula el precio desde la variante).
   const valorNuevaVenta = (productosNuevos || []).reduce(
     (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
   );
-  const totalPedidoEditado = Number(
-    pedidos.find((pedido) => pedido.id === formulario.id)?.total ?? subtotalPedido
-  ) || 0;
+  // Lo que se paga ahora en la venta adicional (solo para mostrar).
+  const abonadoNuevaVenta = pagoNuevaVenta === "aprobado" ? valorNuevaVenta : 0;
   const pedidoAdmiteAgregar = modoEdicion && formulario.estado === "Registrado";
   // Todas las filas nuevas deben estar completas: variante elegida, cantidad
   // entera dentro del stock y sin repetir variante entre filas nuevas.
@@ -1100,6 +1307,12 @@ export default function Pedidos({ user }) {
 
       entrega: "",
 
+      departamentoCodigo: "",
+
+      municipioCodigo: "",
+
+      barrio: "",
+
       abono: "0",
 
       productos: []
@@ -1133,6 +1346,11 @@ export default function Pedidos({ user }) {
 
       return;
 
+    }
+
+    if (esPedidoCerrado(pedido)) {
+      mostrarToast(TEXTO_PEDIDO_CERRADO, "error");
+      return;
     }
 
 
@@ -1270,10 +1488,30 @@ export default function Pedidos({ user }) {
     );
   };
 
+  // Un archivo que no pasa validarComprobante no se queda seleccionado.
+  const aplicarArchivoNuevaVenta = (archivo) => {
+    if (!archivo) return;
+    const error = validarComprobante(archivo);
+    setArchivoNuevaVenta(error ? null : archivo);
+    setErrorArchivoNuevaVenta(error);
+  };
+
   const seleccionarArchivoNuevaVenta = (evento) => {
-    const archivo = evento.target.files?.[0] || null;
-    setArchivoNuevaVenta(archivo);
-    setErrorArchivoNuevaVenta(archivo ? validarComprobante(archivo) : "");
+    aplicarArchivoNuevaVenta(evento.target.files?.[0] || null);
+    // Permite volver a elegir el mismo archivo después de quitarlo.
+    evento.target.value = "";
+  };
+
+  const quitarArchivoNuevaVenta = () => {
+    setArchivoNuevaVenta(null);
+    setErrorArchivoNuevaVenta("");
+  };
+
+  const soltarArchivoNuevaVenta = (evento) => {
+    evento.preventDefault();
+    setArrastrandoNuevaVenta(false);
+    if (guardandoNuevaVenta) return;
+    aplicarArchivoNuevaVenta(evento.dataTransfer?.files?.[0] || null);
   };
 
   // =====================================================
@@ -1398,6 +1636,21 @@ export default function Pedidos({ user }) {
         nuevosErrores.direccion = "Este campo es obligatorio.";
       }
 
+      // Registrar: la ubicación decide el envío (Domicilio en el Valle de
+      // Aburrá, con barrio obligatorio como en el checkout; fuera,
+      // Transportadora).
+      if (!modoEdicion) {
+        if (!departamentoEntrega) {
+          nuevosErrores.departamento = "Selecciona un departamento.";
+        }
+        if (!municipioEntrega) {
+          nuevosErrores.municipio = "Selecciona una ciudad o municipio.";
+        }
+        if (entregaEnValle && !String(formulario.barrio || "").trim()) {
+          nuevosErrores.barrio = "Este campo es obligatorio.";
+        }
+      }
+
       if (formulario.productos.length === 0) {
         nuevosErrores.productos = "Agrega al menos un producto al pedido.";
       }
@@ -1422,6 +1675,16 @@ export default function Pedidos({ user }) {
       return;
 
     } else {
+      // Sin tarifa confirmada no se registra un pedido a domicilio.
+      if (envioRegistroCargando || envioRegistroError) {
+        mostrarToast(
+          envioRegistroCargando
+            ? "Estamos calculando el costo de envío. Espera un momento."
+            : "No se pudo calcular el costo de envío. Reintenta antes de crear el pedido.",
+          "error"
+        );
+        return;
+      }
       const claveIdempotencia = typeof crypto !== "undefined" && crypto.randomUUID
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -1429,7 +1692,17 @@ export default function Pedidos({ user }) {
         await crearPedidoPanel({
           id_cliente: Number(formulario.idCliente),
           modalidad: formulario.modalidad,
-          entrega: formulario.entrega.trim(),
+          // Mismo formato que espera POST /panel (validarEntrega): el
+          // servidor valida la zona por código DANE y recalcula el envío.
+          entrega: {
+            nombre_entrega: formulario.cliente,
+            telefono_entrega: clienteSeleccionado?.telefono || "",
+            departamento_codigo: formulario.departamentoCodigo,
+            municipio_codigo: formulario.municipioCodigo,
+            direccion: formulario.entrega.trim(),
+            ...(entregaEnValle ? { barrio: String(formulario.barrio || "").trim() } : {}),
+            metodo_envio: metodoEnvioRegistro
+          },
           abono: Number(formulario.abono) || 0,
           items: (formulario.productos || []).map(({ id_variante, cantidad }) => ({
             id_variante: Number(id_variante),
@@ -1444,6 +1717,16 @@ export default function Pedidos({ user }) {
       } catch (error) {
         if (error?.status === 409) {
           setErrores({ productos: error.message || "El stock cambió. Revisa las cantidades del pedido." });
+        }
+        // Campo de entrega señalado por el backend -> bajo su input.
+        const campoEntrega = {
+          departamento_codigo: "departamento",
+          municipio_codigo: "municipio",
+          barrio: "barrio",
+          direccion: "direccion"
+        }[error?.campo];
+        if (campoEntrega) {
+          setErrores((actuales) => ({ ...actuales, [campoEntrega]: error.message }));
         }
         mostrarToast(error?.message || "No se pudo crear el pedido", "error");
       }
@@ -1585,6 +1868,11 @@ export default function Pedidos({ user }) {
     const { pedido, accion } = pedidoPagoAccion;
 
     setPedidoPagoAccion(null);
+
+    if (esPedidoCerrado(pedido)) {
+      mostrarToast(TEXTO_PEDIDO_CERRADO, "error");
+      return;
+    }
     setPagoEnProceso(true);
 
     try {
@@ -1735,6 +2023,7 @@ export default function Pedidos({ user }) {
     setMostrarRechazoComprobante(false);
     setMotivoRechazo("");
     setErrorMotivoRechazo("");
+    limpiarCorreccion();
     setCargandoComprobantes(true);
 
     try {
@@ -1788,6 +2077,7 @@ export default function Pedidos({ user }) {
     setMostrarRechazoComprobante(false);
     setMotivoRechazo("");
     setErrorMotivoRechazo("");
+    limpiarCorreccion();
     setLightboxComprobante(null);
 
   };
@@ -1833,7 +2123,7 @@ export default function Pedidos({ user }) {
 
   const ejecutarAprobarComprobante = async () => {
 
-    if (!pedidoComprobante) return;
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
 
     const comprobante = comprobantes[0];
 
@@ -1867,7 +2157,7 @@ export default function Pedidos({ user }) {
       if (respuesta?.correo_enviado === false) {
         mostrarToast(
           "Comprobante aprobado. La acción se guardó, pero el correo al cliente no salió.",
-          "error"
+          "advertencia"
         );
       } else {
         mostrarToast("Comprobante aprobado con éxito");
@@ -1891,6 +2181,9 @@ export default function Pedidos({ user }) {
 
   const abrirRechazoComprobante = () => {
 
+    if (esPedidoCerrado(pedidoComprobante)) return;
+
+    limpiarCorreccion();
     setMostrarRechazoComprobante(true);
     setMotivoRechazo("");
     setErrorMotivoRechazo("");
@@ -1898,9 +2191,165 @@ export default function Pedidos({ user }) {
   };
 
 
+  function limpiarCorreccion() {
+    setMostrarCorreccionComprobante(false);
+    setMotivoCorreccion("");
+    setErrorMotivoCorreccion("");
+    setRegistrarAbonoCorreccion(false);
+    setMontoCorreccion("");
+    setErrorMontoCorreccion("");
+    setConfirmarCorreccion(false);
+  }
+
+
+  const abrirCorreccionComprobante = () => {
+
+    if (esPedidoCerrado(pedidoComprobante)) return;
+
+    setMostrarRechazoComprobante(false);
+    limpiarCorreccion();
+    setMostrarCorreccionComprobante(true);
+
+  };
+
+
+  // Valida el formulario en el cliente; devuelve los datos listos para
+  // enviar o null si hay errores (que quedan visibles en el formulario).
+  const validarCorreccion = () => {
+
+    const motivo = motivoCorreccion.trim();
+    let valido = true;
+
+    if (motivo.length < 10 || motivo.length > 500) {
+      setErrorMotivoCorreccion(
+        "El motivo debe tener entre 10 y 500 caracteres."
+      );
+      valido = false;
+    }
+
+    let monto = null;
+
+    if (registrarAbonoCorreccion) {
+      const { falta } = resumenPagoRequerido(pedidoComprobante);
+      monto = Number(String(montoCorreccion).replace(/[^\d]/g, ""));
+
+      if (!Number.isFinite(monto) || monto <= 0) {
+        setErrorMontoCorreccion("Indica el monto recibido (mayor que 0).");
+        valido = false;
+      } else if (falta <= 0) {
+        setErrorMontoCorreccion(
+          "El pedido ya cubre el monto requerido: no hace falta registrar un abono."
+        );
+        valido = false;
+      } else if (monto >= falta) {
+        setErrorMontoCorreccion(
+          `El monto debe ser menor a lo que falta (${formatearPesos(falta)}). Si cubre lo que falta, usa "Aprobar".`
+        );
+        valido = false;
+      }
+    }
+
+    return valido
+      ? { motivo, registrarAbono: registrarAbonoCorreccion, monto }
+      : null;
+
+  };
+
+
+  const pedirConfirmacionCorreccion = () => {
+
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
+
+    if (validarCorreccion()) {
+      setConfirmarCorreccion(true);
+    }
+
+  };
+
+
+  const ejecutarCorreccionComprobante = async () => {
+
+    setConfirmarCorreccion(false);
+
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
+
+    const comprobante = comprobantes[0];
+
+    if (!comprobante || comprobante.estado !== "Pendiente") {
+      return;
+    }
+
+    const datos = validarCorreccion();
+
+    if (!datos) return;
+
+    const pedidoId = pedidoComprobante.id;
+
+    setComprobanteEnProceso(true);
+
+    try {
+
+      const respuesta =
+        await solicitarCorreccionComprobantePedido(
+          pedidoId,
+          comprobante.id,
+          datos
+        );
+
+      try {
+        await refrescarPedidos();
+      } catch {
+        // La decisión ya quedó guardada; el fallo de recarga no la revierte.
+      }
+
+      quitarComprobantesDelPedido(pedidoId);
+
+      cerrarComprobante();
+
+      const textoAbono = respuesta?.abono_registrado
+        ? ` y se registró un abono de ${formatearPesos(respuesta?.monto_abonado ?? datos.monto)}`
+        : "";
+
+      if (respuesta?.correo_enviado === false) {
+        mostrarToast(
+          `Corrección solicitada${textoAbono}. La acción se guardó, pero el correo al cliente no salió.`,
+          "advertencia"
+        );
+      } else {
+        mostrarToast(
+          `Corrección solicitada${textoAbono}. Se avisó al cliente por correo.`
+        );
+      }
+
+    } catch (error) {
+
+      if (error?.campo === "motivo") {
+        setErrorMotivoCorreccion(
+          error?.message || "El motivo no es válido."
+        );
+      } else if (error?.campo === "monto") {
+        setErrorMontoCorreccion(
+          error?.message || "El monto no es válido."
+        );
+      } else {
+        mostrarToast(
+          mensajeErrorComprobante(error),
+          "error"
+        );
+      }
+
+    } finally {
+
+      setComprobanteEnProceso(false);
+
+    }
+
+  };
+
+
   const ejecutarRechazarComprobante = async () => {
 
-    if (!pedidoComprobante) return;
+    if (!pedidoComprobante || esPedidoCerrado(pedidoComprobante)) return;
 
     const comprobante = comprobantes[0];
 
@@ -1946,7 +2395,7 @@ export default function Pedidos({ user }) {
       if (respuesta?.correo_enviado === false) {
         mostrarToast(
           "Comprobante rechazado. La acción se guardó, pero el correo al cliente no salió.",
-          "error"
+          "advertencia"
         );
       } else {
         mostrarToast("Comprobante rechazado");
@@ -1984,6 +2433,7 @@ export default function Pedidos({ user }) {
     setPedidoSeleccionado(pedido);
 
     setPagosDetalle([]);
+    setCorreccionDetalle(null);
     setErrorPagos("");
     setCargandoPagos(true);
 
@@ -2116,6 +2566,7 @@ export default function Pedidos({ user }) {
         setPagosDetalle(
           Array.isArray(historial?.abonos) ? historial.abonos : []
         );
+        setCorreccionDetalle(historial?.correccion || null);
       } catch {
         // El abono ya quedó guardado; el fallo de recarga no lo revierte.
       }
@@ -2147,11 +2598,13 @@ export default function Pedidos({ user }) {
         setPagosDetalle(
           Array.isArray(respuesta?.abonos) ? respuesta.abonos : []
         );
+        setCorreccionDetalle(respuesta?.correccion || null);
         setCargandoPagos(false);
       })
       .catch((error) => {
         if (!activo) return;
         setPagosDetalle([]);
+        setCorreccionDetalle(null);
         setErrorPagos(
           error?.message || "No se pudo cargar el historial de pagos"
         );
@@ -2199,6 +2652,7 @@ export default function Pedidos({ user }) {
     setPedidoAbonos(pedido);
     setAbonosPedido([]);
     setTotalesAbonosPedido(null);
+    setCorreccionAbonosPedido(null);
     setErrorAbonosPedido("");
     setMostrarAbonos(true);
   };
@@ -2223,6 +2677,7 @@ export default function Pedidos({ user }) {
         if (activo) {
           setAbonosPedido(Array.isArray(respuesta?.abonos) ? respuesta.abonos : []);
           setTotalesAbonosPedido(respuesta?.totales || null);
+          setCorreccionAbonosPedido(respuesta?.correccion || null);
         }
       })
       .catch((error) => {
@@ -2398,7 +2853,7 @@ export default function Pedidos({ user }) {
 
                     <span className="pedido-modalidad">
 
-                      {pedido.modalidad}
+                      {etiquetaModalidad(pedido.modalidad)}
 
                     </span>
 
@@ -2694,11 +3149,18 @@ export default function Pedidos({ user }) {
                             pedido.estado ===
                             "Entregado"
                               ? "Pedido entregado: no se puede modificar"
+                              : esPedidoCerrado(pedido)
+                              ? TEXTO_PEDIDO_CERRADO
                               : "Actualizar pedido"
+                          }
+                          aria-disabled={
+                            pedido.estado === "Entregado" ||
+                            esPedidoCerrado(pedido)
                           }
                           className={
                             pedido.estado ===
-                            "Entregado"
+                            "Entregado" ||
+                            esPedidoCerrado(pedido)
                               ? "disabled"
                               : ""
                           }
@@ -2807,7 +3269,7 @@ export default function Pedidos({ user }) {
 
         <div className="pedido-modal-overlay pedido-modal-overlay--registro pedido-registro-overlay">
 
-          <div className="pedido-modal pedido-modal--registro pedido-registro-modal">
+          <div className={`pedido-modal pedido-modal--registro pedido-registro-modal${modoEdicion ? "" : " pedido-registro-modal--nuevo"}`}>
 
 
             <div className="pedido-modal-header pedido-registro-header">
@@ -2839,58 +3301,9 @@ export default function Pedidos({ user }) {
 
             <div className="pedido-modal-body pedido-registro-body">
 
+              {/* Registrar: sin campo Estado; el backend siempre crea el
+                  pedido como 'Registrado'. */}
               <div className="pedido-registro-franja">
-
-
-              {!modoEdicion && (
-
-              <div className="pedido-form-row">
-
-                <div className="pedido-form-group">
-
-                  <label>
-                    ESTADO
-                  </label>
-
-                  <select
-                    value={
-                      formulario.estado
-                    }
-                      disabled={soloEstadoEditable}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "estado",
-                        e.target.value
-                      )
-                    }
-                  >
-
-                    <option value="Registrado">
-                      Registrado
-                    </option>
-
-                    <option value="En preparación">
-                      En preparación
-                    </option>
-
-                    <option value="Despachado">
-                      Despachado
-                    </option>
-
-                    <option value="Entregado">
-                      Entregado
-                    </option>
-
-                    <option value="Cancelado">
-                      Cancelado
-                    </option>
-
-                  </select>
-
-                </div>
-
-              </div>
-              )}
 
 
               {/* CLIENTE */}
@@ -3092,13 +3505,16 @@ export default function Pedidos({ user }) {
 
                   <div className="pedido-registro-date">
                     <Calendar size={16} />
+                    {/* Fecha fija: hoy en Bogotá al registrar; la del pedido al editar. */}
                     <input
-                      type="date"
-                      value={formulario.fecha}
-                      max={fechaHoyBogota()}
-                      className={`input ${errores.fecha ? "input-error" : ""}`}
-                      disabled={modoEdicion && !puedeCambiarEstado}
-                      onChange={(e) => cambiarCampo("fecha", e.target.value)}
+                      type="text"
+                      value={formatearFecha(
+                        modoEdicion ? formulario.fecha : fechaHoyBogota()
+                      )}
+                      className="input"
+                      readOnly
+                      disabled
+                      aria-readonly="true"
                     />
                   </div>
 
@@ -3131,7 +3547,7 @@ export default function Pedidos({ user }) {
                   >
 
                     <option value="Pago anticipado">
-                      Pago anticipado
+                      {etiquetaModalidad("Pago anticipado")}
                     </option>
 
                     <option value="Contra entrega">
@@ -3145,28 +3561,128 @@ export default function Pedidos({ user }) {
               </div>
 
 
+              {/* UBICACIÓN (solo Registrar): mismos selects que el checkout */}
+
+              {!modoEdicion && (
+                <>
+                  <div className="pedido-form-group">
+                    <label htmlFor="pedido-registro-departamento">DEPARTAMENTO</label>
+                    <select
+                      id="pedido-registro-departamento"
+                      value={formulario.departamentoCodigo || ""}
+                      className={errores.departamento ? "input-error" : ""}
+                      onChange={(e) => {
+                        const codigo = e.target.value;
+                        setFormulario((actual) => ({
+                          ...actual,
+                          departamentoCodigo: codigo,
+                          municipioCodigo: "",
+                          barrio: ""
+                        }));
+                        setErrores((actuales) => {
+                          const nuevos = { ...actuales };
+                          delete nuevos.departamento;
+                          delete nuevos.municipio;
+                          delete nuevos.barrio;
+                          return nuevos;
+                        });
+                      }}
+                    >
+                      <option value="">Selecciona un departamento</option>
+                      {DIVIPOLA.departamentos.map((dep) => (
+                        <option key={dep.codigo} value={dep.codigo}>
+                          {nombreUbicacionVisible(dep.nombre)}
+                        </option>
+                      ))}
+                    </select>
+                    {errores.departamento && (
+                      <span className="error-text">{errores.departamento}</span>
+                    )}
+                  </div>
+
+                  <div className="pedido-form-group">
+                    <label htmlFor="pedido-registro-municipio">CIUDAD O MUNICIPIO</label>
+                    <select
+                      id="pedido-registro-municipio"
+                      value={formulario.municipioCodigo || ""}
+                      disabled={!departamentoEntrega}
+                      className={errores.municipio ? "input-error" : ""}
+                      onChange={(e) => {
+                        const codigo = e.target.value;
+                        setFormulario((actual) => ({ ...actual, municipioCodigo: codigo, barrio: "" }));
+                        setErrores((actuales) => {
+                          const nuevos = { ...actuales };
+                          delete nuevos.municipio;
+                          delete nuevos.barrio;
+                          return nuevos;
+                        });
+                      }}
+                    >
+                      <option value="">
+                        {departamentoEntrega ? "Selecciona una ciudad o municipio" : "Primero elige un departamento"}
+                      </option>
+                      {municipiosEntrega.map((mun) => (
+                        <option key={mun.codigo} value={mun.codigo}>
+                          {nombreUbicacionVisible(mun.nombre)}
+                        </option>
+                      ))}
+                    </select>
+                    {errores.municipio && (
+                      <span className="error-text">{errores.municipio}</span>
+                    )}
+                  </div>
+
+                  {entregaEnValle && (
+                    <div className="pedido-form-group">
+                      <label htmlFor="pedido-registro-barrio">BARRIO</label>
+                      <input
+                        id="pedido-registro-barrio"
+                        type="text"
+                        maxLength={100}
+                        placeholder="Barrio"
+                        value={formulario.barrio || ""}
+                        className={`input ${errores.barrio ? "input-error" : ""}`}
+                        onChange={(e) => cambiarCampo("barrio", e.target.value)}
+                      />
+                      {errores.barrio && (
+                        <span className="error-text">{errores.barrio}</span>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
               {/* DIRECCIÓN */}
 
               <div className="pedido-form-group">
 
                 <label>
-                  DIRECCIÓN DE ENTREGA
+                  {modoEdicion ? "DIRECCIÓN DE ENTREGA" : "DIRECCIÓN"}
                 </label>
 
                 <input
                   type="text"
-                  placeholder="Dirección completa"
+                  placeholder={modoEdicion ? "Dirección completa" : "Calle y número"}
+                  maxLength={modoEdicion ? undefined : 255}
                   value={
                     formulario.entrega
                   }
                   className={`input ${errores.direccion ? "input-error" : ""}`}
                   readOnly={soloEstadoEditable}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     cambiarCampo(
                       "entrega",
                       e.target.value
-                    )
-                  }
+                    );
+                    if (e.target.value.trim()) {
+                      setErrores((actuales) => {
+                        if (!actuales.direccion) return actuales;
+                        const nuevos = { ...actuales };
+                        delete nuevos.direccion;
+                        return nuevos;
+                      });
+                    }
+                  }}
                 />
 
                 {errores.direccion && (
@@ -3187,7 +3703,14 @@ export default function Pedidos({ user }) {
                     className="input"
                     value={formulario.abono}
                     onChange={(e) => cambiarCampo("abono", e.target.value.replace(/[^0-9]/g, ""))}
+                    aria-describedby="pedido-registro-abono-ayuda"
                   />
+                  {/* Solo informativo: la validación del abono no cambia. */}
+                  <small className="pedido-registro-abono-ayuda" id="pedido-registro-abono-ayuda">
+                    {formulario.modalidad === "Contra entrega"
+                      ? `Abono requerido (50 %): ${formatearPrecio(abonoRequeridoRegistro)}`
+                      : `Pago total: ${formatearPrecio(montoTotalRegistro)}`}
+                  </small>
                 </div>
               )}
 
@@ -3301,15 +3824,24 @@ export default function Pedidos({ user }) {
 
                       {/* Pago opcional de la nueva venta */}
                       <div className="pedido-registro-pago-nueva">
-                        <label className="pedido-registro-pago-titulo">PAGO DE LA NUEVA VENTA</label>
-                        <div className="pedido-registro-pago-opciones" role="radiogroup">
-                          {[
-                            ["ninguno", "Sin pago por ahora"],
-                            ["comprobante", "Subir comprobante"],
-                            ["aprobado", "Aprobar pago ahora"]
-                          ].map(([valor, etiqueta]) => (
-                            <label className="pedido-registro-pago-opcion" key={valor}>
+                        <div className="pedido-registro-pago-encabezado">
+                          <span className="pedido-registro-pago-titulo" id="pedido-nueva-venta-pago-titulo">PAGO DE LA NUEVA VENTA</span>
+                          <small className="pedido-registro-pago-aviso">
+                            Se creará una venta nueva con su propio código, enlazada al pedido #{formulario.id}. El total del pedido no cambia.
+                          </small>
+                        </div>
+                        <div
+                          className="pedido-registro-pago-opciones"
+                          role="radiogroup"
+                          aria-labelledby="pedido-nueva-venta-pago-titulo"
+                        >
+                          {OPCIONES_PAGO_NUEVA_VENTA.map(([valor, etiqueta, Icono]) => (
+                            <label
+                              className={`pedido-registro-pago-opcion${pagoNuevaVenta === valor ? " activa" : ""}${guardandoNuevaVenta ? " deshabilitada" : ""}`}
+                              key={valor}
+                            >
                               <input
+                                className="pedido-registro-oculto"
                                 type="radio"
                                 name="pago-nueva-venta"
                                 value={valor}
@@ -3317,30 +3849,82 @@ export default function Pedidos({ user }) {
                                 disabled={guardandoNuevaVenta}
                                 onChange={() => setPagoNuevaVenta(valor)}
                               />
+                              <Icono size={16} aria-hidden="true" />
                               <span>{etiqueta}</span>
                             </label>
                           ))}
                         </div>
 
                         {pagoNuevaVenta === "comprobante" && (
-                          <div className="pedido-form-group">
+                          <div className="pedido-form-group pedido-registro-comprobante">
                             <label htmlFor="pedido-nueva-venta-comprobante">COMPROBANTE</label>
-                            <input
-                              id="pedido-nueva-venta-comprobante"
-                              type="file"
-                              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                              disabled={guardandoNuevaVenta}
-                              onChange={seleccionarArchivoNuevaVenta}
-                            />
-                            <small className="pedido-registro-nota">JPEG, PNG, WEBP o PDF; máximo 2 MB.</small>
+                            <div
+                              className={`pedido-registro-dropzone${arrastrandoNuevaVenta ? " arrastrando" : ""}${archivoNuevaVenta ? " con-archivo" : ""}${errorArchivoNuevaVenta ? " con-error" : ""}${guardandoNuevaVenta ? " deshabilitada" : ""}`}
+                              onDragOver={(evento) => {
+                                evento.preventDefault();
+                                if (!guardandoNuevaVenta) setArrastrandoNuevaVenta(true);
+                              }}
+                              onDragLeave={(evento) => {
+                                if (!evento.currentTarget.contains(evento.relatedTarget)) setArrastrandoNuevaVenta(false);
+                              }}
+                              onDrop={soltarArchivoNuevaVenta}
+                            >
+                              <input
+                                id="pedido-nueva-venta-comprobante"
+                                className="pedido-registro-oculto"
+                                type="file"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                disabled={guardandoNuevaVenta}
+                                onChange={seleccionarArchivoNuevaVenta}
+                                aria-describedby="pedido-nueva-venta-formatos"
+                              />
+                              {archivoNuevaVenta ? (
+                                <div className="pedido-registro-archivo">
+                                  {miniaturaNuevaVenta ? (
+                                    <img className="pedido-registro-archivo-miniatura" src={miniaturaNuevaVenta} alt="" />
+                                  ) : (
+                                    <span className="pedido-registro-archivo-icono" aria-hidden="true">
+                                      {String(archivoNuevaVenta.type).startsWith("image/")
+                                        ? <FileImage size={20} />
+                                        : <FileText size={20} />}
+                                    </span>
+                                  )}
+                                  <div className="pedido-registro-archivo-info">
+                                    <strong title={archivoNuevaVenta.name}>{archivoNuevaVenta.name}</strong>
+                                    <small>{formatearTamanoArchivo(archivoNuevaVenta.size)}</small>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="pedido-registro-archivo-quitar"
+                                    onClick={quitarArchivoNuevaVenta}
+                                    disabled={guardandoNuevaVenta}
+                                    aria-label="Quitar comprobante"
+                                    title="Quitar comprobante"
+                                  >
+                                    <X size={16} />
+                                  </button>
+                                </div>
+                              ) : (
+                                <label className="pedido-registro-dropzone-area" htmlFor="pedido-nueva-venta-comprobante">
+                                  <span className="pedido-registro-dropzone-icono" aria-hidden="true">
+                                    <Upload size={20} />
+                                  </span>
+                                  <span className="pedido-registro-dropzone-texto">Haz clic para elegir el comprobante</span>
+                                  <span className="pedido-registro-dropzone-boton" aria-hidden="true">Seleccionar archivo</span>
+                                </label>
+                              )}
+                            </div>
+                            <small className="pedido-registro-nota" id="pedido-nueva-venta-formatos">
+                              {FORMATOS_COMPROBANTE_TEXTO}
+                            </small>
                             {errorArchivoNuevaVenta && (
-                              <span className="error-text">{errorArchivoNuevaVenta}</span>
+                              <span className="error-text pedido-registro-comprobante-error" role="alert">{errorArchivoNuevaVenta}</span>
                             )}
                           </div>
                         )}
 
                         {pagoNuevaVenta === "aprobado" && (
-                          <div className="pedido-form-group">
+                          <div className="pedido-form-group pedido-registro-pago-metodo">
                             <label htmlFor="pedido-nueva-venta-metodo">MÉTODO DE PAGO</label>
                             <select
                               id="pedido-nueva-venta-metodo"
@@ -3392,14 +3976,15 @@ export default function Pedidos({ user }) {
                   <h4>Resumen</h4>
                 </div>
                 <div className="pedido-registro-resumen-rows">
-                  <div><span>Total del pedido</span><strong>{formatearPrecio(totalPedidoEditado)}</strong></div>
-                  <div><span>Nueva venta (productos agregados)</span><strong>{formatearPrecio(valorNuevaVenta)}</strong></div>
+                  <div>
+                    <span>
+                      Monto total
+                      <small className="pedido-registro-nota pedido-registro-iva-nota">IVA incluido</small>
+                    </span>
+                    <strong>{formatearPrecio(valorNuevaVenta)}</strong>
+                  </div>
+                  <div><span>Abonado</span><strong>{formatearPrecio(abonadoNuevaVenta)}</strong></div>
                 </div>
-                <div className="pedido-registro-total">
-                  <span>VALOR DE LA NUEVA VENTA</span>
-                  <strong>{formatearPrecio(valorNuevaVenta)}</strong>
-                </div>
-                <small className="pedido-registro-nota">Estos productos forman una venta nueva enlazada a este pedido; el total del pedido no cambia.</small>
               </aside>
               ) : (
               <aside className="pedido-registro-card pedido-registro-resumen">
@@ -3408,19 +3993,37 @@ export default function Pedidos({ user }) {
                   <h4>Resumen del pedido</h4>
                 </div>
                 <div className="pedido-registro-resumen-rows">
-                  <div><span>Productos en el pedido</span><strong>{unidadesPedido}</strong></div>
-                  <div><span>Total actual</span><strong>{formatearPrecio(subtotalPedido)}</strong></div>
-                  <div><span>Productos nuevos</span><strong>{formatearPrecio(subtotalNuevosPedido)}</strong></div>
-                  <div><span>Nuevo total</span><strong>{formatearPrecio(nuevoTotalPedido)}</strong></div>
+                  <div><span>Productos</span><strong>{unidadesPedido}</strong></div>
+                  <div><span>Subtotal</span><strong>{formatearPrecio(subtotalPedido)}</strong></div>
+                  {/* Valor informativo de GET /api/envio/tarifa; el backend lo
+                      recalcula al registrar el pedido. */}
+                  <div className="pedido-registro-resumen-envio">
+                    <span>Envío</span>
+                    <strong
+                      className={tarifaDomicilioRegistro?.gratis ? "pedido-registro-envio-gratis" : undefined}
+                      aria-live="polite"
+                    >
+                      {textoEnvioRegistro}
+                    </strong>
+                  </div>
                   <div><span>IVA incluido ({Math.round(IVA_TASA_INCLUIDO * 100)}%)</span><strong>{formatearPrecio(ivaIncluidoPedido)}</strong></div>
-                  <div><span>Abonado</span><strong>{formatearPrecio(abonoInicialPedido)}</strong></div>
-                  <div><span>Nuevo saldo</span><strong>{formatearPrecio(nuevoSaldoPedido)}</strong></div>
                 </div>
+                {envioRegistroError && (
+                  <div className="pedido-registro-envio-error" role="alert">
+                    <span>No se pudo calcular el costo de envío.</span>
+                    <button type="button" onClick={() => setReintentoTarifaRegistro((n) => n + 1)}>
+                      Reintentar
+                    </button>
+                  </div>
+                )}
                 <div className="pedido-registro-total">
                   <span>MONTO TOTAL</span>
-                  <strong>{formatearPrecio(nuevoTotalPedido)}</strong>
+                  <strong>{formatearPrecio(montoTotalRegistro)}</strong>
                 </div>
-                <small className="pedido-registro-nota">IVA referencial incluido en el precio; no se suma otra vez al total.</small>
+                <small className="pedido-registro-nota">
+                  IVA referencial incluido en el precio; no se suma otra vez al total.
+                  {metodoEnvioRegistro === "Transportadora" && " El envío por transportadora se cotiza aparte y no está incluido."}
+                </small>
               </aside>
               )}
               </div>
@@ -3461,7 +4064,7 @@ export default function Pedidos({ user }) {
                   type="button"
                   className="pedido-create-button pedido-registro-create-button"
                   onClick={guardarPedido}
-                  disabled={!productosValidos}
+                  disabled={!productosValidos || envioRegistroCargando || envioRegistroError}
                 >
                   Crear pedido
                 </button>
@@ -3485,6 +4088,7 @@ export default function Pedidos({ user }) {
           <DetallePedido
             pedidoSeleccionado={pedidoSeleccionado}
             pagosDetalle={pagosDetalle}
+            correccionDetalle={correccionDetalle}
             tienePermiso={tienePermiso}
             user={user}
             puedeCambiarEstado={puedeCambiarEstado}
@@ -3505,6 +4109,8 @@ export default function Pedidos({ user }) {
             claseEstadoPago={claseEstadoPago}
             etiquetaEstadoPago={etiquetaEstadoPago}
             montoPagoEsperado={montoPagoEsperado}
+            pedidoCerrado={esPedidoCerrado(pedidoSeleccionado)}
+            textoPedidoCerrado={TEXTO_PEDIDO_CERRADO}
           />
         )}
 
@@ -3531,7 +4137,10 @@ export default function Pedidos({ user }) {
               ) : errorAbonosPedido ? (
                 <p className="pedido-abonos-estado pedido-abonos-error">{errorAbonosPedido}</p>
               ) : (
-                <HistorialAbonos abonos={abonosPedido} />
+                <HistorialAbonos
+                  abonos={abonosPedido}
+                  correccion={correccionAbonosPedido}
+                />
               )}
             </div>
             <footer className="pedido-abonos-footer">
@@ -3674,7 +4283,7 @@ export default function Pedidos({ user }) {
                           ultimoComprobante.estado
                         )}`}
                       >
-                        {ultimoComprobante.estado}
+                        {etiquetaEstadoComprobante(ultimoComprobante)}
                       </span>
 
                     ) : (
@@ -3691,27 +4300,53 @@ export default function Pedidos({ user }) {
               {/* ACCIONES */}
 
               {puedeActualizar &&
-                comprobantePendiente && (
+                comprobantePendiente && (() => {
+
+                const cerrado = esPedidoCerrado(pedidoComprobante);
+                const propsCerrado = cerrado
+                  ? { "aria-disabled": true, title: TEXTO_PEDIDO_CERRADO }
+                  : {};
+                const claseCerrado = cerrado ? " pedido-accion-cerrada" : "";
+
+                return (
 
                 <div className="pedido-comprobante-actions">
 
                   <button
                     type="button"
-                    className="pedido-payment-confirm"
+                    className={"pedido-payment-confirm" + claseCerrado}
                     disabled={comprobanteEnProceso}
-                    onClick={() =>
+                    {...propsCerrado}
+                    onClick={() => {
+                      if (cerrado) return;
                       setConfirmarAprobarComprobante(
                         true
-                      )
-                    }
+                      );
+                    }}
                   >
                     Aprobar comprobante
                   </button>
 
+                  {!ultimoComprobante?.id_venta && (
+                    <button
+                      type="button"
+                      className={"pedido-payment-partial" + claseCerrado}
+                      disabled={comprobanteEnProceso}
+                      {...propsCerrado}
+                      onClick={() => {
+                        if (cerrado) return;
+                        abrirCorreccionComprobante();
+                      }}
+                    >
+                      Solicitar corrección
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    className="pedido-payment-reject"
+                    className={"pedido-payment-reject" + claseCerrado}
                     disabled={comprobanteEnProceso}
+                    {...propsCerrado}
                     onClick={abrirRechazoComprobante}
                   >
                     Rechazar comprobante
@@ -3719,7 +4354,143 @@ export default function Pedidos({ user }) {
 
                 </div>
 
-              )}
+                );
+
+              })()}
+
+
+              {mostrarCorreccionComprobante && (() => {
+
+                const resumenPago =
+                  resumenPagoRequerido(pedidoComprobante);
+
+                return (
+
+                  <div className="pedido-comprobante-parcial pedido-comprobante-correccion">
+
+                    <label htmlFor="motivo-correccion-comprobante">
+                      MOTIVO DE LA CORRECCIÓN
+                    </label>
+
+                    <textarea
+                      id="motivo-correccion-comprobante"
+                      value={motivoCorreccion}
+                      maxLength={500}
+                      aria-invalid={Boolean(errorMotivoCorreccion)}
+                      placeholder="Explica al cliente qué debe corregir: comprobante ilegible, monto o datos que no coinciden, archivo equivocado... (10 a 500 caracteres)."
+                      onChange={(evento) => {
+                        setMotivoCorreccion(evento.target.value);
+
+                        if (errorMotivoCorreccion) {
+                          setErrorMotivoCorreccion("");
+                        }
+                      }}
+                    />
+
+                    <div className="pedido-comprobante-rechazo-footer">
+                      <span className="pedido-comprobante-contador">
+                        {motivoCorreccion.trim().length}/500
+                      </span>
+
+                      {errorMotivoCorreccion && (
+                        <span className="error-text">
+                          {errorMotivoCorreccion}
+                        </span>
+                      )}
+                    </div>
+
+                    <label className="pedido-comprobante-correccion-check">
+                      <input
+                        type="checkbox"
+                        checked={registrarAbonoCorreccion}
+                        onChange={(evento) => {
+                          setRegistrarAbonoCorreccion(evento.target.checked);
+                          setMontoCorreccion("");
+                          setErrorMontoCorreccion("");
+                        }}
+                      />
+                      Registrar un monto recibido como abono
+                    </label>
+
+                    {registrarAbonoCorreccion && (
+                      <>
+                        <div className="pedido-comprobante-parcial-resumen">
+                          <div>
+                            <span>Requerido</span>
+                            <strong>{formatearPesos(resumenPago.requerido)}</strong>
+                          </div>
+                          <div>
+                            <span>Ya abonado</span>
+                            <strong>{formatearPesos(resumenPago.abonado)}</strong>
+                          </div>
+                          <div>
+                            <span>Falta</span>
+                            <strong>{formatearPesos(resumenPago.falta)}</strong>
+                          </div>
+                        </div>
+
+                        <label htmlFor="monto-correccion-comprobante">
+                          MONTO RECIBIDO
+                        </label>
+
+                        <input
+                          id="monto-correccion-comprobante"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="$ 0"
+                          aria-invalid={Boolean(errorMontoCorreccion)}
+                          value={
+                            montoCorreccion
+                              ? formatearPesos(montoCorreccion)
+                              : ""
+                          }
+                          onChange={(evento) => {
+                            setMontoCorreccion(
+                              evento.target.value.replace(/[^\d]/g, "")
+                            );
+
+                            if (errorMontoCorreccion) {
+                              setErrorMontoCorreccion("");
+                            }
+                          }}
+                        />
+
+                        {errorMontoCorreccion && (
+                          <span className="error-text">
+                            {errorMontoCorreccion}
+                          </span>
+                        )}
+                      </>
+                    )}
+
+                    <div className="pedido-comprobante-rechazo-footer">
+
+                      <button
+                        type="button"
+                        className="pedido-cancel-button"
+                        disabled={comprobanteEnProceso}
+                        onClick={limpiarCorreccion}
+                      >
+                        Cancelar
+                      </button>
+
+                      <button
+                        type="button"
+                        className="pedido-payment-partial"
+                        disabled={comprobanteEnProceso}
+                        onClick={pedirConfirmacionCorreccion}
+                      >
+                        Solicitar corrección
+                      </button>
+
+                    </div>
+
+                  </div>
+
+                );
+
+              })()}
 
 
               {mostrarRechazoComprobante && (
@@ -3844,7 +4615,7 @@ export default function Pedidos({ user }) {
                                   comprobante.estado
                                 )}`}
                               >
-                                {comprobante.estado}
+                                {etiquetaEstadoComprobante(comprobante)}
                               </span>
 
                               <strong>
@@ -3863,6 +4634,22 @@ export default function Pedidos({ user }) {
                               <p className="pedido-comprobante-motivo">
                                 Motivo:{" "}
                                 {comprobante.motivo_rechazo}
+                              </p>
+                            )}
+
+                            {comprobante.estado === "Parcial" &&
+                              comprobante.nota_revision && (
+                              <p className="pedido-comprobante-motivo">
+                                Nota:{" "}
+                                {comprobante.nota_revision}
+                              </p>
+                            )}
+
+                            {comprobante.estado === ESTADO_CORRECCION &&
+                              comprobante.nota_revision && (
+                              <p className="pedido-comprobante-motivo">
+                                Corrección solicitada:{" "}
+                                {comprobante.nota_revision}
                               </p>
                             )}
 
@@ -4029,6 +4816,33 @@ export default function Pedidos({ user }) {
         onCancelar={() =>
           setConfirmarAprobarComprobante(false)
         }
+      />
+
+      <ConfirmDialog
+        abierto={confirmarCorreccion}
+        titulo="Solicitar corrección"
+        mensaje={
+          registrarAbonoCorreccion ? (
+            <>¿Solicitar al cliente la corrección del comprobante del
+              pedido <strong>{pedidoComprobante?.id}</strong> y registrar
+              un abono de{" "}
+              <strong>
+                {formatearPesos(
+                  String(montoCorreccion).replace(/[^\d]/g, "")
+                )}
+              </strong>
+              ? Se avisará al cliente por correo.</>
+          ) : (
+            <>¿Solicitar al cliente la corrección del comprobante del
+              pedido <strong>{pedidoComprobante?.id}</strong>? No se
+              registrará ningún pago y se avisará al cliente por correo.</>
+          )
+        }
+        textoConfirmar="Sí, solicitar corrección"
+        textoCancelar="Volver"
+        variante="info"
+        onConfirmar={ejecutarCorreccionComprobante}
+        onCancelar={() => setConfirmarCorreccion(false)}
       />
 
       <Toast toast={toast} />

@@ -221,6 +221,7 @@
 .pedido-registro-resumen-rows > div:first-child strong { font-size: 16px; font-weight: 700; }
 .pedido-registro-resumen .pedido-registro-total { margin-top: auto; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pedido-registro-nota { color: #806626; font-size: 10px; font-weight: 500; line-height: 1.4; }
+.pedido-registro-iva-nota { display: block; margin-top: 2px; }
 
 .pedido-registro-linea-fields { grid-template-columns: minmax(150px, 2fr) 68px 72px 85px minmax(110px, 1fr) 34px; }
 .pedido-registro-quitar-wrap { display: flex; align-items: end; justify-content: center; min-height: 34px; }
@@ -487,33 +488,33 @@
 .admin-container.admin-dark .pedido-registro-header .pedido-modal-close,
 [data-tema="oscuro"] .pedido-registro-header .pedido-modal-close { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-header .pedido-modal-close:hover,
-[data-tema="oscuro"] .pedido-registro-header .pedido-modal-close:hover { background: #1e1e1e; color: #fff; }
+[data-tema="oscuro"] .pedido-registro-header .pedido-modal-close:hover { background: var(--admin-card); color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-franja,
-[data-tema="oscuro"] .pedido-registro-franja { border-color: rgba(255,255,255,.08); background: #1e1e1e; }
+[data-tema="oscuro"] .pedido-registro-franja { border-color: rgba(255,255,255,.08); background: var(--admin-card); }
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group label,
 [data-tema="oscuro"] .pedido-registro-franja .pedido-form-group label { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group input,
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group select,
 [data-tema="oscuro"] .pedido-registro-franja .pedido-form-group input,
-[data-tema="oscuro"] .pedido-registro-franja .pedido-form-group select { border-color: rgba(255,255,255,.12); background: #121212; color: #fff; }
+[data-tema="oscuro"] .pedido-registro-franja .pedido-form-group select { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group input:disabled,
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group input:read-only,
 [data-tema="oscuro"] .pedido-registro-franja .pedido-form-group input:disabled,
-[data-tema="oscuro"] .pedido-registro-franja .pedido-form-group input:read-only { background: #1a1a1a; color: #8a8a8a; }
+[data-tema="oscuro"] .pedido-registro-franja .pedido-form-group input:read-only { background: var(--admin-field-bg); color: #8a8a8a; }
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group select option,
-[data-tema="oscuro"] .pedido-registro-franja .pedido-form-group select option { background: #121212; color: #fff; }
+[data-tema="oscuro"] .pedido-registro-franja .pedido-form-group select option { background: var(--admin-field-bg); color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-date svg,
 [data-tema="oscuro"] .pedido-registro-date svg { color: #8a8a8a; }
 .admin-container.admin-dark .pedido-registro-franja .pedido-form-group input::placeholder,
 [data-tema="oscuro"] .pedido-registro-franja .pedido-form-group input::placeholder { color: #7a7a7a; }
 .admin-container.admin-dark .pedido-registro-card,
-[data-tema="oscuro"] .pedido-registro-card { border-color: rgba(255,255,255,.08); background: #1e1e1e; }
+[data-tema="oscuro"] .pedido-registro-card { border-color: rgba(255,255,255,.08); background: var(--admin-card); }
 .admin-container.admin-dark .pedido-registro-resumen-title h4,
-[data-tema="oscuro"] .pedido-registro-resumen-title h4 { color: #fff; }
+[data-tema="oscuro"] .pedido-registro-resumen-title h4 { color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-resumen-rows > div,
 [data-tema="oscuro"] .pedido-registro-resumen-rows > div { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-resumen-rows strong,
-[data-tema="oscuro"] .pedido-registro-resumen-rows strong { color: #fff; }
+[data-tema="oscuro"] .pedido-registro-resumen-rows strong { color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-nota,
 [data-tema="oscuro"] .pedido-registro-nota { color: #e7c75c; }
 .admin-container.admin-dark .pedido-registro-card-title svg,
@@ -521,11 +522,11 @@
 .admin-container.admin-dark .pedido-registro-card-title h4,
 [data-tema="oscuro"] .pedido-registro-card-title h4 { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-linea,
-[data-tema="oscuro"] .pedido-registro-linea { border-color: rgba(255,255,255,.08); background: #171717; }
+[data-tema="oscuro"] .pedido-registro-linea { border-color: rgba(255,255,255,.08); background: var(--admin-field-bg); }
 .admin-container.admin-dark .pedido-registro-linea-edicion,
-[data-tema="oscuro"] .pedido-registro-linea-edicion { border-color: rgba(255,255,255,.08); background: #171717; }
+[data-tema="oscuro"] .pedido-registro-linea-edicion { border-color: rgba(255,255,255,.08); background: var(--admin-field-bg); }
 .admin-container.admin-dark .pedido-registro-linea .pedido-product-edit-number,
-[data-tema="oscuro"] .pedido-registro-linea .pedido-product-edit-number { color: #fff; }
+[data-tema="oscuro"] .pedido-registro-linea .pedido-product-edit-number { color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-product-thumb,
 [data-tema="oscuro"] .pedido-registro-product-thumb { border-color: rgba(212,175,55,.2); background: rgba(212,175,55,.1); color: #d4af37; }
 .admin-container.admin-dark .pedido-registro-linea-fields .pedido-product-edit-field label,
@@ -535,29 +536,29 @@
 .admin-container.admin-dark .pedido-registro-linea-fields .pedido-product-edit-field input,
 .admin-container.admin-dark .pedido-registro-linea-fields .pedido-product-edit-field select,
 [data-tema="oscuro"] .pedido-registro-linea-fields .pedido-product-edit-field input,
-[data-tema="oscuro"] .pedido-registro-linea-fields .pedido-product-edit-field select { border-color: rgba(255,255,255,.12); background: #121212; color: #fff; }
+[data-tema="oscuro"] .pedido-registro-linea-fields .pedido-product-edit-field select { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-linea-fields .pedido-product-edit-field input:read-only,
-[data-tema="oscuro"] .pedido-registro-linea-fields .pedido-product-edit-field input:read-only { background: #121212; color: #b0b0b0; }
+[data-tema="oscuro"] .pedido-registro-linea-fields .pedido-product-edit-field input:read-only { background: var(--admin-field-bg); color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-linea-fields .pedido-product-edit-subtotal strong,
 [data-tema="oscuro"] .pedido-registro-linea-fields .pedido-product-edit-subtotal strong { background: rgba(212,175,55,.12); color: var(--admin-text, #fff); }
 .admin-container.admin-dark .pedido-registro-resultados,
-[data-tema="oscuro"] .pedido-registro-resultados { border-color: rgba(255,255,255,.12) !important; background: #121212 !important; }
+[data-tema="oscuro"] .pedido-registro-resultados { border-color: rgba(255,255,255,.12) !important; background: var(--admin-field-bg) !important; }
 .admin-container.admin-dark .pedido-registro-resultado:hover,
 .admin-container.admin-dark .pedido-registro-resultado.activo,
 [data-tema="oscuro"] .pedido-registro-resultado:hover,
-[data-tema="oscuro"] .pedido-registro-resultado.activo { border-color: rgba(212,175,55,.45) !important; background: #1a1a1a !important; }
+[data-tema="oscuro"] .pedido-registro-resultado.activo { border-color: rgba(212,175,55,.45) !important; background: var(--admin-field-bg) !important; }
 .admin-container.admin-dark .pedido-registro-result-info strong,
-[data-tema="oscuro"] .pedido-registro-result-info strong { color: #fff; }
+[data-tema="oscuro"] .pedido-registro-result-info strong { color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-result-info small,
 [data-tema="oscuro"] .pedido-registro-result-info small { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-clientes-resultados,
-[data-tema="oscuro"] .pedido-registro-clientes-resultados { border-color: rgba(255,255,255,.12); background: #121212; }
+[data-tema="oscuro"] .pedido-registro-clientes-resultados { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); }
 .admin-container.admin-dark .pedido-registro-cliente-resultado:hover,
 .admin-container.admin-dark .pedido-registro-cliente-resultado.activo,
 [data-tema="oscuro"] .pedido-registro-cliente-resultado:hover,
-[data-tema="oscuro"] .pedido-registro-cliente-resultado.activo { border-color: rgba(212,175,55,.45); background: #1a1a1a; }
+[data-tema="oscuro"] .pedido-registro-cliente-resultado.activo { border-color: rgba(212,175,55,.45); background: var(--admin-field-bg); }
 .admin-container.admin-dark .pedido-registro-cliente-resultado strong,
-[data-tema="oscuro"] .pedido-registro-cliente-resultado strong { color: #fff; }
+[data-tema="oscuro"] .pedido-registro-cliente-resultado strong { color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-cliente-resultado small,
 .admin-container.admin-dark .pedido-registro-cliente-meta,
 [data-tema="oscuro"] .pedido-registro-cliente-resultado small,
@@ -565,7 +566,7 @@
 .admin-container.admin-dark .pedido-registro-cliente-cambiar,
 [data-tema="oscuro"] .pedido-registro-cliente-cambiar { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-cliente-cambiar:hover,
-[data-tema="oscuro"] .pedido-registro-cliente-cambiar:hover { background: #1e1e1e; color: #fff; }
+[data-tema="oscuro"] .pedido-registro-cliente-cambiar:hover { background: var(--admin-card); color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-cliente-estado,
 [data-tema="oscuro"] .pedido-registro-cliente-estado { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-quitar,
@@ -579,9 +580,9 @@
 .admin-container.admin-dark .pedido-registro-total strong,
 [data-tema="oscuro"] .pedido-registro-total strong { color: var(--dorado, #d4af37); }
 .admin-container.admin-dark .pedido-registro-footer .pedido-registro-cancel-button,
-[data-tema="oscuro"] .pedido-registro-footer .pedido-registro-cancel-button { border-color: rgba(255,255,255,.12); background: #171717; color: #b0b0b0; }
+[data-tema="oscuro"] .pedido-registro-footer .pedido-registro-cancel-button { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-modal .pedido-no-products,
-[data-tema="oscuro"] .pedido-registro-modal .pedido-no-products { border-color: rgba(255,255,255,.16); background: #121212; color: #b0b0b0; }
+[data-tema="oscuro"] .pedido-registro-modal .pedido-no-products { border-color: rgba(255,255,255,.16); background: var(--admin-field-bg); color: #b0b0b0; }
 
 @media (max-width: 1060px) {
   .pedido-registro-franja { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -622,6 +623,150 @@
   .pedido-registro-total { padding: 14px; }
   .pedido-registro-total strong { font-size: 23px; }
 }
+
+/* =========================================================
+   FILA DE PRODUCTO: dos líneas para que Talla y Color no se corten.
+   Línea 1: nombre a todo el ancho. Línea 2: cantidad (estrecha), talla
+   y color (>= 110px), precio y quitar.
+========================================================= */
+.pedido-modal--registro .pedido-registro-linea .pedido-registro-linea-fields {
+  grid-template-columns: 72px minmax(110px, 1fr) minmax(110px, 1fr) minmax(100px, 1fr) 34px;
+  gap: 8px 10px;
+}
+.pedido-modal--registro .pedido-registro-linea .pedido-registro-linea-fields > .nombre {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .pedido-modal--registro .pedido-registro-linea .pedido-registro-linea-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* =========================================================
+   REGISTRAR PEDIDO (.pedido-registro-modal--nuevo)
+   Mismo lenguaje que los modales de detalle: bloques blancos con borde
+   gris fino; el dorado queda para los acentos (icono, "Agregar
+   producto" y la cifra del Monto total). El modal de editar no cambia.
+========================================================= */
+
+/* Cabecera y pie fijos; solo el cuerpo hace scroll, así el pie nunca
+   tapa el resumen. */
+.pedido-modal.pedido-registro-modal.pedido-registro-modal--nuevo {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pedido-registro-modal--nuevo > .pedido-registro-header,
+.pedido-registro-modal--nuevo > .pedido-registro-footer { flex: 0 0 auto; }
+.pedido-modal.pedido-registro-modal--nuevo .pedido-registro-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* Sticky respecto al cuerpo (que ahora es el contenedor con scroll). */
+.pedido-registro-modal--nuevo .pedido-registro-resumen { top: 0; }
+
+.pedido-registro-modal--nuevo .pedido-registro-franja {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+}
+.pedido-registro-modal--nuevo .pedido-registro-card,
+.pedido-registro-modal--nuevo .pedido-registro-linea { border-color: #e5e7eb; }
+.pedido-registro-modal--nuevo .pedido-registro-linea:last-child { border-bottom-color: #e5e7eb; }
+.pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input,
+.pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group select,
+.pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field input,
+.pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field select { border-color: #dcdfe4; }
+.pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input:disabled,
+.pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input:read-only,
+.pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group select:disabled,
+.pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field input:read-only { background: #f6f7f9; }
+.pedido-registro-modal--nuevo .pedido-registro-product-thumb { border-color: #e5e7eb; background: #f6f7f9; }
+.pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-subtotal strong { background: #f3f4f6; }
+.pedido-registro-modal--nuevo .pedido-no-products { border-color: #dcdfe4; background: #fafafa; }
+.pedido-registro-modal--nuevo .pedido-registro-card-title svg { color: var(--admin-gold-dark, #996515); }
+
+.pedido-modal.pedido-registro-modal--nuevo .pedido-registro-total {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+}
+.pedido-modal.pedido-registro-modal--nuevo .pedido-registro-total span { color: #6b7280; }
+.pedido-registro-modal--nuevo .pedido-registro-nota { color: #6b7280; }
+
+.pedido-registro-resumen-envio strong { max-width: 60%; }
+.pedido-registro-resumen-rows .pedido-registro-envio-gratis { color: #2e7d4f; }
+.pedido-registro-abono-ayuda { color: #6b7280; font-size: 11px; line-height: 1.35; }
+
+.pedido-registro-envio-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(198, 40, 40, .25);
+  border-radius: 8px;
+  background: rgba(198, 40, 40, .06);
+  color: var(--admin-danger, #c62828);
+  font-size: 12px;
+}
+.pedido-registro-envio-error button {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Oscuro: sin fondos claros fijos. */
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-franja,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-franja,
+.admin-container.admin-dark .pedido-modal.pedido-registro-modal--nuevo .pedido-registro-total,
+[data-tema="oscuro"] .pedido-modal.pedido-registro-modal--nuevo .pedido-registro-total {
+  border-color: rgba(255,255,255,.08);
+  background: var(--admin-card, #1e1e1e);
+}
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-card,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-linea,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-card,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-linea { border-color: rgba(255,255,255,.08); }
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group select,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field input,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field select,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group select,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field input,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field select { border-color: rgba(255,255,255,.12); }
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input:disabled,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input:read-only,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group select:disabled,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field input:read-only,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input:disabled,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group input:read-only,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-franja .pedido-form-group select:disabled,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-field input:read-only { background: var(--admin-field-bg); }
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-product-thumb,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-product-thumb { border-color: rgba(255,255,255,.1); background: var(--admin-field-bg); color: #d4af37; }
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-subtotal strong,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-linea-fields .pedido-product-edit-subtotal strong { background: var(--admin-field-bg); }
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-no-products,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-no-products { border-color: rgba(255,255,255,.16); background: var(--admin-field-bg); }
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-card-title svg,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-card-title svg { color: var(--dorado, #d4af37); }
+.admin-container.admin-dark .pedido-modal.pedido-registro-modal--nuevo .pedido-registro-total span,
+[data-tema="oscuro"] .pedido-modal.pedido-registro-modal--nuevo .pedido-registro-total span,
+.admin-container.admin-dark .pedido-registro-modal--nuevo .pedido-registro-nota,
+[data-tema="oscuro"] .pedido-registro-modal--nuevo .pedido-registro-nota,
+.admin-container.admin-dark .pedido-registro-abono-ayuda,
+[data-tema="oscuro"] .pedido-registro-abono-ayuda { color: #a3a3a3; }
+.admin-container.admin-dark .pedido-registro-resumen-rows .pedido-registro-envio-gratis,
+[data-tema="oscuro"] .pedido-registro-resumen-rows .pedido-registro-envio-gratis { color: #6fcf97; }
+.admin-container.admin-dark .pedido-registro-envio-error,
+[data-tema="oscuro"] .pedido-registro-envio-error { border-color: rgba(239,83,80,.3); background: rgba(239,83,80,.1); color: #ef9a9a; }
 
 /* ===== Editar pedido: productos agregados = venta adicional ===== */
 .pedido-registro-aviso {
@@ -667,29 +812,252 @@
   font-weight: 700;
   letter-spacing: .6px;
 }
-.pedido-registro-pago-opciones { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.pedido-registro-pago-encabezado { display: flex; flex-direction: column; gap: 4px; }
+.pedido-registro-pago-aviso { color: #697386; font-size: 11.5px; line-height: 1.45; }
+
+/* Oculto a la vista pero accesible (teclado y lectores de pantalla). */
+.pedido-registro-oculto {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Opciones de pago como tarjetas seleccionables */
+.pedido-registro-pago-opciones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
 .pedido-registro-pago-opcion {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #dedbd3;
+  border-radius: 10px;
+  background: var(--admin-card, var(--superficie, #fff));
   color: #243044;
   font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.pedido-registro-pago-opcion svg { flex: 0 0 auto; color: #8a8f99; }
+.pedido-registro-pago-opcion:hover { border-color: rgba(212, 175, 55, .55); }
+.pedido-registro-pago-opcion.activa {
+  border-color: var(--admin-cta-gold, var(--dorado, #d4af37));
+  background: rgba(212, 175, 55, .1);
+  box-shadow: 0 0 0 1px var(--admin-cta-gold, var(--dorado, #d4af37));
+  font-weight: 600;
+}
+.pedido-registro-pago-opcion.activa svg { color: var(--admin-gold-dark, #996515); }
+.pedido-registro-pago-opcion:focus-within { box-shadow: 0 0 0 3px rgba(212, 175, 55, .28); }
+.pedido-registro-pago-opcion.activa:focus-within {
+  box-shadow: 0 0 0 1px var(--admin-cta-gold, var(--dorado, #d4af37)), 0 0 0 4px rgba(212, 175, 55, .22);
+}
+.pedido-registro-pago-opcion.deshabilitada { opacity: .6; cursor: not-allowed; }
+
+/* Select del método de pago: mismo estilo que los selects del modal */
+.pedido-registro-pago-nueva .pedido-form-group { display: flex; flex-direction: column; gap: 7px; margin: 0; }
+.pedido-registro-pago-nueva .pedido-form-group > label {
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+}
+.pedido-registro-pago-metodo select {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid #dedbd3;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #263043;
+  font-family: var(--font-body, "Inter", sans-serif);
+  font-size: 13px;
+}
+.pedido-registro-pago-metodo select:focus {
+  border-color: var(--admin-cta-gold, var(--dorado, #d4af37));
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, .16);
+}
+.pedido-registro-pago-metodo select:disabled { background: #f4f2ee; color: #7a7f8a; }
+
+/* Zona para elegir / soltar el comprobante */
+.pedido-registro-dropzone {
+  position: relative;
+  border: 1.5px dashed #d6cfbd;
+  border-radius: 12px;
+  background: rgba(212, 175, 55, .04);
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.pedido-registro-dropzone:focus-within { box-shadow: 0 0 0 3px rgba(212, 175, 55, .22); }
+.pedido-registro-dropzone.arrastrando {
+  border-color: var(--admin-cta-gold, var(--dorado, #d4af37));
+  background: rgba(212, 175, 55, .12);
+}
+.pedido-registro-dropzone.con-archivo { border-style: solid; border-color: #e3ddcf; background: var(--admin-card, var(--superficie, #fff)); }
+.pedido-registro-dropzone.con-error { border-color: rgba(198, 40, 40, .45); }
+.pedido-registro-dropzone.deshabilitada { opacity: .6; }
+.pedido-registro-dropzone-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 14px;
+  text-align: center;
   cursor: pointer;
 }
-.pedido-registro-pago-opcion input { accent-color: var(--admin-cta-gold, var(--dorado, #d4af37)); }
-.pedido-registro-pago-nueva .pedido-form-group input[type="file"] { font-size: 12.5px; }
+.pedido-registro-dropzone.deshabilitada .pedido-registro-dropzone-area { cursor: not-allowed; }
+.pedido-registro-dropzone-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(212, 175, 55, .3);
+  border-radius: 50%;
+  background: rgba(212, 175, 55, .12);
+  color: var(--admin-gold-dark, #996515);
+}
+.pedido-registro-dropzone-texto { color: #243044; font-size: 13px; font-weight: 500; }
+.pedido-registro-dropzone-boton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--admin-cta-gold, var(--dorado, #d4af37));
+  color: #1f1f1f;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(212, 175, 55, .18);
+  transition: background-color .15s ease;
+}
+.pedido-registro-dropzone-area:hover .pedido-registro-dropzone-boton { background: var(--admin-btn-primary-hover, #a98718); }
+
+.pedido-registro-archivo { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; }
+.pedido-registro-archivo-miniatura,
+.pedido-registro-archivo-icono {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(212, 175, 55, .25);
+  border-radius: 8px;
+}
+.pedido-registro-archivo-miniatura { object-fit: cover; background: #f4f2ee; }
+.pedido-registro-archivo-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(212, 175, 55, .1);
+  color: var(--admin-gold-dark, #996515);
+}
+.pedido-registro-archivo-info { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.pedido-registro-archivo-info strong {
+  overflow: hidden;
+  color: #1f2a3a;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pedido-registro-archivo-info small { color: #697386; font-size: 11.5px; }
+.pedido-registro-archivo-quitar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a8f99;
+  cursor: pointer;
+}
+.pedido-registro-archivo-quitar:hover:not(:disabled) { background: rgba(198, 40, 40, .08); color: #c94b50; }
+.pedido-registro-archivo-quitar:focus-visible { outline: 2px solid var(--admin-cta-gold, var(--dorado, #d4af37)); outline-offset: 1px; }
+.pedido-registro-archivo-quitar:disabled { cursor: not-allowed; }
+
+.pedido-registro-comprobante-error {
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid rgba(198, 40, 40, .2);
+  border-radius: 8px;
+  background: rgba(198, 40, 40, .06);
+}
+
+@media (max-width: 640px) {
+  .pedido-registro-pago-opciones { grid-template-columns: 1fr; }
+}
 
 .admin-container.admin-dark .pedido-registro-aviso,
 [data-tema="oscuro"] .pedido-registro-aviso { border-color: rgba(255,255,255,.1); background: rgba(212,175,55,.1); color: #e7c75c; }
 .admin-container.admin-dark .pedido-registro-existente-meta,
 [data-tema="oscuro"] .pedido-registro-existente-meta { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-existente-meta strong,
-[data-tema="oscuro"] .pedido-registro-existente-meta strong { color: #fff; }
+[data-tema="oscuro"] .pedido-registro-existente-meta strong { color: var(--admin-text); }
 .admin-container.admin-dark .pedido-registro-nuevos,
 [data-tema="oscuro"] .pedido-registro-nuevos { border-top-color: rgba(255,255,255,.12); }
 .admin-container.admin-dark .pedido-registro-pago-nueva,
-[data-tema="oscuro"] .pedido-registro-pago-nueva { border-color: rgba(255,255,255,.08); background: #171717; }
+[data-tema="oscuro"] .pedido-registro-pago-nueva { border-color: rgba(255,255,255,.08); background: var(--admin-field-bg); }
 .admin-container.admin-dark .pedido-registro-pago-titulo,
 [data-tema="oscuro"] .pedido-registro-pago-titulo { color: #b0b0b0; }
 .admin-container.admin-dark .pedido-registro-pago-opcion,
-[data-tema="oscuro"] .pedido-registro-pago-opcion { color: #e5e5e5; }
+[data-tema="oscuro"] .pedido-registro-pago-opcion { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); color: #e5e5e5; }
+.admin-container.admin-dark .pedido-registro-pago-opcion svg,
+[data-tema="oscuro"] .pedido-registro-pago-opcion svg { color: #8a8a8a; }
+.admin-container.admin-dark .pedido-registro-pago-opcion:hover,
+[data-tema="oscuro"] .pedido-registro-pago-opcion:hover { border-color: rgba(212,175,55,.45); }
+.admin-container.admin-dark .pedido-registro-pago-opcion.activa,
+[data-tema="oscuro"] .pedido-registro-pago-opcion.activa { border-color: var(--dorado, #d4af37); background: rgba(212,175,55,.12); color: var(--admin-text); }
+.admin-container.admin-dark .pedido-registro-pago-opcion.activa svg,
+[data-tema="oscuro"] .pedido-registro-pago-opcion.activa svg { color: var(--dorado, #d4af37); }
+.admin-container.admin-dark .pedido-registro-pago-aviso,
+[data-tema="oscuro"] .pedido-registro-pago-aviso { color: #9a9a9a; }
+.admin-container.admin-dark .pedido-registro-pago-nueva .pedido-form-group > label,
+[data-tema="oscuro"] .pedido-registro-pago-nueva .pedido-form-group > label { color: #b0b0b0; }
+.admin-container.admin-dark .pedido-registro-pago-metodo select,
+[data-tema="oscuro"] .pedido-registro-pago-metodo select { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); color: var(--admin-text); }
+.admin-container.admin-dark .pedido-registro-pago-metodo select:disabled,
+[data-tema="oscuro"] .pedido-registro-pago-metodo select:disabled { background: var(--admin-field-bg); color: #8a8a8a; }
+.admin-container.admin-dark .pedido-registro-pago-metodo select option,
+[data-tema="oscuro"] .pedido-registro-pago-metodo select option { background: var(--admin-field-bg); color: var(--admin-text); }
+.admin-container.admin-dark .pedido-registro-dropzone,
+[data-tema="oscuro"] .pedido-registro-dropzone { border-color: rgba(255,255,255,.18); background: rgba(212,175,55,.04); }
+.admin-container.admin-dark .pedido-registro-dropzone.arrastrando,
+[data-tema="oscuro"] .pedido-registro-dropzone.arrastrando { border-color: var(--dorado, #d4af37); background: rgba(212,175,55,.14); }
+.admin-container.admin-dark .pedido-registro-dropzone.con-archivo,
+[data-tema="oscuro"] .pedido-registro-dropzone.con-archivo { border-color: rgba(255,255,255,.12); background: var(--admin-field-bg); }
+.admin-container.admin-dark .pedido-registro-dropzone.con-error,
+[data-tema="oscuro"] .pedido-registro-dropzone.con-error { border-color: rgba(239,83,80,.5); }
+.admin-container.admin-dark .pedido-registro-dropzone-icono,
+.admin-container.admin-dark .pedido-registro-archivo-icono,
+[data-tema="oscuro"] .pedido-registro-dropzone-icono,
+[data-tema="oscuro"] .pedido-registro-archivo-icono { border-color: rgba(212,175,55,.22); background: rgba(212,175,55,.12); color: var(--dorado, #d4af37); }
+.admin-container.admin-dark .pedido-registro-dropzone-texto,
+[data-tema="oscuro"] .pedido-registro-dropzone-texto { color: #e5e5e5; }
+.admin-container.admin-dark .pedido-registro-archivo-miniatura,
+[data-tema="oscuro"] .pedido-registro-archivo-miniatura { border-color: rgba(212,175,55,.22); background: var(--admin-field-bg); }
+.admin-container.admin-dark .pedido-registro-archivo-info strong,
+[data-tema="oscuro"] .pedido-registro-archivo-info strong { color: var(--admin-text); }
+.admin-container.admin-dark .pedido-registro-archivo-info small,
+[data-tema="oscuro"] .pedido-registro-archivo-info small { color: #b0b0b0; }
+.admin-container.admin-dark .pedido-registro-archivo-quitar,
+[data-tema="oscuro"] .pedido-registro-archivo-quitar { color: #b0b0b0; }
+.admin-container.admin-dark .pedido-registro-archivo-quitar:hover:not(:disabled),
+[data-tema="oscuro"] .pedido-registro-archivo-quitar:hover:not(:disabled) { background: rgba(239,83,80,.12); color: #ef9a9a; }
+.admin-container.admin-dark .pedido-registro-comprobante-error,
+[data-tema="oscuro"] .pedido-registro-comprobante-error { border-color: rgba(239,83,80,.3); background: rgba(239,83,80,.1); color: #ef9a9a; }

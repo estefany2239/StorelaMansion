@@ -19,6 +19,7 @@ import {
   saldoPendiente,
   recalcularVenta,
   montoMinimo,
+  montoRequerido,
   registrar,
   abonoPorClave,
   traducirEstadoMonto,
@@ -26,6 +27,8 @@ import {
 import {
   ESTADOS,
   ESTADO_INICIAL,
+  ESTADO_EN_PREPARACION,
+  ESTADO_DESPACHADO,
   ESTADO_CANCELADO,
   ESTADO_ENTREGADO,
   cambiarEstadoPedido,
@@ -39,10 +42,10 @@ import {
 } from '../utils/ubicaciones.js'
 import {
   METODOS_ENVIO,
-  calcularCostoEnvio,
   metodosEnvioPermitidos,
   validarUbicacionCodigos,
 } from '../utils/envios.js'
+import { costoEnvioPedido } from '../services/tarifasEnvio.js'
 import multer from 'multer'
 import {
   guardar as guardarComprobante,
@@ -50,15 +53,22 @@ import {
   leerParaRevision,
   marcarAprobado,
   marcarRechazado,
+  marcarParcial,
+  marcarCorreccion,
+  ESTADO_CORRECCION,
   resumen as resumenComprobantes,
   detectarTipoComprobante,
   MAX_BYTES_COMPROBANTE,
   MAX_INTENTOS_COMPROBANTE,
+  MAX_NUMERO_INTENTO,
 } from '../services/comprobantes.js'
 import {
   enviarCorreo,
   plantillaPagoAprobado,
   plantillaPagoRechazado,
+  plantillaPagoParcial,
+  plantillaPagoCorreccion,
+  describirErrorCorreo,
 } from '../services/correos.js'
 
 const router = Router()
@@ -88,6 +98,10 @@ const notificarDecisionComprobante = async ({
   idPedido,
   idComprobante,
   motivo = null,
+  montoRecibido = null,
+  falta = null,
+  nota = null,
+  montoAbonado = null,
 }) => {
   const { rows } = await pool.query(
     `SELECT p.id_pedido, u.correo,
@@ -107,7 +121,22 @@ const notificarDecisionComprobante = async ({
           nombre: datos.nombre,
           numeroPedido: datos.id_pedido,
         })
-      : plantillaPagoRechazado({
+      : tipo === 'pago_parcial'
+        ? plantillaPagoParcial({
+            nombre: datos.nombre,
+            numeroPedido: datos.id_pedido,
+            montoRecibido,
+            falta,
+            nota,
+          })
+        : tipo === 'pago_correccion'
+          ? plantillaPagoCorreccion({
+              nombre: datos.nombre,
+              numeroPedido: datos.id_pedido,
+              motivo,
+              montoAbonado,
+            })
+          : plantillaPagoRechazado({
           nombre: datos.nombre,
           numeroPedido: datos.id_pedido,
           motivo,
@@ -140,6 +169,10 @@ const notificarDecisionComprobante = async ({
     )
     return true
   } catch (error) {
+    console.error(
+      `[comprobantes] No se pudo enviar el correo "${tipo}" del pedido ${idPedido}:`,
+      describirErrorCorreo(error)
+    )
     await pool
       .query(
         `UPDATE notificacion_correo SET estado = 'Fallido', error = $2 WHERE id = $1`,
@@ -293,6 +326,16 @@ const SELECT_PEDIDO = `
            (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL ORDER BY id_pago LIMIT 1)
          ) AS metodo_pago,
          COALESCE(p.estado_pago, 'No aplica') AS estado_pago,
+         -- Misma regla que montoRequerido() de services/abonos.js.
+         (CASE
+            WHEN BTRIM(COALESCE(
+                   p.metodo_pago,
+                   (SELECT metodo FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL ORDER BY id_pago LIMIT 1),
+                   ''
+                 )) LIKE 'Contra entrega%'
+              THEN ROUND(p.total * 0.5)
+            ELSE p.total
+          END)::float8 AS monto_requerido,
          (SELECT COALESCE(SUM(monto), 0)::float8 FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL) AS monto_pagado,
          (p.total - (SELECT COALESCE(SUM(monto), 0) FROM pago WHERE id_pedido = p.id_pedido AND id_venta IS NULL))::float8 AS saldo,
          (SELECT direccion_entrega FROM domicilio WHERE id_pedido = p.id_pedido ORDER BY id_domicilio LIMIT 1) AS direccion,
@@ -711,8 +754,16 @@ const crearPedidoTransaccion = async (client, {
     (acumulado, id) => acumulado + mapa.get(id).precio * cantidades.get(id),
     0
   )
+  // El envío se recalcula aquí, en la misma transacción, con el subtotal
+  // real; nunca se usa un valor enviado por el cliente. Transportadora
+  // queda pendiente (no suma al total) hasta que el admin la cotice.
   const { costo: costoEnvio, pendiente: costoEnvioPendiente } =
-    calcularCostoEnvio(metodoEnvio)
+    await costoEnvioPedido(client, {
+      metodoEnvio,
+      departamento: entrega.departamento,
+      municipio: entrega.municipio,
+      subtotal,
+    })
   const total = subtotal + (costoEnvioPendiente ? 0 : costoEnvio)
 
   const { rows: pedidoRows } = await client.query(
@@ -1130,20 +1181,30 @@ router.post(
           throw new ErrorHttp(409, 'Se alcanzó el máximo de 3 intentos para esta venta adicional')
         }
       } else {
-        if (pedido.estado !== ESTADO_INICIAL) {
-          throw new ErrorHttp(409, 'Solo se puede subir el comprobante a un pedido Registrado')
-        }
-
         resumen = await resumenComprobantes(id, client)
 
+        // Tras una aprobación PARCIAL el cliente sube el complemento aunque
+        // el pedido ya haya avanzado (sin estar Entregado ni Cancelado). Lo
+        // mismo tras una CORRECCIÓN SOLICITADA: sube el comprobante corregido.
+        const esComplemento =
+          ['Parcial', ESTADO_CORRECCION].includes(resumen.ultimo_estado) &&
+          [ESTADO_INICIAL, ESTADO_EN_PREPARACION, ESTADO_DESPACHADO].includes(pedido.estado)
+
+        if (pedido.estado !== ESTADO_INICIAL && !esComplemento) {
+          throw new ErrorHttp(409, 'Solo se puede subir el comprobante a un pedido Registrado')
+        }
         if (resumen.pendiente) {
           throw new ErrorHttp(409, 'Ya existe un comprobante pendiente de revisión para este pedido')
         }
         if (resumen.aprobado) {
           throw new ErrorHttp(409, 'El pago de este pedido ya fue aprobado')
         }
-        if (resumen.intentos >= MAX_INTENTOS_COMPROBANTE) {
+        // Los comprobantes 'Parcial' no cuentan para el máximo de 3 intentos.
+        if (resumen.intentos_contables >= MAX_INTENTOS_COMPROBANTE) {
           throw new ErrorHttp(409, 'Se alcanzó el máximo de 3 intentos para este pedido')
+        }
+        if (resumen.siguiente_intento > MAX_NUMERO_INTENTO) {
+          throw new ErrorHttp(409, 'Este pedido ya no admite más comprobantes')
         }
       }
 
@@ -1293,13 +1354,21 @@ router.post(
         // mande el cliente. Se registra solo si no hay pagos previos para no
         // superar el saldo. La venta queda Pagada cuando el saldo llegue a 0
         // (recalcularVenta, al registrarse el abono o al entregarse).
+        // Si ya hubo abonos (p. ej. una aprobación PARCIAL previa) solo se
+        // registra lo que falta para llegar al 50 %; sin abonos previos el
+        // monto es exactamente el mismo de siempre.
         if (esContraEntrega(pedido.metodo_pago)) {
           const saldoAlAprobar = await saldoPendiente(client, id)
-          if (saldoAlAprobar > 0) {
+          const abonadoPrevio = Number(pedido.total) - saldoAlAprobar
+          const faltaRequerido = Math.max(
+            0,
+            montoRequerido(pedido.metodo_pago, pedido.total) - abonadoPrevio
+          )
+          if (saldoAlAprobar > 0 && faltaRequerido > 0) {
             await registrar(client, {
               idPedido: id,
               registradoPor: req.usuario.id,
-              monto: Math.min(Math.round(Number(pedido.total) * 0.5), saldoAlAprobar),
+              monto: Math.min(faltaRequerido, saldoAlAprobar),
               metodo: pedido.metodo_pago,
               observacion: 'Abono parcial',
               idComprobante: idc,
@@ -1365,6 +1434,353 @@ router.post(
       return res.json({
         id,
         comprobante: comprobanteRevisado,
+        correo_enviado: correoEnviado,
+      })
+    }
+  }
+)
+
+// POST /:id/comprobantes/:idc/aprobar-parcial -> el pago del comprobante es
+// válido pero no cubre lo requerido. En UNA transacción registra un pago
+// confirmado por el monto recibido (idempotente por comprobante) y marca el
+// comprobante 'Parcial'. estado_pago NO pasa a 'Pago confirmado' y el estado
+// logístico del pedido no se toca: el cliente sube un complemento que se
+// aprueba con el flujo normal. Solo para comprobantes del pedido (no de
+// ventas adicionales).
+router.post(
+  '/:id/comprobantes/:idc/aprobar-parcial',
+  requierePrivilegio('Pedidos', 'Actualizar'),
+  async (req, res) => {
+    const id = Number.parseInt(req.params.id, 10)
+    const idc = Number.parseInt(req.params.idc, 10)
+    if (Number.isNaN(id) || Number.isNaN(idc)) {
+      return res.status(400).json({ error: 'Identificador inválido' })
+    }
+
+    const crudo = Number(req.body?.monto)
+    if (!Number.isFinite(crudo) || crudo <= 0) {
+      return res.status(400).json({
+        error: 'Indica el monto recibido (mayor que 0)',
+        campo: 'monto',
+      })
+    }
+    if (crudo > 999999999) {
+      return res.status(400).json({
+        error: 'El monto excede el máximo permitido (999999999)',
+        campo: 'monto',
+      })
+    }
+    const monto = Math.round(crudo * 100) / 100
+
+    const notaCruda = req.body?.nota
+    if (notaCruda !== undefined && notaCruda !== null && typeof notaCruda !== 'string') {
+      return res.status(400).json({ error: 'La nota no es válida', campo: 'nota' })
+    }
+    const nota = String(notaCruda ?? '').trim()
+    if (nota.length > 300) {
+      return res.status(400).json({
+        error: 'La nota debe tener máximo 300 caracteres',
+        campo: 'nota',
+      })
+    }
+
+    const client = await pool.connect()
+    let comprobanteRevisado = null
+    let faltaDespues = 0
+    try {
+      await client.query('BEGIN')
+
+      const { rows } = await client.query(
+        `SELECT id_pedido, estado, total, estado_pago, metodo_pago
+           FROM pedido
+          WHERE id_pedido = $1
+          FOR UPDATE`,
+        [id]
+      )
+      const pedido = rows[0]
+
+      if (!pedido) {
+        throw new ErrorHttp(404, 'Pedido no encontrado')
+      }
+      if (pedido.estado === ESTADO_CANCELADO) {
+        throw new ErrorHttp(409, 'El pedido está cancelado')
+      }
+
+      const comprobante = await leerParaRevision(id, idc, client)
+      if (!comprobante) {
+        throw new ErrorHttp(404, 'Comprobante no encontrado')
+      }
+      if (comprobante.estado !== 'Pendiente') {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+      if (comprobante.id_venta) {
+        throw new ErrorHttp(409, 'La aprobación parcial no aplica a comprobantes de ventas adicionales')
+      }
+
+      // Lo que falta para el monto requerido (misma regla que Aprobar),
+      // nunca por encima del saldo real del pedido.
+      const saldo = await saldoPendiente(client, id)
+      const abonado = Number(pedido.total) - saldo
+      const falta = Math.max(
+        0,
+        Math.min(montoRequerido(pedido.metodo_pago, pedido.total) - abonado, saldo)
+      )
+      if (falta <= 0) {
+        throw new ErrorHttp(409, 'El pedido ya cubre el monto requerido. Usa "Aprobar".')
+      }
+      if (monto >= falta) {
+        throw new ErrorHttp(
+          400,
+          'El monto recibido cubre lo que falta. Usa "Aprobar" en lugar de "Aprobar parcial".',
+          'monto'
+        )
+      }
+
+      comprobanteRevisado = await marcarParcial(
+        id, idc, req.usuario.id, monto, nota || null, client
+      )
+      if (!comprobanteRevisado) {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+
+      await registrar(client, {
+        idPedido: id,
+        registradoPor: req.usuario.id,
+        monto,
+        metodo: pedido.metodo_pago || 'Transferencia',
+        observacion: nota
+          ? `Pago parcial confirmado por comprobante: ${nota}`.slice(0, 500)
+          : 'Pago parcial confirmado por comprobante',
+        idComprobante: idc,
+        claveIdempotencia: `comprobante:${idc}`,
+      })
+
+      faltaDespues = Math.max(0, Math.round((falta - monto) * 100) / 100)
+
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      if (error.status) {
+        const detalle = error.campo ? { error: error.message, campo: error.campo } : { error: error.message }
+        return res.status(error.status).json(detalle)
+      }
+      console.error('Error en POST /api/pedidos/:id/comprobantes/:idc/aprobar-parcial:', error.message)
+      return res.status(500).json({ error: 'No se pudo aprobar parcialmente el comprobante' })
+    } finally {
+      client.release()
+    }
+
+    // La decisión ya está guardada: un fallo del correo solo se informa.
+    let correoEnviado = false
+    try {
+      correoEnviado = await notificarDecisionComprobante({
+        tipo: 'pago_parcial',
+        idPedido: id,
+        idComprobante: idc,
+        montoRecibido: monto,
+        falta: faltaDespues,
+        nota: nota || null,
+      })
+    } catch (error) {
+      console.error('Error al registrar la notificación de pago parcial:', error.message)
+    }
+
+    try {
+      const actualizado = await obtenerPedidoPorId(id)
+      const comprobanteActualizado = await leerComprobantes(id, { idComprobante: idc })
+      return res.json({
+        ...actualizado,
+        comprobante: comprobanteActualizado,
+        monto_recibido: monto,
+        falta: faltaDespues,
+        correo_enviado: correoEnviado,
+      })
+    } catch (error) {
+      console.error('Error al cargar el pedido tras la aprobación parcial:', error.message)
+      return res.json({
+        id,
+        comprobante: comprobanteRevisado,
+        monto_recibido: monto,
+        falta: faltaDespues,
+        correo_enviado: correoEnviado,
+      })
+    }
+  }
+)
+
+// POST /:id/comprobantes/:idc/solicitar-correccion -> el comprobante no se
+// puede validar (ilegible, monto o datos que no coinciden, archivo
+// equivocado). No es un rechazo definitivo: el comprobante pasa a
+// 'Corrección solicitada' con su motivo y el cliente sube uno nuevo.
+// Opcional: con registrar_abono = true se registra, en la MISMA transacción,
+// un abono por el monto recibido (mismas reglas que aprobar-parcial). Sin
+// abono no se toca ningún pago, total, abonado ni saldo. estado_pago y el
+// estado logístico del pedido no cambian. Solo comprobantes del pedido.
+router.post(
+  '/:id/comprobantes/:idc/solicitar-correccion',
+  requierePrivilegio('Pedidos', 'Actualizar'),
+  async (req, res) => {
+    const id = Number.parseInt(req.params.id, 10)
+    const idc = Number.parseInt(req.params.idc, 10)
+    if (Number.isNaN(id) || Number.isNaN(idc)) {
+      return res.status(400).json({ error: 'Identificador inválido' })
+    }
+
+    const motivoCrudo = req.body?.motivo
+    if (motivoCrudo !== undefined && motivoCrudo !== null && typeof motivoCrudo !== 'string') {
+      return res.status(400).json({ error: 'El motivo no es válido', campo: 'motivo' })
+    }
+    const motivo = String(motivoCrudo ?? '').trim()
+    if (motivo.length < 10 || motivo.length > 500) {
+      return res.status(400).json({
+        error: 'El motivo de la corrección debe tener entre 10 y 500 caracteres',
+        campo: 'motivo',
+      })
+    }
+
+    const registrarAbono = req.body?.registrar_abono === true
+    let monto = null
+    if (registrarAbono) {
+      const crudo = Number(req.body?.monto)
+      if (!Number.isFinite(crudo) || crudo <= 0) {
+        return res.status(400).json({
+          error: 'Indica el monto recibido (mayor que 0)',
+          campo: 'monto',
+        })
+      }
+      if (crudo > 999999999) {
+        return res.status(400).json({
+          error: 'El monto excede el máximo permitido (999999999)',
+          campo: 'monto',
+        })
+      }
+      monto = Math.round(crudo * 100) / 100
+    }
+
+    const client = await pool.connect()
+    let comprobanteRevisado = null
+    try {
+      await client.query('BEGIN')
+
+      const { rows } = await client.query(
+        `SELECT id_pedido, estado, total, estado_pago, metodo_pago
+           FROM pedido
+          WHERE id_pedido = $1
+          FOR UPDATE`,
+        [id]
+      )
+      const pedido = rows[0]
+
+      if (!pedido) {
+        throw new ErrorHttp(404, 'Pedido no encontrado')
+      }
+      if (pedido.estado === ESTADO_CANCELADO) {
+        throw new ErrorHttp(409, 'El pedido está cancelado')
+      }
+      if (pedido.estado === ESTADO_ENTREGADO) {
+        throw new ErrorHttp(409, 'El pedido ya fue entregado')
+      }
+
+      const comprobante = await leerParaRevision(id, idc, client)
+      if (!comprobante) {
+        throw new ErrorHttp(404, 'Comprobante no encontrado')
+      }
+      if (comprobante.estado !== 'Pendiente') {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+      if (comprobante.id_venta) {
+        throw new ErrorHttp(409, 'La solicitud de corrección no aplica a comprobantes de ventas adicionales')
+      }
+
+      // Pedido cerrado: ya avanzó y está pagado por completo.
+      const saldo = await saldoPendiente(client, id)
+      const abonado = Number(pedido.total) - saldo
+      if (pedido.estado !== ESTADO_INICIAL && abonado >= Number(pedido.total)) {
+        throw new ErrorHttp(409, 'El pedido está cerrado: ya avanzó y su pago está completo')
+      }
+
+      if (registrarAbono) {
+        // Misma regla que aprobar-parcial: lo que falta para el requerido,
+        // nunca por encima del saldo real del pedido.
+        const falta = Math.max(
+          0,
+          Math.min(montoRequerido(pedido.metodo_pago, pedido.total) - abonado, saldo)
+        )
+        if (falta <= 0) {
+          throw new ErrorHttp(409, 'El pedido ya cubre el monto requerido: no hace falta registrar un abono')
+        }
+        if (monto >= falta) {
+          throw new ErrorHttp(
+            400,
+            'El monto debe ser menor a lo que falta. Si el pago cubre lo que falta, usa "Aprobar".',
+            'monto'
+          )
+        }
+      }
+
+      comprobanteRevisado = await marcarCorreccion(
+        id, idc, req.usuario.id, motivo, monto, client
+      )
+      if (!comprobanteRevisado) {
+        throw new ErrorHttp(409, 'El comprobante ya fue revisado')
+      }
+
+      if (registrarAbono) {
+        await registrar(client, {
+          idPedido: id,
+          registradoPor: req.usuario.id,
+          monto,
+          metodo: pedido.metodo_pago || 'Transferencia',
+          observacion: `Abono registrado al solicitar corrección del comprobante: ${motivo}`.slice(0, 500),
+          idComprobante: idc,
+          claveIdempotencia: `comprobante:${idc}`,
+        })
+      }
+
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      if (error.status) {
+        const detalle = error.campo ? { error: error.message, campo: error.campo } : { error: error.message }
+        return res.status(error.status).json(detalle)
+      }
+      console.error('Error en POST /api/pedidos/:id/comprobantes/:idc/solicitar-correccion:', error.message)
+      return res.status(500).json({ error: 'No se pudo solicitar la corrección del comprobante' })
+    } finally {
+      client.release()
+    }
+
+    // La decisión ya está guardada: un fallo del correo solo se informa.
+    let correoEnviado = false
+    try {
+      correoEnviado = await notificarDecisionComprobante({
+        tipo: 'pago_correccion',
+        idPedido: id,
+        idComprobante: idc,
+        motivo,
+        montoAbonado: monto,
+      })
+    } catch (error) {
+      console.error('Error al registrar la notificación de corrección solicitada:', error.message)
+    }
+
+    try {
+      const actualizado = await obtenerPedidoPorId(id)
+      const comprobanteActualizado = await leerComprobantes(id, { idComprobante: idc })
+      return res.json({
+        ...actualizado,
+        comprobante: comprobanteActualizado,
+        abono_registrado: registrarAbono,
+        monto_abonado: monto,
+        correo_enviado: correoEnviado,
+      })
+    } catch (error) {
+      console.error('Error al cargar el pedido tras solicitar la corrección:', error.message)
+      return res.json({
+        id,
+        comprobante: comprobanteRevisado,
+        abono_registrado: registrarAbono,
+        monto_abonado: monto,
         correo_enviado: correoEnviado,
       })
     }
@@ -1885,6 +2301,9 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
               pa.monto::float8 AS monto,
               pa.referencia,
               pa.id_comprobante,
+              cp.estado AS estado_comprobante,
+              cp.monto_aprobado::float8 AS monto_aprobado_comprobante,
+              cp.nota_revision AS nota_revision_comprobante,
               pa.observacion,
               TRIM(ru.nombres || ' ' || ru.apellidos) AS usuario,
               (pe.total - SUM(pa.monto) OVER (
@@ -1895,6 +2314,7 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
          JOIN pedido pe ON pe.id_pedido = pa.id_pedido
          LEFT JOIN usuario uc ON uc.id_usuario = pe.id_usuario
          LEFT JOIN usuario ru ON ru.id_usuario = pa.registrado_por
+         LEFT JOIN comprobante_pago cp ON cp.id_comprobante = pa.id_comprobante
         WHERE pa.id_pedido = $1
           AND pa.id_venta IS NULL
         ORDER BY pa.registrado_en DESC, pa.id_pago DESC`,
@@ -1947,7 +2367,23 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
       }
     }
 
-    res.json({ abonos, totales })
+    // Último comprobante del pedido si tiene corrección solicitada (con o
+    // sin abono), para mostrar la etiqueta y su motivo junto a los abonos.
+    const { rows: correccionRows } = await pool.query(
+      `SELECT id_comprobante AS id, nota_revision AS motivo,
+              monto_aprobado::float8 AS monto_abonado,
+              revisado_en AS fecha_revision
+         FROM (
+           SELECT * FROM comprobante_pago
+            WHERE id_pedido = $1 AND id_venta IS NULL
+            ORDER BY creado_en DESC, id_comprobante DESC
+            LIMIT 1
+         ) ultimo
+        WHERE estado = $2`,
+      [id, ESTADO_CORRECCION]
+    )
+
+    res.json({ abonos, totales, correccion: correccionRows[0] || null })
   } catch (error) {
     console.error('Error en GET /api/pedidos/:id/abonos:', error.message)
     res.status(500).json({ error: 'No se pudo cargar el historial de abonos' })
@@ -2136,19 +2572,14 @@ router.post('/panel', requierePrivilegio('Pedidos', 'Crear'), async (req, res) =
       return res.status(400).json({ error: "Modalidad inválida. Usa: Contra entrega o Pago anticipado", campo: 'modalidad' })
     }
 
-    let fecha = req.body?.fecha
-    if (fecha !== undefined && fecha !== null && String(fecha).trim() !== '') {
-      fecha = String(fecha).trim()
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-        return res.status(400).json({ error: 'La fecha debe tener formato YYYY-MM-DD', campo: 'fecha' })
-      }
-      const hoy = new Date().toISOString().slice(0, 10)
-      if (fecha > hoy) {
-        return res.status(400).json({ error: 'La fecha no puede ser futura', campo: 'fecha' })
-      }
-    } else {
-      fecha = null
-    }
+    // La fecha del pedido del panel siempre es la de hoy en Bogotá, calculada
+    // en el servidor. Se ignora cualquier fecha enviada por el cliente.
+    const fecha = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
 
     const cantidades = normalizarItems(req.body?.items)
     const entregaInput = req.body?.entrega || {}
