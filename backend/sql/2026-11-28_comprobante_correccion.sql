@@ -1,0 +1,37 @@
+-- =========================================================
+-- CORRECCIÓN SOLICITADA EN COMPROBANTES - 2026-11-28
+-- =========================================================
+-- NO se ejecuta automáticamente. Correr en Neon ANTES de desplegar el
+-- backend que usa 'Corrección solicitada' y 'pago_correccion'.
+-- Idempotente: se puede correr más de una vez.
+--
+-- Cambios:
+--   1) comprobante_pago.estado pasa de VARCHAR(20) a VARCHAR(30):
+--      'Corrección solicitada' tiene 21 caracteres. Ampliar un VARCHAR no
+--      reescribe la tabla ni invalida los índices.
+--   2) CHECK de estado admite 'Corrección solicitada' (conserva Pendiente,
+--      Aprobado, Rechazado y Parcial).
+--   3) El motivo se guarda en nota_revision (columna existente): su CHECK
+--      pasa de 300 a 500 caracteres y una corrección exige motivo.
+--      Si se registró un abono, su valor queda en monto_aprobado.
+--   4) notificacion_correo.tipo admite 'pago_correccion' (conserva
+--      pago_aprobado, pago_rechazado y pago_parcial).
+-- Los índices únicos parciales (un Pendiente y un Aprobado por pedido o
+-- venta) NO cambian: 'Corrección solicitada' no entra en ninguno, así que
+-- el cliente puede subir un comprobante nuevo.
+-- =========================================================
+
+-- Verificación previa (solo lectura)
+
+-- Reversa (comentada; solo si no hay filas 'Corrección solicitada' ni
+-- notas de más de 300 caracteres):
+-- ALTER TABLE notificacion_correo DROP CONSTRAINT IF EXISTS notificacion_correo_tipo_check;
+-- ALTER TABLE notificacion_correo ADD CONSTRAINT notificacion_correo_tipo_check
+--   CHECK (tipo IN ('pago_aprobado', 'pago_rechazado', 'pago_parcial'));
+-- ALTER TABLE comprobante_pago DROP CONSTRAINT IF EXISTS comprobante_pago_correccion_check;
+-- ALTER TABLE comprobante_pago DROP CONSTRAINT IF EXISTS comprobante_pago_nota_revision_check;
+-- ALTER TABLE comprobante_pago ADD CONSTRAINT comprobante_pago_nota_revision_check
+--   CHECK (nota_revision IS NULL OR char_length(nota_revision) <= 300);
+-- ALTER TABLE comprobante_pago DROP CONSTRAINT IF EXISTS comprobante_pago_estado_check;
+-- ALTER TABLE comprobante_pago ADD CONSTRAINT comprobante_pago_estado_check
+--   CHECK (estado IN ('Pendiente', 'Aprobado', 'Rechazado', 'Parcial'));
