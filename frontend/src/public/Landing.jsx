@@ -16,6 +16,7 @@ import {
   X
 } from 'lucide-react'
 import { obtenerProductos } from '../shared/services/api'
+import { urlImagen } from '../shared/utils/imagenes'
 import Footer from '../shared/components/footer/Footer'
 
 /* =========================================================
@@ -36,6 +37,12 @@ import jetaImg from '../assets/img/jeta.png'
 import tarImg from '../assets/img/tar.png'
 import loneProductoImg from '../assets/img/lone.png'
 import topProductoImg from '../assets/img/top.png'
+
+// Fotos nuevas para los productos con id 5, 6, 7 y 8.
+import camiunImg from '../assets/img/camiun.png'
+import conteImg from '../assets/img/conte.png'
+import brusImg from '../assets/img/brus.png'
+import locImg from '../assets/img/loc.png'
 
 import './Landing.css'
 
@@ -121,6 +128,15 @@ const IMAGEN_PRODUCTO_LOCAL = {
   'Tenis Platform Chic': topProductoImg
 }
 
+// Fotos locales de productos, por id_producto. Tienen prioridad sobre las demás.
+// Se usa el id porque hay dos productos con el mismo nombre ("Tenis Classic Casual").
+const IMAGEN_PRODUCTO_POR_ID = {
+  5: camiunImg,
+  6: conteImg,
+  7: brusImg,
+  8: locImg
+}
+
 const BENEFICIOS = [
   { texto: 'Calidad premium', Icono: Gem },
   { texto: 'Envíos a todo el país', Icono: Truck },
@@ -153,9 +169,13 @@ const CATEGORIAS_TIENDA = [
    ========================================================= */
 
 // Convierte la ruta de imagen del backend en una URL que el navegador pueda abrir.
+// Un nombre de archivo suelto (p. ej. "ck.png") se resuelve contra
+// src/assets/img con urlImagen, igual que en el catálogo, el detalle y el carrito.
 const urlImagenProducto = (imagen) => {
   if (!imagen) return null
   if (/^(https?:|data:|blob:)/.test(imagen)) return imagen
+  const local = urlImagen(imagen)
+  if (local) return local
   return `${URL_API}${imagen.startsWith('/') ? '' : '/'}${imagen}`
 }
 
@@ -167,7 +187,7 @@ const claveCategoria = (nombre) => {
     .trim()
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
   if (clave.endsWith('es') && clave.length > 4) {
     clave = clave.slice(0, -2)
   } else if (clave.endsWith('s') && clave.length > 3) {
@@ -199,7 +219,10 @@ const agruparPorProducto = (variantes) => {
       mapa.set(variante.id_producto, {
         id_producto: variante.id_producto,
         nombre: variante.nombre,
-        imagen: IMAGEN_PRODUCTO_LOCAL[variante.nombre] || urlImagenProducto(variante.imagen),
+        imagen:
+          IMAGEN_PRODUCTO_POR_ID[variante.id_producto] ||
+          IMAGEN_PRODUCTO_LOCAL[variante.nombre] ||
+          urlImagenProducto(variante.imagen),
         categoria: variante.categoria
       })
     }
@@ -411,8 +434,8 @@ export default function Landing({
           <button
             type="button"
             className="landing-producto-enlace"
-            onClick={() => onVerProducto?.(producto)}
-            aria-label={`Ver ${producto.nombre}`}
+            onClick={() => onVerTodos?.()}
+            aria-label="Ver todos los productos"
           >
             <ImagenDestacado src={producto.imagen} alt={producto.nombre} />
           </button>
@@ -425,7 +448,7 @@ export default function Landing({
         <button
           type="button"
           className="landing-producto-texto landing-producto-enlace"
-          onClick={() => onVerProducto?.(producto)}
+          onClick={() => onVerTodos?.()}
         >
           <h3>{producto.nombre}</h3>
           <p>{producto.categoria || ''}</p>
@@ -578,10 +601,6 @@ export default function Landing({
             está seleccionada pensando en ti, para que te sientas cómodo, seguro y siempre a
             la moda.
           </p>
-          <a href="#nosotros" className="landing-btn landing-btn-dorado">
-            Conoce nuestra historia
-            <ArrowRight size={18} />
-          </a>
         </div>
       </section>
 
