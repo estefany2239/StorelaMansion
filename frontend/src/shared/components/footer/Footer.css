@@ -2,24 +2,32 @@
    FOOTER COMPARTIDO DE LA TIENDA PÚBLICA (.sitio-footer)
    Copia fiel de los estilos del footer del landing, pero
    desacoplado: variables propias con valores de respaldo
-   (dorado, texto, texto suave, fondo crema #fffaf0 y borde)
+   (dorado, texto, texto suave, fondo beige #efe2c4 y borde)
    y modo oscuro vía [data-tema='oscuro']. No depende de
    .landing ni de sus variables.
    ========================================================= */
 
 .sitio-footer {
-  --sf-dorado: #d4af37;
+  /* Modo claro: beige dorado suave, un tono más oscuro que la página.
+     El dorado se profundiza solo aquí para que se lea sobre ese fondo:
+     --sf-dorado para corona, subrayados, iconos y bordes de redes;
+     --sf-dorado-texto para texto dorado ("FASHION PREMIUM", hover). */
+  --sf-dorado: #9a7a1c;
+  --sf-dorado-texto: #7d6212;
+  --sf-dorado-hover-fondo: #d4af37;
   --sf-texto: #000000;
   --sf-texto-suave: #5c564d;
-  --sf-fondo: #fffaf0;
-  --sf-borde: rgba(0, 0, 0, 0.08);
+  --sf-enlace: #4f463b;
+  --sf-fondo: #efe2c4;
+  --sf-borde: rgba(122, 95, 16, 0.18);
+  --sf-borde-superior: rgba(212, 175, 55, 0.35);
 
   position: relative;
   z-index: 1;
   margin-top: 40px;
   padding: 44px 16px 20px;
-  background: var(--sf-fondo, #fffaf0);
-  border-top: 1px solid var(--sf-borde, rgba(0, 0, 0, 0.08));
+  background: var(--sf-fondo, #efe2c4);
+  border-top: 1px solid var(--sf-borde-superior, rgba(212, 175, 55, 0.35));
   color: var(--sf-texto, #000000);
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   width: 100%;
@@ -36,10 +44,15 @@
 
 /* Modo oscuro (mismos valores del landing oscuro) */
 .sitio-footer[data-tema='oscuro'] {
+  --sf-dorado: #d4af37;
+  --sf-dorado-texto: #d4af37;
+  --sf-dorado-hover-fondo: #d4af37;
   --sf-texto: #ffffff;
   --sf-texto-suave: #b8b2a7;
-  --sf-fondo: #0d0d0d;
+  --sf-enlace: #b8b2a7;
+  --sf-fondo: #070707;
   --sf-borde: rgba(255, 255, 255, 0.08);
+  --sf-borde-superior: rgba(212, 175, 55, 0.25);
 }
 
 /* Reset equivalente al del landing (para verse igual en
@@ -98,7 +111,7 @@
 }
 
 .sitio-footer-destacado {
-  color: var(--sf-dorado, #d4af37);
+  color: var(--sf-dorado-texto, #7d6212);
 }
 
 .sitio-footer-marca p {
@@ -128,7 +141,7 @@
 }
 
 .sitio-footer-redes a:hover {
-  background: var(--sf-dorado, #d4af37);
+  background: var(--sf-dorado-hover-fondo, #d4af37);
   color: #000000;
   transform: translateY(-3px);
 }
@@ -165,12 +178,12 @@
 
 .sitio-footer-columna ul a {
   font-size: 0.85rem;
-  color: var(--sf-texto-suave, #5c564d);
+  color: var(--sf-enlace, #4f463b);
   transition: color 0.25s ease, padding-left 0.25s ease;
 }
 
 .sitio-footer-columna ul a:hover {
-  color: var(--sf-dorado, #d4af37);
+  color: var(--sf-dorado-texto, #7d6212);
   padding-left: 4px;
 }
 
