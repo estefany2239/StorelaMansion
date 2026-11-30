@@ -683,63 +683,10 @@
 
 
 /* =========================================================
-   INVITACIÓN POR CORREO (casilla solo al crear)
+   INVITACIÓN POR CORREO: el formulario usa las clases
+   compartidas modal-nota / modal-check / modal-ayuda
+   (shared/AdminModal.css)
    ========================================================= */
-
-.cliente-invitar-box {
-  grid-column: 1 / -1;
-
-  display: flex;
-
-  flex-direction: column;
-
-  gap: 8px;
-}
-
-
-.cliente-invitar-check {
-  display: flex;
-
-  align-items: center;
-
-  gap: 10px;
-
-  cursor: pointer;
-
-  font-size: 13px;
-
-  font-weight: 600;
-
-  color:
-    #333333;
-}
-
-
-.cliente-invitar-check input[type="checkbox"] {
-  width: 16px;
-
-  height: 16px;
-
-  margin: 0;
-
-  accent-color:
-    var(--admin-gold);
-
-  cursor:
-    pointer;
-}
-
-
-.cliente-invitar-ayuda {
-  margin: 0;
-
-  font-size: 12px;
-
-  line-height: 1.5;
-
-  color:
-    #738096;
-}
 
 
 
