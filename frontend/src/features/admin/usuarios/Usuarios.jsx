@@ -16,7 +16,8 @@ import {
   Phone,
   CalendarDays,
   MapPin,
-  Send
+  Send,
+  ChevronDown
 } from "lucide-react";
 
 import "./Usuarios.css";
@@ -998,7 +999,7 @@ export default function Usuarios({ user }) {
 
           <div className="usuario-modal am-modal am-modal--lg">
 
-            <div className="usuario-modal-header am-header">
+            <div className="usuario-modal-header am-header modal-encabezado">
 
               <h3>
 
@@ -1011,6 +1012,7 @@ export default function Usuarios({ user }) {
               <button
                 type="button"
                 className="usuario-modal-close am-close"
+                aria-label="Cerrar"
                 onClick={cerrarModal}
               >
 
@@ -1023,306 +1025,349 @@ export default function Usuarios({ user }) {
             <form className="am-form-wrap">
             <div className="usuario-modal-body am-body">
 
-              <h4 className="am-section-title">Datos de la cuenta</h4>
+              {/* =============================================
+                  DATOS DE LA CUENTA
+              ============================================= */}
 
-              {/* NOMBRE + CORREO */}
+              <div className="modal-seccion">
 
-              <div className="usuario-form-row am-form-grid">
+                <h4 className="modal-seccion-titulo">Datos de la cuenta</h4>
 
-                <div className="usuario-form-group am-field">
+                <div className="modal-grid">
 
-                  <label>
-                    NOMBRE COMPLETO
-                  </label>
+                  {/* NOMBRE */}
 
-                  <input
-                    type="text"
-                    id="campo-nombre"
-                    placeholder="Nombre completo"
-                    maxLength={20}
-                    value={
-                      formulario.nombre
-                    }
-                    className={`am-input input ${errores.nombre ? "input-error" : ""}`}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "nombre",
-                        e.target.value.replace(
-                          /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                          ""
-                        )
-                      )
-                    }
-                    onBlur={() =>
-                      manejarBlur(
-                        "nombre",
-                        formulario.nombre,
-                        formulario
-                      )
-                    }
-                  />
+                  <div className="modal-campo">
 
-                  {errores.nombre && (
-                    <span className="error-text am-error">
-                      {errores.nombre}
-                    </span>
-                  )}
-
-                </div>
-
-                <div className="usuario-form-group am-field">
-
-                  <label>
-                    CORREO ELECTRÓNICO
-                  </label>
-
-                  <input
-                    type="email"
-                    id="campo-correo"
-                    placeholder="correo@ejemplo.com"
-                    value={
-                      formulario.correo
-                    }
-                    className={`am-input input ${errores.correo ? "input-error" : ""}`}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "correo",
-                        e.target.value
-                      )
-                    }
-                    onBlur={() =>
-                      manejarBlur(
-                        "correo",
-                        formulario.correo,
-                        formulario
-                      )
-                    }
-                  />
-
-                  {errores.correo && (
-                    <span className="error-text am-error">
-                      {errores.correo}
-                    </span>
-                  )}
-
-                </div>
-
-              </div>
-
-              {/* TELÉFONO + ROL */}
-
-              <div className="usuario-form-row am-form-grid">
-
-                <div className="usuario-form-group am-field">
-
-                  <label>
-                    TELÉFONO
-                  </label>
-
-                  <input
-                    type="text"
-                    id="campo-telefono"
-                    placeholder="+57 300 000 0000"
-                    maxLength={10}
-                    value={
-                      formulario.telefono
-                    }
-                    className={`am-input input ${errores.telefono ? "input-error" : ""}`}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "telefono",
-                        e.target.value.replace(
-                          /[^0-9]/g,
-                          ""
-                        )
-                      )
-                    }
-                    onBlur={() =>
-                      manejarBlur(
-                        "telefono",
-                        formulario.telefono,
-                        formulario
-                      )
-                    }
-                  />
-
-                  {errores.telefono && (
-                    <span className="error-text am-error">
-                      {errores.telefono}
-                    </span>
-                  )}
-
-                </div>
-
-              </div>
-
-              <h4 className="am-section-title">Acceso</h4>
-
-              <div className="usuario-form-row am-form-grid">
-
-                <div className="usuario-form-group am-field">
-
-                  <label>
-                    ROL
-                  </label>
-
-                  <select
-                    id="campo-rol"
-                    value={
-                      formulario.rol
-                    }
-                    className={`am-select ${errores.rol ? "input-error" : ""}`}
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "rol",
-                        e.target.value
-                      )
-                    }
-                    onBlur={() =>
-                      manejarBlur(
-                        "rol",
-                        formulario.rol,
-                        formulario
-                      )
-                    }
-                  >
-
-                    {roles.map(
-                      (rol) => (
-
-                        <option
-                          key={rol}
-                          value={rol}
-                        >
-
-                          {rol}
-
-                        </option>
-
-                      )
-                    )}
-
-                  </select>
-
-                  {errores.rol && (
-                    <span className="error-text am-error">
-                      {errores.rol}
-                    </span>
-                  )}
-
-                </div>
-
-              </div>
-
-              {/* CONTRASEÑA (solo nota al crear) + FECHA (solo lectura al editar) */}
-
-              <div className="usuario-form-row am-form-grid">
-
-                {!modoEdicion && (
-                  <div className="usuario-form-group am-field">
-
-                    <label>
-                      CONTRASEÑA
-                    </label>
-
-                    <span className="usuarios-password-hint">
-                      Se enviará una contraseña temporal al correo registrado.
-                    </span>
-
-                  </div>
-                )}
-
-                {modoEdicion && (
-                  <div className="usuario-form-group am-field">
-
-                    <label>
-                      FECHA DE REGISTRO
+                    <label htmlFor="campo-nombre">
+                      Nombre completo
                     </label>
 
                     <input
-                      type="date"
+                      type="text"
+                      id="campo-nombre"
+                      placeholder="Nombre completo"
+                      maxLength={20}
                       value={
-                        formulario.fecha
+                        formulario.nombre
                       }
-                      disabled
+                      className={`modal-control ${errores.nombre ? "input-error" : ""}`}
+                      onChange={(e) =>
+                        cambiarCampo(
+                          "nombre",
+                          e.target.value.replace(
+                            /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
+                            ""
+                          )
+                        )
+                      }
+                      onBlur={() =>
+                        manejarBlur(
+                          "nombre",
+                          formulario.nombre,
+                          formulario
+                        )
+                      }
                     />
 
+                    {errores.nombre && (
+                      <span className="error-text am-error">
+                        {errores.nombre}
+                      </span>
+                    )}
+
                   </div>
-                )}
+
+                  {/* CORREO */}
+
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-correo">
+                      Correo electrónico
+                    </label>
+
+                    <input
+                      type="email"
+                      id="campo-correo"
+                      placeholder="correo@ejemplo.com"
+                      value={
+                        formulario.correo
+                      }
+                      className={`modal-control ${errores.correo ? "input-error" : ""}`}
+                      onChange={(e) =>
+                        cambiarCampo(
+                          "correo",
+                          e.target.value
+                        )
+                      }
+                      onBlur={() =>
+                        manejarBlur(
+                          "correo",
+                          formulario.correo,
+                          formulario
+                        )
+                      }
+                    />
+
+                    {errores.correo && (
+                      <span className="error-text am-error">
+                        {errores.correo}
+                      </span>
+                    )}
+
+                  </div>
+
+                  {/* TELÉFONO */}
+
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-telefono">
+                      Teléfono
+                    </label>
+
+                    <input
+                      type="text"
+                      id="campo-telefono"
+                      placeholder="+57 300 000 0000"
+                      maxLength={10}
+                      value={
+                        formulario.telefono
+                      }
+                      className={`modal-control ${errores.telefono ? "input-error" : ""}`}
+                      onChange={(e) =>
+                        cambiarCampo(
+                          "telefono",
+                          e.target.value.replace(
+                            /[^0-9]/g,
+                            ""
+                          )
+                        )
+                      }
+                      onBlur={() =>
+                        manejarBlur(
+                          "telefono",
+                          formulario.telefono,
+                          formulario
+                        )
+                      }
+                    />
+
+                    {errores.telefono && (
+                      <span className="error-text am-error">
+                        {errores.telefono}
+                      </span>
+                    )}
+
+                  </div>
+
+                  {/* DIRECCIÓN */}
+
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-direccion">
+                      Dirección
+                    </label>
+
+                    <input
+                      type="text"
+                      id="campo-direccion"
+                      placeholder="Dirección completa"
+                      value={
+                        formulario.direccion
+                      }
+                      className={`modal-control ${errores.direccion ? "input-error" : ""}`}
+                      onChange={(e) =>
+                        cambiarCampo(
+                          "direccion",
+                          e.target.value
+                        )
+                      }
+                      onBlur={() =>
+                        manejarBlur(
+                          "direccion",
+                          formulario.direccion,
+                          formulario
+                        )
+                      }
+                    />
+
+                    {errores.direccion && (
+                      <span className="error-text am-error">
+                        {errores.direccion}
+                      </span>
+                    )}
+
+                  </div>
+
+                </div>
 
               </div>
 
-              {/* DIRECCIÓN */}
+              {/* =============================================
+                  ACCESO
+              ============================================= */}
 
-              <div className="usuario-form-group am-field">
+              <div className="modal-seccion">
 
-                <label>
-                  DIRECCIÓN
-                </label>
+                <h4 className="modal-seccion-titulo">Acceso</h4>
 
-                <input
-                  type="text"
-                  id="campo-direccion"
-                  placeholder="Dirección completa"
-                  value={
-                    formulario.direccion
-                  }
-                  className={`am-input input ${errores.direccion ? "input-error" : ""}`}
-                  onChange={(e) =>
-                    cambiarCampo(
-                      "direccion",
-                      e.target.value
-                    )
-                  }
-                  onBlur={() =>
-                    manejarBlur(
-                      "direccion",
-                      formulario.direccion,
-                      formulario
-                    )
-                  }
-                />
+                <div className="modal-grid">
 
-                {errores.direccion && (
-                  <span className="error-text am-error">
-                    {errores.direccion}
-                  </span>
-                )}
+                  {/* ROL */}
+
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-rol">
+                      Rol
+                    </label>
+
+                    <div className="modal-select">
+
+                      <select
+                        id="campo-rol"
+                        value={
+                          formulario.rol
+                        }
+                        className={`modal-control ${errores.rol ? "input-error" : ""}`}
+                        onChange={(e) =>
+                          cambiarCampo(
+                            "rol",
+                            e.target.value
+                          )
+                        }
+                        onBlur={() =>
+                          manejarBlur(
+                            "rol",
+                            formulario.rol,
+                            formulario
+                          )
+                        }
+                      >
+
+                        {roles.map(
+                          (rol) => (
+
+                            <option
+                              key={rol}
+                              value={rol}
+                            >
+
+                              {rol}
+
+                            </option>
+
+                          )
+                        )}
+
+                      </select>
+
+                      <ChevronDown
+                        size={18}
+                        className="modal-select-icono"
+                        aria-hidden="true"
+                      />
+
+                    </div>
+
+                    {errores.rol && (
+                      <span className="error-text am-error">
+                        {errores.rol}
+                      </span>
+                    )}
+
+                  </div>
+
+                  {/* CONTRASEÑA (solo nota al crear) */}
+
+                  {!modoEdicion && (
+                    <div className="modal-nota modal-nota--alineada">
+
+                      <Mail size={18} aria-hidden="true" />
+
+                      <span>
+                        Se enviará una contraseña temporal al correo registrado.
+                      </span>
+
+                    </div>
+                  )}
+
+                  {/* FECHA (solo lectura al editar) */}
+
+                  {modoEdicion && (
+                    <div className="modal-campo">
+
+                      <label htmlFor="campo-fecha">
+                        Fecha de registro
+                      </label>
+
+                      <input
+                        type="date"
+                        id="campo-fecha"
+                        className="modal-control"
+                        value={
+                          formulario.fecha
+                        }
+                        disabled
+                      />
+
+                    </div>
+                  )}
+
+                </div>
 
               </div>
 
-              <h4 className="am-section-title">Estado</h4>
+              {/* =============================================
+                  ESTADO
+              ============================================= */}
 
-              <div className="usuario-form-row am-form-grid">
+              <div className="modal-seccion">
 
-                <div className="usuario-form-group am-field">
+                <h4 className="modal-seccion-titulo">Estado</h4>
 
-                  <label>
-                    ESTADO
-                  </label>
+                <div className="modal-grid">
 
-                  <select
-                    className="am-select"
-                    value={
-                      formulario.estado
-                    }
-                    onChange={(e) =>
-                      cambiarCampo(
-                        "estado",
-                        e.target.value
-                      )
-                    }
-                  >
+                  <div className="modal-campo">
 
-                    <option value="Activo">
-                      Activo
-                    </option>
+                    <label htmlFor="campo-estado">
+                      Estado
+                    </label>
 
-                    <option value="Inactivo">
-                      Inactivo
-                    </option>
+                    <div className="modal-select">
 
-                  </select>
+                      <select
+                        id="campo-estado"
+                        className="modal-control"
+                        value={
+                          formulario.estado
+                        }
+                        onChange={(e) =>
+                          cambiarCampo(
+                            "estado",
+                            e.target.value
+                          )
+                        }
+                      >
+
+                        <option value="Activo">
+                          Activo
+                        </option>
+
+                        <option value="Inactivo">
+                          Inactivo
+                        </option>
+
+                      </select>
+
+                      <ChevronDown
+                        size={18}
+                        className="modal-select-icono"
+                        aria-hidden="true"
+                      />
+
+                    </div>
+
+                  </div>
 
                 </div>
 
@@ -1332,7 +1377,7 @@ export default function Usuarios({ user }) {
 
             {/* FOOTER */}
 
-            <div className="usuario-modal-footer am-footer">
+            <div className="usuario-modal-footer am-footer modal-pie">
 
               <button
                 type="button"

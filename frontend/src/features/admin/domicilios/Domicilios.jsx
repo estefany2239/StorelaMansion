@@ -18,7 +18,8 @@ import {
   Truck,
   Wallet,
   CalendarClock,
-  CalendarCheck
+  CalendarCheck,
+  ChevronDown
 } from "lucide-react";
 
 import "./Domicilios.css";
@@ -1224,7 +1225,7 @@ export default function Domicilios({ user }) {
           <div className="domicilio-modal am-modal am-modal--lg">
 
 
-            <div className="domicilio-modal-header am-header">
+            <div className="am-header modal-encabezado">
 
               <h3>
 
@@ -1237,7 +1238,8 @@ export default function Domicilios({ user }) {
 
               <button
                 type="button"
-                className="domicilio-modal-close am-close"
+                className="am-close"
+                aria-label="Cerrar"
                 onClick={cerrarModal}
               >
 
@@ -1262,87 +1264,95 @@ export default function Domicilios({ user }) {
 
                 <>
 
-                  <h4 className="am-section-title">Responsable y fecha</h4>
+                  <div className="modal-seccion">
 
-                  {/* RESPONSABLE */}
+                    <h4 className="modal-seccion-titulo">Responsable y fecha</h4>
 
-                  <div className="domicilio-form-group am-field">
+                    <div className="modal-grid">
 
-                    <label>
-                      RESPONSABLE DE LA ENTREGA
-                    </label>
+                      {/* RESPONSABLE */}
 
-                    <input
-                      type="text"
-                      id="campo-responsable"
-                      placeholder="Nombre del responsable"
-                      maxLength={20}
-                      value={
-                        formulario.responsable
-                      }
-                      className={`am-input input ${errores.responsable ? "input-error" : ""}`}
-                      onChange={(e) =>
-                        cambiarCampo(
-                          "responsable",
-                          e.target.value.replace(
-                            /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                            ""
-                          )
-                        )
-                      }
-                      onBlur={() =>
-                        manejarBlur(
-                          "responsable",
-                          formulario.responsable,
-                          formulario
-                        )
-                      }
-                    />
+                      <div className="modal-campo modal-campo--completo">
 
-                    {errores.responsable && (
-                      <span className="error-text am-error">
-                        {errores.responsable}
-                      </span>
-                    )}
+                        <label htmlFor="campo-responsable">
+                          Responsable de la entrega
+                        </label>
 
-                  </div>
+                        <input
+                          type="text"
+                          id="campo-responsable"
+                          placeholder="Nombre del responsable"
+                          maxLength={20}
+                          value={
+                            formulario.responsable
+                          }
+                          className={`modal-control ${errores.responsable ? "input-error" : ""}`}
+                          onChange={(e) =>
+                            cambiarCampo(
+                              "responsable",
+                              e.target.value.replace(
+                                /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
+                                ""
+                              )
+                            )
+                          }
+                          onBlur={() =>
+                            manejarBlur(
+                              "responsable",
+                              formulario.responsable,
+                              formulario
+                            )
+                          }
+                        />
+
+                        {errores.responsable && (
+                          <span className="error-text am-error">
+                            {errores.responsable}
+                          </span>
+                        )}
+
+                      </div>
 
 
-                  {/* FECHA PROGRAMADA */}
+                      {/* FECHA PROGRAMADA */}
 
-                  <div className="domicilio-form-group am-field">
+                      <div className="modal-campo modal-campo--completo">
 
-                    <label>
-                      FECHA PROGRAMADA
-                    </label>
+                        <label htmlFor="campo-fechaProgramada">
+                          Fecha programada
+                        </label>
 
-                    <input
-                      type="date"
-                      id="campo-fechaProgramada"
-                      value={
-                        formulario.fechaProgramada
-                      }
-                      className={`am-input input ${errores.fechaProgramada ? "input-error" : ""}`}
-                      onChange={(e) =>
-                        cambiarCampo(
-                          "fechaProgramada",
-                          e.target.value
-                        )
-                      }
-                      onBlur={() =>
-                        manejarBlur(
-                          "fechaProgramada",
-                          formulario.fechaProgramada,
-                          formulario
-                        )
-                      }
-                    />
+                        <input
+                          type="date"
+                          id="campo-fechaProgramada"
+                          value={
+                            formulario.fechaProgramada
+                          }
+                          className={`modal-control ${errores.fechaProgramada ? "input-error" : ""}`}
+                          onChange={(e) =>
+                            cambiarCampo(
+                              "fechaProgramada",
+                              e.target.value
+                            )
+                          }
+                          onBlur={() =>
+                            manejarBlur(
+                              "fechaProgramada",
+                              formulario.fechaProgramada,
+                              formulario
+                            )
+                          }
+                        />
 
-                    {errores.fechaProgramada && (
-                      <span className="error-text am-error">
-                        {errores.fechaProgramada}
-                      </span>
-                    )}
+                        {errores.fechaProgramada && (
+                          <span className="error-text am-error">
+                            {errores.fechaProgramada}
+                          </span>
+                        )}
+
+                      </div>
+
+                    </div>
 
                   </div>
 
@@ -1351,63 +1361,67 @@ export default function Domicilios({ user }) {
 
                   {formulario.costoEnvioPendiente && (
 
-                    <div className="domicilio-costo-bloque">
+                    <div className="modal-seccion">
 
-                      <h4 className="am-section-title">Envío</h4>
+                      <h4 className="modal-seccion-titulo">Envío</h4>
 
-                      <div className="domicilio-form-group am-field">
+                      <div className="modal-grid">
 
-                        <label>
-                          COSTO DE ENV�?O (PENDIENTE)
-                        </label>
+                        <div className="modal-campo modal-campo--completo">
 
-                        <input
-                          type="number"
-                          id="campo-costoEnvio"
-                          min="0"
-                          step="0.01"
-                          placeholder="Ej: 15000"
-                          value={
-                            formulario.costoEnvio
-                          }
-                          className={`am-input input ${errores.costoEnvio ? "input-error" : ""}`}
-                          onChange={(e) =>
-                            cambiarCampo(
-                              "costoEnvio",
-                              e.target.value.replace(
-                                /[^0-9.]/g,
-                                ""
-                              ).replace(/(\..*)\./g, "$1")
-                            )
-                          }
-                          onBlur={() =>
-                            manejarBlur(
-                              "costoEnvio",
-                              formulario.costoEnvio,
-                              formulario
-                            )
-                          }
-                        />
+                          <label htmlFor="campo-costoEnvio">
+                            Costo de envío (pendiente)
+                          </label>
 
-                        {errores.costoEnvio && (
-                          <span className="error-text am-error">
-                            {errores.costoEnvio}
-                          </span>
-                        )}
+                          <input
+                            type="number"
+                            id="campo-costoEnvio"
+                            min="0"
+                            step="0.01"
+                            placeholder="Ej: 15000"
+                            value={
+                              formulario.costoEnvio
+                            }
+                            className={`modal-control ${errores.costoEnvio ? "input-error" : ""}`}
+                            onChange={(e) =>
+                              cambiarCampo(
+                                "costoEnvio",
+                                e.target.value.replace(
+                                  /[^0-9.]/g,
+                                  ""
+                                ).replace(/(\..*)\./g, "$1")
+                              )
+                            }
+                            onBlur={() =>
+                              manejarBlur(
+                                "costoEnvio",
+                                formulario.costoEnvio,
+                                formulario
+                              )
+                            }
+                          />
 
-                      </div>
+                          {errores.costoEnvio && (
+                            <span className="error-text am-error">
+                              {errores.costoEnvio}
+                            </span>
+                          )}
 
-                      <div className="domicilio-aviso-costo">
+                        </div>
 
-                        Este pedido todavía no tiene definido el costo de
-                        envío. Si lo defines aquí, el total del pedido
-                        cambiará de {formatearPrecio(formulario.totalPedido)}{" "}
-                        a{" "}
-                        {formatearPrecio(
-                          formulario.totalPedido +
-                            (Number(formulario.costoEnvio) || 0)
-                        )}
-                        . Deja el campo vacío para no definirlo ahora.
+                        <div className="domicilio-aviso-costo modal-campo--completo">
+
+                          Este pedido todavía no tiene definido el costo de
+                          envío. Si lo defines aquí, el total del pedido
+                          cambiará de {formatearPrecio(formulario.totalPedido)}{" "}
+                          a{" "}
+                          {formatearPrecio(
+                            formulario.totalPedido +
+                              (Number(formulario.costoEnvio) || 0)
+                          )}
+                          . Deja el campo vacío para no definirlo ahora.
+
+                        </div>
 
                       </div>
 
@@ -1418,43 +1432,51 @@ export default function Domicilios({ user }) {
 
                   {/* OBSERVACIONES */}
 
-                  <h4 className="am-section-title">Observaciones</h4>
+                  <div className="modal-seccion">
 
-                  <div className="domicilio-form-group am-field">
+                    <h4 className="modal-seccion-titulo">Observaciones</h4>
 
-                    <label>
-                      OBSERVACIONES
-                    </label>
+                    <div className="modal-grid">
 
-                    <textarea
-                      id="campo-observaciones"
-                      rows={4}
-                      maxLength={500}
-                      placeholder="Notas para la entrega (opcional)"
-                      value={
-                        formulario.observaciones
-                      }
-                      className={`am-textarea input ${errores.observaciones ? "input-error" : ""}`}
-                      onChange={(e) =>
-                        cambiarCampo(
-                          "observaciones",
-                          e.target.value
-                        )
-                      }
-                      onBlur={() =>
-                        manejarBlur(
-                          "observaciones",
-                          formulario.observaciones,
-                          formulario
-                        )
-                      }
-                    />
+                      <div className="modal-campo modal-campo--completo">
 
-                    {errores.observaciones && (
-                      <span className="error-text am-error">
-                        {errores.observaciones}
-                      </span>
-                    )}
+                        <label htmlFor="campo-observaciones">
+                          Observaciones
+                        </label>
+
+                        <textarea
+                          id="campo-observaciones"
+                          rows={4}
+                          maxLength={500}
+                          placeholder="Notas para la entrega (opcional)"
+                          value={
+                            formulario.observaciones
+                          }
+                          className={`modal-control modal-control--area ${errores.observaciones ? "input-error" : ""}`}
+                          onChange={(e) =>
+                            cambiarCampo(
+                              "observaciones",
+                              e.target.value
+                            )
+                          }
+                          onBlur={() =>
+                            manejarBlur(
+                              "observaciones",
+                              formulario.observaciones,
+                              formulario
+                            )
+                          }
+                        />
+
+                        {errores.observaciones && (
+                          <span className="error-text am-error">
+                            {errores.observaciones}
+                          </span>
+                        )}
+
+                      </div>
+
+                    </div>
 
                   </div>
 
@@ -1471,207 +1493,239 @@ export default function Domicilios({ user }) {
 
                 <>
 
-                  <h4 className="am-section-title">Pedido y destinatario</h4>
+                  <div className="modal-seccion">
 
-                  {/* PEDIDO */}
+                    <h4 className="modal-seccion-titulo">Pedido y destinatario</h4>
 
-                  <div className="domicilio-form-group am-field">
+                    <div className="modal-grid">
 
-                    <label>
-                      PEDIDO SIN DOMICILIO
-                    </label>
+                      {/* PEDIDO */}
 
-                    <select
-                      id="campo-idPedido"
-                      value={
-                        formulario.idPedido
-                      }
-                      disabled={
-                        cargandoPedidos
-                      }
-                      className={`am-select ${errores.idPedido ? "input-error" : ""}`}
-                      onChange={(e) =>
-                        seleccionarPedido(
-                          e.target.value
-                        )
-                      }
-                      onBlur={() =>
-                        manejarBlur(
-                          "idPedido",
-                          formulario.idPedido,
-                          formulario
-                        )
-                      }
-                    >
+                      <div className="modal-campo modal-campo--completo">
 
-                      <option value="">
-                        {cargandoPedidos
-                          ? "Cargando pedidos..."
-                          : "Seleccionar pedido"}
-                      </option>
-
-                      {pedidosDisponibles.map(
-                        (pedido) => (
-
-                          <option
-                            key={pedido.id}
-                            value={pedido.id}
-                          >
-
-                            {`${pedido.pedido} — ${pedido.cliente}`}
-
-                          </option>
-
-                        )
-                      )}
-
-                    </select>
-
-                    {errores.idPedido && (
-                      <span className="error-text am-error">
-                        {errores.idPedido}
-                      </span>
-                    )}
-
-                    {errorPedidos && (
-                      <span className="error-text am-error">
-                        {errorPedidos}
-                      </span>
-                    )}
-
-                  </div>
-
-
-                  {/* DATOS DE ENTREGA DEL PEDIDO */}
-
-                  {formulario.pedidoSeleccionado && (
-
-                    <div className="domicilio-form-row am-form-grid">
-
-                      <div className="am-data-pill">
-  <span className="am-data-label">CLIENTE</span>
-  <span className="am-data-value">{formulario.pedidoSeleccionado.cliente}</span>
-</div>
-
-
-                      <div className="am-data-pill">
-  <span className="am-data-label">TELÉFONO</span>
-  <span className="am-data-value">{formulario.pedidoSeleccionado.telefono || "—"}</span>
-</div>
-
-                    </div>
-
-                  )}
-
-                  <h4 className="am-section-title">Dirección de entrega</h4>
-
-                  {/* M�%TODO + DIRECCI�"N */}
-
-                  <div className="domicilio-form-row am-form-grid">
-
-                    <div className="domicilio-form-group am-field">
-
-                      <label>
-                        MÉTODO DE ENVÍO
-                      </label>
-
-                      <select
-                        id="campo-metodoEnvio"
-                        value={
-                          formulario.metodoEnvio
-                        }
-                        className={`am-select ${errores.metodoEnvio ? "input-error" : ""}`}
-                        onChange={(e) =>
-                          cambiarCampoRegistrar(
-                            "metodoEnvio",
-                            e.target.value
-                          )
-                        }
-                        onBlur={() =>
-                          manejarBlur(
-                            "metodoEnvio",
-                            formulario.metodoEnvio,
-                            formulario
-                          )
-                        }
-                      >
-
-                        {METODOS_ENVIO.map(
-                          (metodo) => (
-
-                            <option
-                              key={metodo}
-                              value={metodo}
-                            >
-
-                              {metodo}
-
-                            </option>
-
-                          )
-                        )}
-
-                      </select>
-
-                      {errores.metodoEnvio && (
-                        <span className="error-text am-error">
-                          {errores.metodoEnvio}
-                        </span>
-                      )}
-
-                    </div>
-
-
-                    {formulario.metodoEnvio !==
-                      "Recoger en tienda" && (
-
-                      <div className="domicilio-form-group am-field">
-
-                        <label>
-                          DIRECCIÓN DE ENTREGA
+                        <label htmlFor="campo-idPedido">
+                          Pedido sin domicilio
                         </label>
 
-                        <input
-                          type="text"
-                          id="campo-direccion"
-                          placeholder="Ej: Cll 72 #10-34"
-                          value={
-                            formulario.direccion
-                          }
-                          className={`am-input input ${errores.direccion ? "input-error" : ""}`}
-                          onChange={(e) =>
-                            cambiarCampoRegistrar(
-                              "direccion",
-                              e.target.value
-                            )
-                          }
-                          onBlur={() =>
-                            manejarBlur(
-                              "direccion",
-                              formulario.direccion,
-                              formulario
-                            )
-                          }
-                        />
+                        <div className="modal-select">
 
-                        {errores.direccion && (
+                          <select
+                            id="campo-idPedido"
+                            value={
+                              formulario.idPedido
+                            }
+                            disabled={
+                              cargandoPedidos
+                            }
+                            className={`modal-control ${errores.idPedido ? "input-error" : ""}`}
+                            onChange={(e) =>
+                              seleccionarPedido(
+                                e.target.value
+                              )
+                            }
+                            onBlur={() =>
+                              manejarBlur(
+                                "idPedido",
+                                formulario.idPedido,
+                                formulario
+                              )
+                            }
+                          >
+
+                            <option value="">
+                              {cargandoPedidos
+                                ? "Cargando pedidos..."
+                                : "Seleccionar pedido"}
+                            </option>
+
+                            {pedidosDisponibles.map(
+                              (pedido) => (
+
+                                <option
+                                  key={pedido.id}
+                                  value={pedido.id}
+                                >
+
+                                  {`${pedido.pedido} — ${pedido.cliente}`}
+
+                                </option>
+
+                              )
+                            )}
+
+                          </select>
+
+                          <ChevronDown
+                            size={18}
+                            className="modal-select-icono"
+                            aria-hidden="true"
+                          />
+
+                        </div>
+
+                        {errores.idPedido && (
                           <span className="error-text am-error">
-                            {errores.direccion}
+                            {errores.idPedido}
+                          </span>
+                        )}
+
+                        {errorPedidos && (
+                          <span className="error-text am-error">
+                            {errorPedidos}
                           </span>
                         )}
 
                       </div>
 
-                    )}
+
+                      {/* DATOS DE ENTREGA DEL PEDIDO */}
+
+                      {formulario.pedidoSeleccionado && (
+
+                        <>
+
+                          <div className="am-data-pill modal-dato">
+                            <span className="am-data-label">Cliente</span>
+                            <span className="am-data-value">{formulario.pedidoSeleccionado.cliente}</span>
+                          </div>
+
+                          <div className="am-data-pill modal-dato">
+                            <span className="am-data-label">Teléfono</span>
+                            <span className="am-data-value">{formulario.pedidoSeleccionado.telefono || "—"}</span>
+                          </div>
+
+                        </>
+
+                      )}
+
+                    </div>
 
                   </div>
 
 
-                  {errorPedidos && (
-                    <div className="domicilio-aviso-costo">
-                      {errorPedidos}
+                  <div className="modal-seccion">
+
+                    <h4 className="modal-seccion-titulo">Dirección de entrega</h4>
+
+                    {/* MÉTODO + DIRECCIÓN */}
+
+                    <div className="modal-grid">
+
+                      <div className="modal-campo">
+
+                        <label htmlFor="campo-metodoEnvio">
+                          Método de envío
+                        </label>
+
+                        <div className="modal-select">
+
+                          <select
+                            id="campo-metodoEnvio"
+                            value={
+                              formulario.metodoEnvio
+                            }
+                            className={`modal-control ${errores.metodoEnvio ? "input-error" : ""}`}
+                            onChange={(e) =>
+                              cambiarCampoRegistrar(
+                                "metodoEnvio",
+                                e.target.value
+                              )
+                            }
+                            onBlur={() =>
+                              manejarBlur(
+                                "metodoEnvio",
+                                formulario.metodoEnvio,
+                                formulario
+                              )
+                            }
+                          >
+
+                            {METODOS_ENVIO.map(
+                              (metodo) => (
+
+                                <option
+                                  key={metodo}
+                                  value={metodo}
+                                >
+
+                                  {metodo}
+
+                                </option>
+
+                              )
+                            )}
+
+                          </select>
+
+                          <ChevronDown
+                            size={18}
+                            className="modal-select-icono"
+                            aria-hidden="true"
+                          />
+
+                        </div>
+
+                        {errores.metodoEnvio && (
+                          <span className="error-text am-error">
+                            {errores.metodoEnvio}
+                          </span>
+                        )}
+
+                      </div>
+
+
+                      {formulario.metodoEnvio !==
+                        "Recoger en tienda" && (
+
+                        <div className="modal-campo">
+
+                          <label htmlFor="campo-direccion">
+                            Dirección de entrega
+                          </label>
+
+                          <input
+                            type="text"
+                            id="campo-direccion"
+                            placeholder="Ej: Cll 72 #10-34"
+                            value={
+                              formulario.direccion
+                            }
+                            className={`modal-control ${errores.direccion ? "input-error" : ""}`}
+                            onChange={(e) =>
+                              cambiarCampoRegistrar(
+                                "direccion",
+                                e.target.value
+                              )
+                            }
+                            onBlur={() =>
+                              manejarBlur(
+                                "direccion",
+                                formulario.direccion,
+                                formulario
+                              )
+                            }
+                          />
+
+                          {errores.direccion && (
+                            <span className="error-text am-error">
+                              {errores.direccion}
+                            </span>
+                          )}
+
+                        </div>
+
+                      )}
+
                     </div>
-                  )}
+
+
+                    {errorPedidos && (
+                      <div className="domicilio-aviso-costo">
+                        {errorPedidos}
+                      </div>
+                    )}
+
+                  </div>
 
                 </>
 
@@ -1682,11 +1736,11 @@ export default function Domicilios({ user }) {
 
             {/* FOOTER */}
 
-            <div className="domicilio-modal-footer am-footer">
+            <div className="am-footer modal-pie">
 
               <button
                 type="button"
-                className="domicilio-cancel-button am-btn-ghost"
+                className="am-btn-ghost"
                 onClick={cerrarModal}
                 disabled={guardando || creando}
               >
@@ -1698,7 +1752,7 @@ export default function Domicilios({ user }) {
 
               <button
                 type="button"
-                className="domicilio-create-button am-btn-gold"
+                className="am-btn-gold"
                 onClick={guardarDomicilio}
                 disabled={guardando || creando}
               >

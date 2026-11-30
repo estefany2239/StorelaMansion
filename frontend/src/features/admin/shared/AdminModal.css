@@ -417,3 +417,311 @@
     width: 100%;
   }
 }
+
+/* =========================================================
+   FORMULARIO DE MODAL REUTILIZABLE (modal-*)
+   Usado por Registrar/Actualizar usuario. Pensado para aplicarse
+   también a Registrar proveedor, categoría, talla, color, etc.
+   Estructura:
+     .am-header.modal-encabezado         → título + X + línea dorada
+     .modal-seccion > .modal-seccion-titulo + .modal-grid
+     .modal-campo > label + .modal-control | .modal-select
+     .modal-nota                          → tarjeta informativa
+     .am-footer.modal-pie                 → Cancelar / Acción
+   ========================================================= */
+
+.admin-container {
+  --modal-acento-linea: rgba(212, 175, 55, 0.6);
+  --modal-acento-suave: rgba(212, 175, 55, 0.35);
+  --modal-anillo: rgba(212, 175, 55, 0.18);
+  --modal-campo-bg: #ffffff;
+  --modal-campo-borde: #d9dde3;
+  --modal-placeholder: #8a94a6;
+  --modal-nota-bg: #fafafa;
+  --modal-titulo-seccion: var(--admin-gold-dark);
+}
+
+.admin-container.admin-dark,
+[data-tema="oscuro"] .admin-container {
+  --modal-campo-bg: var(--admin-field-bg, #1a1a1a);
+  --modal-campo-borde: var(--admin-field-border, #3a3a3a);
+  --modal-placeholder: var(--admin-placeholder, #7f7f7f);
+  --modal-nota-bg: var(--admin-surface-2, #262626);
+  --modal-titulo-seccion: var(--admin-gold-light);
+}
+
+/* ---------- Encabezado ---------- */
+
+.admin-container .modal-encabezado {
+  border-bottom: 1px solid var(--modal-acento-linea);
+}
+
+.admin-container .modal-encabezado h3 {
+  font-weight: 700;
+}
+
+/* ---------- Secciones ---------- */
+
+.admin-container .modal-seccion + .modal-seccion {
+  margin-top: 24px;
+}
+
+.admin-container .modal-seccion-titulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--modal-titulo-seccion);
+}
+
+.admin-container .modal-seccion-titulo::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--modal-acento-suave);
+}
+
+/* ---------- Cuadrícula y campos ---------- */
+
+.admin-container .modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.admin-container .modal-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-container .modal-campo--completo {
+  grid-column: 1 / -1;
+}
+
+.admin-container .modal-campo > label,
+.admin-container .modal-campo-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--admin-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.admin-container .modal-campo-requerido {
+  margin-left: 2px;
+  color: var(--admin-cta-gold);
+}
+
+.admin-container .modal-control {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--modal-campo-borde);
+  border-radius: 12px;
+  background-color: var(--modal-campo-bg);
+  color: var(--admin-text);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-container .modal-control::placeholder {
+  color: var(--modal-placeholder);
+  opacity: 1;
+}
+
+.admin-container .modal-control:focus,
+.admin-container .modal-control:focus-visible {
+  border-color: var(--admin-cta-gold);
+  box-shadow: 0 0 0 3px var(--modal-anillo);
+}
+
+.admin-container .modal-control:disabled {
+  background-color: var(--admin-surface-2);
+  color: var(--admin-text-muted);
+  cursor: not-allowed;
+}
+
+/* Área de texto (observaciones, notas) */
+.admin-container .modal-control--area {
+  height: auto;
+  min-height: 104px;
+  padding: 12px 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+/* Dato de solo lectura con el mismo ritmo que los campos */
+.admin-container .am-data-pill.modal-dato {
+  min-height: 48px;
+  box-sizing: border-box;
+  border-color: var(--modal-campo-borde);
+  border-radius: 12px;
+}
+
+/* ---------- Select con flecha propia ---------- */
+
+.admin-container .modal-select {
+  position: relative;
+}
+
+.admin-container .modal-select select.modal-control {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding-right: 42px;
+  cursor: pointer;
+}
+
+.admin-container .modal-select select.modal-control::-ms-expand {
+  display: none;
+}
+
+.admin-container .modal-select-icono {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .modal-select:focus-within .modal-select-icono {
+  color: var(--admin-cta-gold);
+}
+
+/* ---------- Nota informativa ---------- */
+
+.admin-container .modal-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--modal-nota-bg);
+  color: var(--admin-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.admin-container .modal-nota svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--admin-cta-gold);
+}
+
+/* Alinea la nota con el control del campo vecino (deja el hueco de la etiqueta) */
+.admin-container .modal-nota--alineada {
+  margin-top: 26px;
+  min-height: 48px;
+  align-items: center;
+}
+
+/* Nota en columna (p. ej. casilla + texto de ayuda) */
+.admin-container .modal-nota--columna {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.admin-container .modal-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--admin-text);
+}
+
+.admin-container .modal-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--admin-cta-gold);
+  cursor: pointer;
+}
+
+.admin-container .modal-ayuda {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--admin-text-secondary);
+}
+
+/* ---------- Pie ---------- */
+
+.admin-container .modal-pie {
+  border-top-color: var(--modal-acento-linea);
+}
+
+/* Las líneas doradas ganan a los overrides oscuros de cada módulo */
+.admin-container.admin-dark .am-header.modal-encabezado {
+  border-bottom-color: var(--modal-acento-linea) !important;
+}
+
+.admin-container.admin-dark .am-footer.modal-pie {
+  border-top-color: var(--modal-acento-linea) !important;
+}
+
+.admin-container .modal-pie .am-btn-ghost,
+.admin-container .modal-pie .am-btn-gold {
+  height: 46px;
+  border-radius: 12px;
+}
+
+.admin-container .modal-pie .am-btn-ghost {
+  border-color: var(--modal-campo-borde);
+  background: var(--admin-card);
+  color: var(--admin-text);
+}
+
+.admin-container .modal-pie .am-btn-ghost:hover {
+  background: var(--admin-hover);
+}
+
+.admin-container .modal-pie .am-btn-gold:hover {
+  filter: brightness(1.04);
+}
+
+/* Botón con icono/spinner + estados deshabilitados */
+.admin-container .modal-pie .am-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.admin-container .modal-pie .am-btn-gold:disabled {
+  cursor: not-allowed;
+  filter: none;
+}
+
+.admin-container .modal-pie .am-btn-ghost:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 640px) {
+  .admin-container .modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-container .modal-nota--alineada {
+    margin-top: 0;
+  }
+}

@@ -438,15 +438,9 @@
 
 /* =========================================================
    MODALES (AGREGAR, EDITAR Y DETALLE)
+   El formulario usa las clases compartidas modal-* de
+   shared/AdminModal.css.
    ========================================================= */
-
-
-
-.usuarios-password-hint {
-  font-size: 11px;
-  line-height: 1.4;
-  color: #94a3b8;
-}
 
 
 /* =========================================================

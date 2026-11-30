@@ -14,7 +14,8 @@ import {
   Phone,
   CalendarDays,
   MapPin,
-  ShoppingBag
+  ShoppingBag,
+  ChevronDown
 } from "lucide-react";
 
 import "./Clientes.css";
@@ -1246,7 +1247,7 @@ if (modoEdicion) {
           <div className="cliente-modal am-modal am-modal--lg">
 
 
-            <div className="cliente-modal-header am-header">
+            <div className="am-header modal-encabezado">
 
               <h3>
                 {modoEdicion
@@ -1257,7 +1258,8 @@ if (modoEdicion) {
 
               <button
                 type="button"
-                className="cliente-modal-close am-close"
+                className="am-close"
+                aria-label="Cerrar"
                 onClick={cerrarModal}
               >
 
@@ -1273,68 +1275,78 @@ if (modoEdicion) {
 
 
               {/* =================================================
-                  TARJETA 1 — DATOS PERSONALES
+                  SECCIÓN 1 — DATOS PERSONALES
               ================================================= */}
 
-              <div className="cliente-form-card">
+              <div className="modal-seccion">
 
-                <h4 className="cliente-form-card-title am-section-title">
+                <h4 className="modal-seccion-titulo">
                   Datos personales
                 </h4>
 
 
-                {/* TIPO + NÚMERO DE DOCUMENTO */}
+                <div className="modal-grid">
 
-                <div className="cliente-form-row am-form-grid">
+                  {/* TIPO DE DOCUMENTO */}
 
-                  <div className="cliente-form-group am-field">
+                  <div className="modal-campo">
 
-                    <label>
-                      TIPO DE DOCUMENTO
+                    <label htmlFor="campo-tipoDocumento">
+                      Tipo de documento
                     </label>
 
-                    <select
-                      id="campo-tipoDocumento"
-                      value={
-                        formulario.tipoDocumento
-                      }
-                      className={`am-select ${errores.tipoDocumento ? "input-error" : ""}`}
-                      onChange={(e) =>
-                        cambiarCampo(
-                          "tipoDocumento",
-                          e.target.value
-                        )
-                      }
-                      onBlur={() =>
-                        manejarBlur(
-                          "tipoDocumento",
-                          formulario.tipoDocumento,
-                          formulario
-                        )
-                      }
-                    >
+                    <div className="modal-select">
 
-                      <option value="">
-                        Sin documento
-                      </option>
+                      <select
+                        id="campo-tipoDocumento"
+                        value={
+                          formulario.tipoDocumento
+                        }
+                        className={`modal-control ${errores.tipoDocumento ? "input-error" : ""}`}
+                        onChange={(e) =>
+                          cambiarCampo(
+                            "tipoDocumento",
+                            e.target.value
+                          )
+                        }
+                        onBlur={() =>
+                          manejarBlur(
+                            "tipoDocumento",
+                            formulario.tipoDocumento,
+                            formulario
+                          )
+                        }
+                      >
 
-                      <option value="CC">
-                        CC — Cédula de ciudadanía
-                      </option>
+                        <option value="">
+                          Sin documento
+                        </option>
 
-                      <option value="CE">
-                        CE — Cédula de extranjería
-                      </option>
+                        <option value="CC">
+                          CC — Cédula de ciudadanía
+                        </option>
 
-                      <option value="NIT">
-                        NIT
-                      </option>
+                        <option value="CE">
+                          CE — Cédula de extranjería
+                        </option>
 
-                      <option value="Pasaporte">
-                        Pasaporte
-                      </option>
+                        <option value="NIT">
+                          NIT
+                        </option>
 
-                    </select>
+                        <option value="Pasaporte">
+                          Pasaporte
+                        </option>
+
+                      </select>
+
+                      <ChevronDown
+                        size={18}
+                        className="modal-select-icono"
+                        aria-hidden="true"
+                      />
+
+                    </div>
 
                     {errores.tipoDocumento && (
                       <span className="error-text am-error">
@@ -1345,10 +1357,12 @@ if (modoEdicion) {
                   </div>
 
 
-                  <div className="cliente-form-group am-field">
+                  {/* NÚMERO DE DOCUMENTO */}
 
-                    <label>
-                      NÚMERO DE DOCUMENTO
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-documento">
+                      Número de documento
                     </label>
 
                     <input
@@ -1359,7 +1373,7 @@ if (modoEdicion) {
                       value={
                         formulario.documento
                       }
-                      className={`am-input input ${errores.documento ? "input-error" : ""}`}
+                      className={`modal-control ${errores.documento ? "input-error" : ""}`}
                       onChange={(e) =>
                         cambiarCampo(
                           "documento",
@@ -1386,17 +1400,13 @@ if (modoEdicion) {
 
                   </div>
 
-                </div>
 
+                  {/* NOMBRE */}
 
-                {/* NOMBRE + FECHA DE NACIMIENTO */}
+                  <div className="modal-campo">
 
-                <div className="cliente-form-row am-form-grid">
-
-                  <div className="cliente-form-group am-field">
-
-                    <label>
-                      NOMBRE COMPLETO
+                    <label htmlFor="campo-nombre">
+                      Nombre completo
                     </label>
 
                     <input
@@ -1407,7 +1417,7 @@ if (modoEdicion) {
                       value={
                         formulario.nombre
                       }
-                      className={`am-input input ${errores.nombre ? "input-error" : ""}`}
+                      className={`modal-control ${errores.nombre ? "input-error" : ""}`}
                       onChange={(e) =>
                         cambiarCampo(
                           "nombre",
@@ -1435,10 +1445,12 @@ if (modoEdicion) {
                   </div>
 
 
-                  <div className="cliente-form-group am-field">
+                  {/* FECHA DE NACIMIENTO */}
 
-                    <label>
-                      FECHA DE NACIMIENTO
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-fechaNacimiento">
+                      Fecha de nacimiento
                     </label>
 
                     <input
@@ -1447,7 +1459,7 @@ if (modoEdicion) {
                       value={
                         formulario.fechaNacimiento
                       }
-                      className={`am-input input ${errores.fechaNacimiento ? "input-error" : ""}`}
+                      className={`modal-control ${errores.fechaNacimiento ? "input-error" : ""}`}
                       onChange={(e) =>
                         cambiarCampo(
                           "fechaNacimiento",
@@ -1473,29 +1485,28 @@ if (modoEdicion) {
 
                 </div>
 
-
               </div>
 
 
               {/* =================================================
-                  TARJETA 2 — DATOS DE CONTACTO
+                  SECCIÓN 2 — DATOS DE CONTACTO
               ================================================= */}
 
-              <div className="cliente-form-card">
+              <div className="modal-seccion">
 
-                <h4 className="cliente-form-card-title am-section-title">
+                <h4 className="modal-seccion-titulo">
                   Datos de contacto
                 </h4>
 
 
-                {/* CORREO + TELÉFONO */}
+                <div className="modal-grid">
 
-                <div className="cliente-form-row am-form-grid">
+                  {/* CORREO */}
 
-                  <div className="cliente-form-group am-field">
+                  <div className="modal-campo">
 
-                    <label>
-                      CORREO ELECTRÓNICO
+                    <label htmlFor="campo-correo">
+                      Correo electrónico
                     </label>
 
                     <input
@@ -1505,7 +1516,7 @@ if (modoEdicion) {
                       value={
                         formulario.correo
                       }
-                      className={`am-input input ${errores.correo ? "input-error" : ""}`}
+                      className={`modal-control ${errores.correo ? "input-error" : ""}`}
                       onChange={(e) =>
                         cambiarCampo(
                           "correo",
@@ -1530,10 +1541,12 @@ if (modoEdicion) {
                   </div>
 
 
-                  <div className="cliente-form-group am-field">
+                  {/* TELÉFONO */}
 
-                    <label>
-                      TELÉFONO
+                  <div className="modal-campo">
+
+                    <label htmlFor="campo-telefono">
+                      Teléfono
                     </label>
 
                     <input
@@ -1544,7 +1557,7 @@ if (modoEdicion) {
                       value={
                         formulario.telefono
                       }
-                      className={`am-input input ${errores.telefono ? "input-error" : ""}`}
+                      className={`modal-control ${errores.telefono ? "input-error" : ""}`}
                       onChange={(e) =>
                         cambiarCampo(
                           "telefono",
@@ -1571,17 +1584,13 @@ if (modoEdicion) {
 
                   </div>
 
-                </div>
 
+                  {/* DIRECCIÓN */}
 
-                {/* DIRECCIÓN */}
+                  <div className="modal-campo modal-campo--completo">
 
-                <div className="cliente-form-row am-form-grid">
-
-                  <div className="cliente-form-group cliente-form-group-full am-field am-field--full">
-
-                    <label>
-                      DIRECCIÓN
+                    <label htmlFor="campo-direccion">
+                      Dirección
                     </label>
 
                     <input
@@ -1591,7 +1600,7 @@ if (modoEdicion) {
                       value={
                         formulario.direccion
                       }
-                      className={`am-input input ${errores.direccion ? "input-error" : ""}`}
+                      className={`modal-control ${errores.direccion ? "input-error" : ""}`}
                       onChange={(e) =>
                         cambiarCampo(
                           "direccion",
@@ -1615,18 +1624,14 @@ if (modoEdicion) {
 
                   </div>
 
-                </div>
 
+                  {/* INVITACIÓN POR CORREO (solo al crear) */}
 
-                {/* INVITACIÓN POR CORREO (solo al crear) */}
-
-                {!modoEdicion && (
-                  <div className="cliente-form-row am-form-grid">
-
-                    <div className="cliente-invitar-box">
+                  {!modoEdicion && (
+                    <div className="modal-nota modal-nota--columna modal-campo--completo">
 
                       <label
-                        className="cliente-invitar-check"
+                        className="modal-check"
                         htmlFor="campo-invitar"
                       >
 
@@ -1648,57 +1653,63 @@ if (modoEdicion) {
 
                       </label>
 
-                      <p className="cliente-invitar-ayuda">
+                      <p className="modal-ayuda">
                         El cliente recibirá en su correo una contraseña
                         temporal para entrar a la tienda y deberá crear la
                         suya propia al iniciar sesión.
                       </p>
 
                     </div>
-
-                  </div>
-                )}
+                  )}
 
 
-                {/* ESTADO (solo al editar) */}
+                  {/* ESTADO (solo al editar) */}
 
-                {modoEdicion && (
-                  <div className="cliente-form-row am-form-grid">
+                  {modoEdicion && (
+                    <div className="modal-campo">
 
-                    <div className="cliente-form-group am-field">
-
-                      <label>
-                        ESTADO
+                      <label htmlFor="campo-estado">
+                        Estado
                       </label>
 
-                      <select
-                        className="am-select"
-                        value={
-                          formulario.estado
-                        }
-                        onChange={(e) =>
-                          cambiarCampo(
-                            "estado",
-                            e.target.value
-                          )
-                        }
-                      >
+                      <div className="modal-select">
 
-                        <option value="Activo">
-                          Activo
-                        </option>
+                        <select
+                          id="campo-estado"
+                          className="modal-control"
+                          value={
+                            formulario.estado
+                          }
+                          onChange={(e) =>
+                            cambiarCampo(
+                              "estado",
+                              e.target.value
+                            )
+                          }
+                        >
 
-                        <option value="Inactivo">
-                          Inactivo
-                        </option>
+                          <option value="Activo">
+                            Activo
+                          </option>
 
-                      </select>
+                          <option value="Inactivo">
+                            Inactivo
+                          </option>
+
+                        </select>
+
+                        <ChevronDown
+                          size={18}
+                          className="modal-select-icono"
+                          aria-hidden="true"
+                        />
+
+                      </div>
 
                     </div>
+                  )}
 
-                  </div>
-                )}
-
+                </div>
 
               </div>
 
@@ -1708,11 +1719,11 @@ if (modoEdicion) {
 
             {/* FOOTER */}
 
-            <div className="cliente-modal-footer am-footer">
+            <div className="am-footer modal-pie">
 
               <button
                 type="button"
-                className="cliente-cancel-button am-btn-ghost"
+                className="am-btn-ghost"
                 onClick={cerrarModal}
               >
 
@@ -1723,7 +1734,7 @@ if (modoEdicion) {
 
               <button
                 type="button"
-                className="cliente-create-button am-btn-gold"
+                className="am-btn-gold"
                 onClick={guardarCliente}
               >
 

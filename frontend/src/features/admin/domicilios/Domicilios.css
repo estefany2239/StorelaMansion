@@ -548,11 +548,6 @@
 }
 
 
-.domicilio-costo-bloque {
-  margin-bottom: 14px;
-}
-
-
 /* =========================================================
    PRODUCTOS DEL DETALLE
    ========================================================= */
@@ -761,35 +756,7 @@
 }
 
 
-.domicilio-create-button {
-  display: inline-flex;
-
-  align-items: center;
-
-  justify-content: center;
-
-  gap: 8px;
-}
-
-
-.domicilio-create-button:disabled {
-  opacity: 1;
-
-  cursor: not-allowed;
-
-  background:
-    var(--admin-btn-primary);
-
-  color:
-    #111111;
-}
-
-
-.domicilio-cancel-button:disabled {
-  opacity: 0.6;
-
-  cursor: wait;
-}
+/* Botones del modal: clases compartidas modal-pie (shared/AdminModal.css) */
 
 
 /* =========================================================
@@ -956,11 +923,6 @@
     flex: 1;
 
     min-width: 220px;
-  }
-
-  .domicilio-form-row {
-    grid-template-columns:
-      1fr;
   }
 
 }
