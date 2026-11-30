@@ -914,6 +914,7 @@
 .categoria-pagina {
   display: flex;
   flex-direction: column;
+  min-height: 100dvh;
 }
 
 .categoria-pagina > .sitio-footer {

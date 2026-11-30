@@ -641,19 +641,23 @@
    (vista pÃºblica, conmutada con data-theme en <html>)
    ========================================================= */
 
+/* La raíz va a todo el ancho (sin el padding lateral de 20px que la
+   regla global "section" le pone): el padding lateral vive en
+   .checkout-login-inner para que el footer no lo herede. */
 .checkout-login-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-top: 40px;
-  padding-bottom: 0;
+  padding: 40px 0 0;
 }
 
 .checkout-login-inner {
+  flex: 1 0 auto;
   width: 100%;
-  max-width: 1160px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding-bottom: 48px;
+  padding: 0 20px 48px;
 }
 
 /* Footer compartido pegado al fondo de la ventana */
@@ -1039,11 +1043,11 @@
 
 @media (max-width: 600px) {
   .checkout-login-page {
-    padding: 26px 14px 0;
+    padding: 26px 0 0;
   }
 
   .checkout-login-inner {
-    padding-bottom: 40px;
+    padding: 0 14px 40px;
   }
 
   .checkout-login-items {

@@ -452,15 +452,19 @@ function BloqueComprobantes({
                     </span>
                   )}
                 </div>
-                <span
-                  className={`mp-pago-estado ${
-                    CLASES_ESTADO_COMPROBANTE[comprobante.estado] ||
-                    "no-aplica"
-                  }`}
-                >
-                  {ETIQUETAS_ESTADO_COMPROBANTE[comprobante.estado] ||
-                    comprobante.estado}
-                </span>
+                {/* El estado del comprobante más reciente ya se muestra
+                    en la fila del título: aquí solo el de los anteriores. */}
+                {indice > 0 && (
+                  <span
+                    className={`mp-pago-estado ${
+                      CLASES_ESTADO_COMPROBANTE[comprobante.estado] ||
+                      "no-aplica"
+                    }`}
+                  >
+                    {ETIQUETAS_ESTADO_COMPROBANTE[comprobante.estado] ||
+                      comprobante.estado}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

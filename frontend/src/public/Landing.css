@@ -359,7 +359,8 @@
   display: flex;
   align-items: center;
   min-height: min(72vh, 600px);
-  padding: 120px 16px 80px;
+  /* Abajo deja sitio a la ola (.landing-ola sube 110px sobre el hero) */
+  padding: 120px 16px 120px;
   color: #ffffff;
   background: #14100b;
   overflow: hidden;
@@ -370,15 +371,20 @@
   position: absolute;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
 }
 
+/* La foto cubre todo el hero (sin franjas). Es muy panorámica
+   (1600×577): el encuadre se centra en la gorra y la corona
+   (≈66 % del ancho), lo que importa al recortar en vertical. */
 .landing-hero-fondo img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  object-position: center center;
+  max-width: none;
+  object-fit: cover;
+  object-position: 66% 50%;
   display: none;
 }
 
@@ -395,12 +401,28 @@
   position: absolute;
   inset: 0;
   z-index: 1;
+  /* Velo: ≥ 0.55 donde va el texto (blanco AA aun sobre las zonas
+     más claras de la foto); se aclara hacia la derecha. */
   background: linear-gradient(
     90deg,
-    rgba(10, 8, 5, 0.6) 0%,
-    rgba(10, 8, 5, 0.25) 50%,
-    rgba(10, 8, 5, 0) 100%
+    rgba(10, 8, 5, 0.7) 0%,
+    rgba(10, 8, 5, 0.58) 55%,
+    rgba(10, 8, 5, 0.3) 80%,
+    rgba(10, 8, 5, 0.15) 100%
   );
+}
+
+/* Tablet y móvil: el texto ocupa todo el ancho, velo vertical */
+@media (max-width: 900px) {
+  .landing-hero::before {
+    background: linear-gradient(
+      180deg,
+      rgba(10, 8, 5, 0.55) 0%,
+      rgba(10, 8, 5, 0.64) 35%,
+      rgba(10, 8, 5, 0.68) 70%,
+      rgba(10, 8, 5, 0.72) 100%
+    );
+  }
 }
 
 .landing-hero-contenido {
@@ -1066,26 +1088,24 @@
     width: 100%;
   }
 
+  /* Alto casi de pantalla completa (menos el navbar flotante);
+     arriba deja sitio al navbar y abajo a la ola (sube 80px). */
   .landing-hero {
-    min-height: auto;
-    padding: 110px 16px 64px;
-  }
-
-  .landing-hero::before {
-    background: linear-gradient(
-      180deg,
-      rgba(10, 8, 5, 0.75) 0%,
-      rgba(10, 8, 5, 0.85) 60%,
-      rgba(10, 8, 5, 0.95) 100%
-    );
+    min-height: 640px;
+    min-height: max(640px, calc(100svh - 72px));
+    padding: 110px 16px 108px;
   }
 
   .landing-hero-botones .landing-btn {
     flex: 1 1 auto;
+    justify-content: center;
   }
 
   .landing-beneficios {
-    gap: 14px 18px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 26px;
   }
 
   .landing-beneficios li + li::before {

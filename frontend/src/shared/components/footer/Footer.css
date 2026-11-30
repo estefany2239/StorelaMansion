@@ -12,12 +12,15 @@
      El dorado se profundiza solo aquí para que se lea sobre ese fondo:
      --sf-dorado para corona, subrayados, iconos y bordes de redes;
      --sf-dorado-texto para texto dorado ("FASHION PREMIUM", hover). */
-  --sf-dorado: #9a7a1c;
-  --sf-dorado-texto: #7d6212;
+  /* Contraste sobre #efe2c4 (WCAG):
+     #111 → 14.7:1 · #1a1a1a → 13.6:1 · #735a0f (texto dorado) → 5.1:1
+     #8a6a10 (corona, subrayados, iconos: no es texto) → 3.9:1 (≥ 3:1) */
+  --sf-dorado: #8a6a10;
+  --sf-dorado-texto: #735a0f;
   --sf-dorado-hover-fondo: #d4af37;
-  --sf-texto: #000000;
-  --sf-texto-suave: #5c564d;
-  --sf-enlace: #4f463b;
+  --sf-texto: #111111;
+  --sf-texto-suave: #1a1a1a;
+  --sf-enlace: #1a1a1a;
   --sf-fondo: #efe2c4;
   --sf-borde: rgba(122, 95, 16, 0.18);
   --sf-borde-superior: rgba(212, 175, 55, 0.35);
@@ -28,10 +31,20 @@
   padding: 44px 16px 20px;
   background: var(--sf-fondo, #efe2c4);
   border-top: 1px solid var(--sf-borde-superior, rgba(212, 175, 55, 0.35));
-  color: var(--sf-texto, #000000);
+  color: var(--sf-texto, #111111);
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  width: 100%;
   box-sizing: border-box;
+
+  /* Fondo de borde a borde: cada página renderiza el footer como hijo
+     directo de su raíz de ancho completo (sin max-width ni padding
+     lateral); el contenido interno se centra con .sitio-footer-grid. */
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  align-self: stretch;
+  flex-shrink: 0;
+  border-radius: 0;
   transition: background-color 0.5s ease, color 0.5s ease;
 }
 
@@ -182,9 +195,13 @@
   transition: color 0.25s ease, padding-left 0.25s ease;
 }
 
-.sitio-footer-columna ul a:hover {
-  color: var(--sf-dorado-texto, #7d6212);
+.sitio-footer-columna ul a:hover,
+.sitio-footer-columna ul a:focus-visible {
+  color: var(--sf-dorado-texto, #735a0f);
   padding-left: 4px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 /* ---------- Atención al cliente ---------- */
@@ -199,7 +216,7 @@
 }
 
 .sitio-footer-contacto strong {
-  color: var(--sf-texto, #000000);
+  color: var(--sf-texto, #111111);
   font-weight: 600;
 }
 
