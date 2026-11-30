@@ -4,8 +4,12 @@
 /* Footer compartido: columna flex; queda al fondo, debajo de las
    tarjetas y sin tapar el botón de confirmar (la cinta .payment-bg
    es fija arriba y no lo cruza). */
-.payment-view-root{display:flex;flex-direction:column}
+.payment-view-root{display:flex;flex-direction:column;min-height:100dvh}
 .payment-view-root > .sitio-footer{margin-top:auto}
+/* La regla global div[class*="view"] de index.css (max-width:1280px
+   !important, centrado) atrapa esta raíz por su clase y estrecha el
+   footer. La raíz del checkout debe ocupar todo el ancho. */
+.payment-view-root.landing{width:100% !important;max-width:none !important;margin-left:0 !important;margin-right:0 !important}
 .payment-view-root.payment-dark{--fondo:#121212;--texto:#ffffff;--superficie:#1e1e1e;--texto-suave:#b8b2a7;background:var(--fondo);color:#fff}
 .payment-bg{position:fixed;top:0;left:0;width:100vw;height:clamp(170px,14vw,230px);pointer-events:none;z-index:0;overflow:hidden}
 .payment-bg-svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block;filter:drop-shadow(0 2px 6px rgba(212,175,55,.35))}
@@ -104,11 +108,6 @@
 
 .payment-back:hover {
   color: #d4af37;
-}
-
-/* Enlace del pie: ┬½Volver a la tienda┬╗, abajo a la izquierda. */
-.payment-back--bottom {
-  margin-top: 34px;
 }
 
 

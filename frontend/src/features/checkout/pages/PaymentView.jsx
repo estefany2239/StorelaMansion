@@ -2062,20 +2062,6 @@ export default function PaymentView({
 
       </div>
 
-      {/* =====================================================
-          VOLVER (pie)
-      ===================================================== */}
-
-      <button
-        type="button"
-        className="payment-back payment-back--bottom"
-        onClick={onBack}
-      >
-        <ArrowLeft size={18} />
-
-        Volver a la tienda
-      </button>
-
       </div>
 
       <Footer tema={tema} onNavigateSection={onNavigateSection} onVerCategoria={onVerCategoria} />

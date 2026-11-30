@@ -636,6 +636,7 @@ body.dark .category-catalog-section,
 .category-catalog-section {
   display: flex;
   flex-direction: column;
+  min-height: 100dvh;
 }
 
 .category-catalog-section > .sitio-footer {
