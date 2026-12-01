@@ -33,6 +33,7 @@ import {
 } from "../../../shared/services/api";
 
 import { urlImagen } from "../../../shared/utils/imagenes";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -412,7 +413,7 @@ export default function Categorias({ user }) {
 
           <thead>
             <tr>
-              <th>ID CATEGORÍA</th>
+              <th>CÓDIGO</th>
               <th>NOMBRE</th>
               <th>ESTADO</th>
               <th>ACCIONES</th>
@@ -438,45 +439,52 @@ export default function Categorias({ user }) {
                   </td>
 
                   <td>
-                    <label
-                      className="switch-categoria-estado"
-                      title={puedeCambiarEstado ? (categoria.estado === "Activo" ? "Hacer Inactiva" : "Hacer Activa") : undefined}
-                    >
-                      {puedeCambiarEstado && (
-                        <input
-                          type="checkbox"
-                          checked={categoria.estado === "Activo"}
-                          onChange={() => cambiarEstado(categoria)}
-                        />
-                      )}
-                      {puedeCambiarEstado && (
-                        <span className="slider-categoria"></span>
-                      )}
-                      <span className={`estado-categoria-texto ${categoria.estado === "Activo" ? "activo" : "inactivo"}`}>
-                        {categoria.estado.toUpperCase()}
-                      </span>
-                    </label>
+                    <Tooltip texto={puedeCambiarEstado ? (categoria.estado === "Activo" ? "Hacer Inactiva" : "Hacer Activa") : undefined}>
+                      <label
+                        className="switch-categoria-estado"
+                      >
+                        {puedeCambiarEstado && (
+                          <input
+                            type="checkbox"
+                            checked={categoria.estado === "Activo"}
+                            onChange={() => cambiarEstado(categoria)}
+                          />
+                        )}
+                        {puedeCambiarEstado && (
+                          <span className="slider-categoria"></span>
+                        )}
+                        <span className={`estado-categoria-texto ${categoria.estado === "Activo" ? "activo" : "inactivo"}`}>
+                          {categoria.estado.toUpperCase()}
+                        </span>
+                      </label>
+                    </Tooltip>
                   </td>
 
                   <td>
                     <div className="categoria-actions">
 
                       {puedeConsultar && (
-                        <button type="button" title="Ver" onClick={() => verDetalle(categoria)}>
-                          <Eye size={15} />
-                        </button>
+                        <Tooltip texto="Ver detalle">
+                          <button type="button" onClick={() => verDetalle(categoria)}>
+                            <Eye size={15} />
+                          </button>
+                        </Tooltip>
                       )}
 
                       {puedeActualizar && (
-                        <button type="button" title="Actualizar categoría" onClick={() => abrirEditar(categoria)}>
-                          <Pencil size={15} />
-                        </button>
+                        <Tooltip texto="Actualizar categoría">
+                          <button type="button" onClick={() => abrirEditar(categoria)}>
+                            <Pencil size={15} />
+                          </button>
+                        </Tooltip>
                       )}
 
                       {puedeEliminar && (
-                        <button type="button" title="Eliminar" onClick={() => eliminarCategoria(categoria)}>
-                          <Trash2 size={15} />
-                        </button>
+                        <Tooltip texto="Eliminar">
+                          <button type="button" onClick={() => eliminarCategoria(categoria)}>
+                            <Trash2 size={15} />
+                          </button>
+                        </Tooltip>
                       )}
 
                     </div>
@@ -515,9 +523,11 @@ export default function Categorias({ user }) {
 
             <div className="categoria-modal-header am-header">
               <h3>{modoEdicion ? "Actualizar Categoría" : "Registrar Categoría"}</h3>
-              <button type="button" className="categoria-modal-close am-close" onClick={cerrarModal}>
-                <X size={19} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button type="button" className="categoria-modal-close am-close" onClick={cerrarModal}>
+                  <X size={19} />
+                </button>
+              </Tooltip>
             </div>
 
             <div className="categoria-modal-body am-body">

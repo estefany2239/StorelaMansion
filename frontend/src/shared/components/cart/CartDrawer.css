@@ -200,7 +200,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 2px;
+  /* Más aire bajo "Vaciar carrito" para que la primera tarjeta no quede
+     pegada a la línea ni recortada. */
+  padding: 28px 2px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -743,6 +745,19 @@
 
 .checkout-login-item:last-child {
   border-bottom: none;
+}
+
+/* Tarjetas agrupadas por producto + color (GrupoCarrito) */
+.checkout-login-grupo {
+  padding: 8px 0;
+}
+
+.checkout-login-grupo:first-child {
+  padding-top: 18px;
+}
+
+.checkout-login-grupo:last-child {
+  padding-bottom: 18px;
 }
 
 .checkout-login-item-img {

@@ -645,6 +645,20 @@ export async function registrarAbonoPedido(id, { monto, metodo, referencia, obse
   })
 }
 
+// Cobro al entregar con pago dividido (p. ej. Efectivo + Transferencia).
+// `lineas` = [{ metodo, monto, referencia }]; el backend crea un abono por
+// línea en una sola transacción y valida que la suma no supere el saldo.
+export async function registrarPagosEntrega(id, { lineas, claveIdempotencia }) {
+  return peticionAdmin(`/api/pedidos/${id}/pagos-entrega`, {
+    metodo: 'POST',
+    cuerpo: {
+      lineas,
+      clave_idempotencia: claveIdempotencia
+    },
+    mensajeError: 'No se pudieron registrar los pagos'
+  })
+}
+
 // ----- Configuración del negocio -----
 
 // Datos opcionales que aparecen en el comprobante de venta. Si la tabla aún

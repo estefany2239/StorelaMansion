@@ -1,0 +1,146 @@
+/* =========================================================
+   MODAL "REGISTRAR PAGO" (pago dividido al entregar)
+   La estructura, campos (44px), títulos dorados y botones vienen
+   de shared/AdminModal.css (.am-*). Aquí solo lo propio del
+   formulario de líneas. Los colores salen de las variables del
+   tema, por lo que el modo oscuro (.admin-dark) se adapta solo.
+   ========================================================= */
+
+.admin-container .pago-entrega-modal .am-section-title:first-child {
+  margin-top: 0;
+}
+
+.admin-container .pago-entrega-atajos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-container .pago-entrega-atajo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  flex: 1 1 200px;
+  justify-content: center;
+}
+
+.admin-container .pago-entrega-lineas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-container .pago-entrega-linea {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--detalle-tint);
+}
+
+.admin-container .pago-entrega-linea-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.admin-container .pago-entrega-quitar {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+.admin-container .pago-entrega-quitar:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.admin-container .pago-entrega-agregar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 4px;
+  border: none;
+  background: transparent;
+  color: var(--admin-gold);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-container .pago-entrega-agregar:disabled,
+.admin-container .pago-entrega-quitar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-container .pago-entrega-resumen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 2px solid var(--admin-gold);
+}
+
+.admin-container .pago-entrega-resumen > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-container .pago-entrega-resumen span {
+  font-size: 13px;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .pago-entrega-resumen strong {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.admin-container .pago-entrega-resumen .is-error strong {
+  color: #dc2626;
+}
+
+.admin-container .pago-entrega-error {
+  display: block;
+  margin: 12px 0 0;
+}
+
+.admin-container .pago-entrega-modal .am-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.admin-container .pago-entrega-spinner {
+  animation: pago-entrega-giro 1s linear infinite;
+}
+
+@keyframes pago-entrega-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-container .pago-entrega-resumen {
+    grid-template-columns: 1fr;
+  }
+}

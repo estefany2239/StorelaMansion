@@ -33,6 +33,7 @@ import {
   actualizarProveedorAdmin,
   cambiarEstadoProveedorAdmin
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 10;
 
@@ -409,7 +410,7 @@ export default function Proveedores({ user }) {
 
           <thead>
             <tr>
-              <th>ID</th>
+              <th>CÓDIGO</th>
               <th>NOMBRE</th>
               <th>DOCUMENTO</th>
               <th>CONTACTO</th>
@@ -448,27 +449,24 @@ export default function Proveedores({ user }) {
                   <div className="proveedor-estado-control">
 
                     {puedeCambiarEstado && (
-                      <button
-                        type="button"
-                        className={
-                          proveedor.estado
-                            ? "estado-toggle activo"
-                            : "estado-toggle inactivo"
-                        }
-                        onClick={() => cambiarEstado(proveedor)}
-                        title={
-                          proveedor.estado
-                            ? "Inactivar proveedor"
-                            : "Activar proveedor"
-                        }
-                        aria-label={
-                          proveedor.estado
-                            ? "Inactivar proveedor"
-                            : "Activar proveedor"
-                        }
-                      >
-                        <span className="estado-toggle-circle"></span>
-                      </button>
+                      <Tooltip texto={proveedor.estado ? "Inactivar proveedor" : "Activar proveedor"}>
+                        <button
+                          type="button"
+                          className={
+                            proveedor.estado
+                              ? "estado-toggle activo"
+                              : "estado-toggle inactivo"
+                          }
+                          onClick={() => cambiarEstado(proveedor)}
+                          aria-label={
+                            proveedor.estado
+                              ? "Inactivar proveedor"
+                              : "Activar proveedor"
+                          }
+                        >
+                          <span className="estado-toggle-circle"></span>
+                        </button>
+                      </Tooltip>
                     )}
 
                     <span
@@ -487,24 +485,26 @@ export default function Proveedores({ user }) {
                 <td className="col-acciones">
                   <div className="proveedor-actions">
 
-                    <button
-                      type="button"
-                      title="Ver proveedor"
-                      aria-label="Ver proveedor"
-                      onClick={() => verDetalle(proveedor)}
-                    >
-                      <Eye size={18} />
-                    </button>
-
-                    {puedeActualizar && (
+                    <Tooltip texto="Ver proveedor">
                       <button
                         type="button"
-                        title="Editar proveedor"
-                        aria-label="Editar proveedor"
-                        onClick={() => abrirEditar(proveedor)}
+                        aria-label="Ver proveedor"
+                        onClick={() => verDetalle(proveedor)}
                       >
-                        <Pencil size={18} />
+                        <Eye size={18} />
                       </button>
+                    </Tooltip>
+
+                    {puedeActualizar && (
+                      <Tooltip texto="Editar proveedor">
+                        <button
+                          type="button"
+                          aria-label="Editar proveedor"
+                          onClick={() => abrirEditar(proveedor)}
+                        >
+                          <Pencil size={18} />
+                        </button>
+                      </Tooltip>
                     )}
 
                   </div>
@@ -542,15 +542,17 @@ export default function Proveedores({ user }) {
 
             <div className="proveedor-modal-header">
               <h3>{modal === "editar" ? "Actualizar proveedor" : "Registrar proveedor"}</h3>
-              <button
-                type="button"
-                className="proveedor-modal-close"
-                onClick={cerrarModal}
-                disabled={guardando}
-                aria-label="Cerrar"
-              >
-                <X size={20} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="proveedor-modal-close"
+                  onClick={cerrarModal}
+                  disabled={guardando}
+                  aria-label="Cerrar"
+                >
+                  <X size={20} />
+                </button>
+              </Tooltip>
             </div>
 
             <div className="proveedor-modal-body">

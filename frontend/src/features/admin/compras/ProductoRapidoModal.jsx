@@ -6,6 +6,7 @@ import {
   obtenerProductosAdmin
 } from "../../../shared/services/api";
 import "../productos/Productos.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const normalizar = (v) => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
 const normalizarNombreProducto = (valor) =>
@@ -269,15 +270,17 @@ export default function ProductoRapidoModal({ onCerrar, onCreado }) {
       >
         <div className="producto-modal-header">
           <h3>Agregar Producto Nuevo</h3>
-          <button
-            type="button"
-            className="producto-modal-close"
-            onClick={onCerrar}
-            disabled={guardando}
-            aria-label="Cerrar"
-          >
-            <X size={21} />
-          </button>
+          <Tooltip texto="Cerrar">
+            <button
+              type="button"
+              className="producto-modal-close"
+              onClick={onCerrar}
+              disabled={guardando}
+              aria-label="Cerrar"
+            >
+              <X size={21} />
+            </button>
+          </Tooltip>
         </div>
 
         <div className="producto-modal-body">
@@ -443,16 +446,17 @@ export default function ProductoRapidoModal({ onCerrar, onCreado }) {
                               <div className="producto-stock-readonly" aria-label="Stock">0</div>
                             </div>
 
-                            <button
-                              type="button"
-                              className="producto-talla-delete"
-                              title="Eliminar fila"
-                              aria-label="Eliminar fila"
-                              disabled={guardando || variantes.length === 1}
-                              onClick={() => eliminarVariante(variante.clave)}
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                            <Tooltip texto="Eliminar fila">
+                              <button
+                                type="button"
+                                className="producto-talla-delete"
+                                aria-label="Eliminar fila"
+                                disabled={guardando || variantes.length === 1}
+                                onClick={() => eliminarVariante(variante.clave)}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </Tooltip>
                           </div>
                         </div>
                       );

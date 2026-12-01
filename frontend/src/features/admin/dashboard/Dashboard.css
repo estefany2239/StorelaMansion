@@ -52,11 +52,12 @@
    INDICADORES
    ========================================================= */
 
+/* 5 indicadores: una sola fila en pantallas anchas. */
 .dashboard-indicators {
   display: grid;
 
   grid-template-columns:
-    repeat(4, 1fr);
+    repeat(5, minmax(0, 1fr));
 
   gap: 16px;
 
@@ -164,9 +165,11 @@
   margin-bottom: 0;
 }
 
-.dashboard-grid-triple {
+/* Segunda fila: Pedidos por estado + Inventario, mismo ancho y altura
+   (los paneles se estiran a la altura del más alto). */
+.dashboard-grid-pareja {
   grid-template-columns:
-    repeat(3, 1fr);
+    repeat(2, minmax(0, 1fr));
 }
 
 
@@ -528,68 +531,6 @@
 }
 
 .dashboard-progress div {
-  height: 100%;
-
-  border-radius: 10px;
-
-  background:
-    var(--admin-cta-gold);
-}
-
-
-/* =========================================================
-   MÉTODOS DE PAGO
-   ========================================================= */
-
-.dashboard-payments {
-  display: flex;
-
-  flex-direction: column;
-
-  gap: 20px;
-}
-
-.dashboard-payment {
-  display: flex;
-
-  flex-direction: column;
-
-  gap: 8px;
-}
-
-.dashboard-payment-info {
-  display: flex;
-
-  align-items: center;
-
-  justify-content: space-between;
-}
-
-.dashboard-payment-info span {
-  font-size: 13px;
-
-  color: #555f70;
-}
-
-.dashboard-payment-info strong {
-  font-size: 13px;
-
-  color: #222222;
-}
-
-.dashboard-payment-bar {
-  width: 100%;
-
-  height: 8px;
-
-  overflow: hidden;
-
-  border-radius: 10px;
-
-  background: #eeeeee;
-}
-
-.dashboard-payment-bar div {
   height: 100%;
 
   border-radius: 10px;
@@ -1008,7 +949,6 @@
 .dashboard-indicator-info strong,
 .dashboard-indicator-info small,
 .dashboard-product-top span,
-.dashboard-payment-info span,
 .dashboard-estado-info span,
 .dashboard-inventory-item span {
   overflow-wrap: anywhere;
@@ -1039,7 +979,6 @@
 
 .admin-container.admin-dark .dashboard-indicator-info span,
 .admin-container.admin-dark .dashboard-product-top span,
-.admin-container.admin-dark .dashboard-payment-info span,
 .admin-container.admin-dark .dashboard-inventory-item span,
 .admin-container.admin-dark .dashboard-bar-column > span,
 .admin-container.admin-dark .dashboard-bar-value {
@@ -1055,8 +994,7 @@
   color: var(--admin-text-secondary);
 }
 
-.admin-container.admin-dark .dashboard-progress,
-.admin-container.admin-dark .dashboard-payment-bar {
+.admin-container.admin-dark .dashboard-progress {
   background: var(--admin-hover);
 }
 
@@ -1147,11 +1085,20 @@
    RESPONSIVE
    ========================================================= */
 
-@media (max-width: 1200px) {
+/* 5 indicadores sin huecos: 3 arriba + 2 abajo (cuadrícula de 6 pistas). */
+@media (max-width: 1400px) {
 
   .dashboard-indicators {
     grid-template-columns:
-      repeat(2, 1fr);
+      repeat(6, minmax(0, 1fr));
+  }
+
+  .dashboard-indicator {
+    grid-column: span 2;
+  }
+
+  .dashboard-indicator:nth-child(n + 4) {
+    grid-column: span 3;
   }
 
 }
@@ -1160,8 +1107,23 @@
 @media (max-width: 900px) {
 
   .dashboard-grid,
-  .dashboard-grid-triple {
+  .dashboard-grid-pareja {
     grid-template-columns: 1fr;
+  }
+
+  /* 2 + 2 + 1: el último ocupa todo el ancho. */
+  .dashboard-indicators {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-indicator,
+  .dashboard-indicator:nth-child(n + 4) {
+    grid-column: auto;
+  }
+
+  .dashboard-indicator:last-child {
+    grid-column: 1 / -1;
   }
 
   .dashboard-filters {

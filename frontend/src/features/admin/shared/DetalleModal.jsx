@@ -3,6 +3,7 @@ import { X, Image as ImageIcon } from "lucide-react";
 
 import { getColorStyle } from "../../../shared/utils/catalogo";
 import "./detalleModal.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const COLORES_CLAROS = /^(#fff|#ffffff|#fefefe|#fafafa|#f5f5f5)$/i;
@@ -171,15 +172,16 @@ export default function DetalleModal({
             {titulo}
           </h3>
 
-          <button
-            type="button"
-            className="detalle-modal-x"
-            onClick={onCerrar}
-            aria-label="Cerrar"
-            title="Cerrar"
-          >
-            <X size={20} />
-          </button>
+          <Tooltip texto="Cerrar">
+            <button
+              type="button"
+              className="detalle-modal-x"
+              onClick={onCerrar}
+              aria-label="Cerrar"
+            >
+              <X size={20} />
+            </button>
+          </Tooltip>
         </div>
 
         <div className="detalle-modal-body">{children}</div>

@@ -1,0 +1,674 @@
+/* =========================================================
+   DETALLE DEL PEDIDO — VISTA DE PANTALLA COMPLETA
+   Overlay fijo sobre la lista. Colores con las variables del
+   tema (--admin-*), así .admin-dark se adapta solo; abajo solo
+   los acentos propios del modo oscuro.
+   Capas: sidebar/header del panel 1000 < esta vista 4000 <
+   modales .am-overlay 5000 < ConfirmDialog 6000 < Toast 9999.
+   ========================================================= */
+
+.admin-container .pedido-detalle-vista {
+  --pdv-fondo: #f4f5f7;
+  --pdv-borde: #e4e7ec;
+  --pdv-dorado: #a9790a;
+  --pdv-verde: #15803d;
+
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--pdv-fondo);
+  color: var(--admin-text);
+  font-size: 13.5px;
+}
+
+.admin-container.admin-dark .pedido-detalle-vista {
+  --pdv-fondo: var(--admin-bg);
+  --pdv-borde: var(--admin-border);
+  --pdv-dorado: var(--admin-gold);
+  --pdv-verde: #4ade80;
+}
+
+/* ---------- Encabezado (≈64px) ---------- */
+
+.admin-container .pdv-encabezado {
+  flex: 0 0 64px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 20px;
+  background: var(--admin-card);
+  border-bottom: 1px solid var(--admin-gold);
+}
+
+.admin-container .pdv-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--pdv-borde);
+  border-radius: 10px;
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-container .pdv-volver:hover {
+  border-color: var(--admin-gold);
+}
+
+.admin-container .pdv-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-container .pdv-titulo h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--admin-text);
+  white-space: nowrap;
+  outline: none;
+}
+
+.admin-container .pdv-acciones {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-container .pdv-btn-registrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.admin-container .pdv-btn-registrar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-container .pdv-btn-registrar--panel {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 10px;
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Chips de estado (mismo tono que tonoEstado) */
+.admin-container .pdv-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #eef0f3;
+  color: #4b5563;
+}
+
+.admin-container .pdv-chip--verde { background: #e7f6ec; color: #15803d; }
+.admin-container .pdv-chip--ambar { background: #fdf1d6; color: #a16207; }
+.admin-container .pdv-chip--rojo  { background: #fde8e8; color: #b91c1c; }
+.admin-container .pdv-chip--azul  { background: #feeadb; color: #c2410c; }
+
+.admin-container.admin-dark .pdv-chip         { background: rgba(255, 255, 255, 0.08); color: #d1d5db; }
+.admin-container.admin-dark .pdv-chip--verde  { background: rgba(34, 197, 94, 0.15);  color: #4ade80; }
+.admin-container.admin-dark .pdv-chip--ambar  { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.admin-container.admin-dark .pdv-chip--rojo   { background: rgba(239, 68, 68, 0.16);  color: #fca5a5; }
+.admin-container.admin-dark .pdv-chip--azul   { background: rgba(249, 115, 22, 0.16); color: #fdba74; }
+
+/* ---------- Cuerpo: KPIs + columnas, sin scroll de página ---------- */
+
+.admin-container .pdv-cuerpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px;
+  overflow: hidden;
+}
+
+.admin-container .pdv-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
+  gap: 16px;
+}
+
+.admin-container .pdv-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 1px solid var(--pdv-borde);
+  border-radius: 14px;
+  background: var(--admin-card);
+}
+
+.admin-container .pdv-kpi span {
+  font-size: 13px;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .pdv-kpi strong {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--admin-text);
+}
+
+.admin-container .pdv-kpi .pdv-saldo {
+  color: var(--pdv-dorado);
+}
+
+.admin-container .pdv-kpi .pdv-saldo.pagado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pdv-verde);
+}
+
+.admin-container .pdv-kpi--progreso span {
+  font-weight: 600;
+}
+
+.admin-container .pdv-progreso {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--pdv-borde);
+  overflow: hidden;
+}
+
+.admin-container .pdv-progreso span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--admin-gold-dark, #a98718), var(--admin-gold));
+  transition: width 0.3s ease;
+}
+
+/* Escritorio ≥1280px: 3 columnas; izquierda+central dentro de
+   .pdv-principal (display: contents) para poder apilarlas en 2 col. */
+.admin-container .pdv-columnas {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 27fr 43fr 30fr;
+  gap: 16px;
+}
+
+.admin-container .pdv-principal {
+  display: contents;
+}
+
+.admin-container .pdv-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pdv-borde) transparent;
+}
+
+.admin-container .pdv-col::-webkit-scrollbar { width: 6px; }
+.admin-container .pdv-col::-webkit-scrollbar-thumb {
+  background: var(--pdv-borde);
+  border-radius: 999px;
+}
+
+/* ---------- Paneles ---------- */
+
+.admin-container .pdv-panel {
+  flex: 0 0 auto;
+  padding: 16px;
+  border: 1px solid var(--pdv-borde);
+  border-radius: 14px;
+  background: var(--admin-card);
+}
+
+.admin-container .pdv-panel--pagos {
+  flex: 1 0 auto;
+}
+
+.admin-container .pdv-panel-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--admin-gold);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pdv-dorado);
+}
+
+.admin-container .pdv-panel-contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--pdv-dorado);
+  font-size: 12px;
+}
+
+/* Cliente */
+.admin-container .pdv-cliente {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.admin-container .pdv-cliente-avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--pdv-dorado);
+}
+
+.admin-container .pdv-cliente strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admin-container .pdv-cliente small {
+  font-size: 12px;
+  color: var(--admin-text-muted);
+}
+
+/* Lista compacta etiqueta / valor (≈36px por fila) */
+.admin-container .pdv-datos {
+  margin: 0;
+}
+
+.admin-container .pdv-dato {
+  display: grid;
+  grid-template-columns: minmax(96px, 40%) 1fr;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pdv-borde);
+  box-sizing: border-box;
+}
+
+.admin-container .pdv-dato:last-child {
+  border-bottom: none;
+}
+
+.admin-container .pdv-dato dt {
+  font-size: 13px;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .pdv-dato dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--admin-text);
+  overflow-wrap: anywhere;
+}
+
+/* Tabla de productos */
+.admin-container .pdv-tabla-wrap {
+  overflow-x: auto;
+}
+
+.admin-container .pdv-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.admin-container .pdv-tabla th {
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--admin-text-secondary);
+  background: transparent;
+  border-bottom: 1px solid var(--pdv-borde);
+}
+
+.admin-container .pdv-tabla td {
+  height: 52px;
+  padding: 6px 10px;
+  vertical-align: middle;
+  color: var(--admin-text);
+  background: transparent;
+  border-bottom: 1px solid var(--pdv-borde);
+}
+
+.admin-container .pdv-tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-container .pdv-tabla .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-container .pdv-fuerte {
+  font-weight: 700;
+}
+
+.admin-container .pdv-producto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-container .pdv-producto .detalle-modal-mini {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.admin-container .pdv-producto .detalle-modal-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-container .pdv-producto-nombre {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Ventas adicionales */
+.admin-container .pdv-ventas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-container .pdv-venta {
+  border: 1px solid var(--pdv-borde);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.admin-container .pdv-venta-cabecera {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--admin-text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.admin-container .pdv-venta-cabecera:hover {
+  background: var(--admin-hover);
+}
+
+.admin-container .pdv-venta-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--pdv-borde);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-container .pdv-venta-total {
+  margin-left: auto;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-container .pdv-venta .pdv-tabla-wrap {
+  border-top: 1px solid var(--pdv-borde);
+}
+
+.admin-container .pdv-venta .pdv-tabla td {
+  height: 44px;
+}
+
+/* Barra de totales */
+.admin-container .pdv-totales {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--pdv-borde);
+  border-radius: 14px;
+  background: var(--admin-card);
+}
+
+.admin-container .pdv-totales div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-container .pdv-totales span {
+  font-size: 12.5px;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .pdv-totales strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.admin-container .pdv-totales-general strong {
+  color: var(--pdv-dorado);
+  font-size: 17px;
+}
+
+/* Avisos, estados vacíos y verificación del pago */
+.admin-container .pdv-aviso {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: #a16207;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.admin-container .pdv-aviso--info {
+  border: 1px solid var(--pdv-borde);
+  border-radius: 12px;
+  color: var(--admin-text-secondary);
+  background: var(--admin-card);
+}
+
+.admin-container .pdv-vacio {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .pdv-error {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--admin-danger, #b42318);
+}
+
+.admin-container .pdv-verificacion {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--pdv-borde);
+  border-radius: 12px;
+}
+
+.admin-container .pdv-verificacion p {
+  margin: 0 0 4px;
+}
+
+.admin-container .pdv-verificacion-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-container .pdv-verificacion .detalle-payment-confirm,
+.admin-container .pdv-verificacion .detalle-payment-reject {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-container .pdv-verificacion .detalle-payment-confirm {
+  border: none;
+  background: linear-gradient(135deg, var(--admin-cta-gold, #b8860b), var(--admin-cta-gold-light, #e0b13c));
+  color: var(--admin-on-gold, #ffffff);
+}
+
+.admin-container .pdv-verificacion .detalle-payment-reject {
+  border: 1.5px solid #e53935;
+  background: transparent;
+  color: #e53935;
+}
+
+/* Sub-modal "Registrar abono" */
+.admin-container .pdv-submodal-saldo {
+  margin: 0 0 14px;
+  color: var(--admin-text-muted);
+}
+
+.admin-container .pdv-submodal-saldo strong {
+  color: var(--pdv-dorado, #a9790a);
+}
+
+.admin-container .pedido-abono-form.pedido-abono-form--submodal {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* ---------- 1100–1279px: 2 columnas ---------- */
+@media (max-width: 1279px) {
+  .admin-container .pdv-columnas {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .admin-container .pdv-principal {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .admin-container .pdv-principal .pdv-col {
+    overflow: visible;
+  }
+
+  .admin-container .pdv-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1fr);
+  }
+}
+
+/* ---------- <1100px: una columna con scroll de página ---------- */
+@media (max-width: 1099px) {
+  .admin-container .pedido-detalle-vista {
+    overflow-y: auto;
+    display: block;
+  }
+
+  .admin-container .pdv-encabezado {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 64px;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  .admin-container .pdv-acciones {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .admin-container .pdv-cuerpo {
+    display: block;
+    padding: 14px;
+    overflow: visible;
+  }
+
+  .admin-container .pdv-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 14px;
+  }
+
+  .admin-container .pdv-columnas,
+  .admin-container .pdv-principal {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: visible;
+  }
+
+  .admin-container .pdv-col {
+    overflow: visible;
+  }
+
+  .admin-container .pdv-totales {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-container .pdv-titulo h2 {
+    font-size: 17px;
+  }
+
+  .admin-container .pdv-volver {
+    padding: 0 10px;
+  }
+
+  .admin-container .pdv-kpi strong {
+    font-size: 18px;
+  }
+}

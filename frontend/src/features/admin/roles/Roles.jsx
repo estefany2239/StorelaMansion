@@ -9,6 +9,8 @@ import {
   X,
   Shield,
   CheckCircle,
+  AlertCircle,
+  Check,
   XCircle,
   Circle,
   Hash,
@@ -35,6 +37,7 @@ import Pagination from "../components/Pagination";
 import ConfirmDialog from "../shared/ConfirmDialog";
 import DetalleModal, { DetalleDato, DetalleEstado, DetalleSeccion, tonoEstado } from "../shared/DetalleModal";
 import useValidacionFormulario from "../../../shared/hooks/useValidacionFormulario";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 /* =====================================================
    NIVEL 3 DE SEGURIDAD
@@ -119,6 +122,9 @@ const esRolProtegido = (rol) =>
 /* Aviso del interruptor bloqueado: tooltip y lectores de pantalla */
 const MENSAJE_ROL_SISTEMA =
   "Rol del sistema: no se puede desactivar";
+
+const MENSAJE_SIN_PERMISOS =
+  "Selecciona al menos un permiso para este rol.";
 
 const formatearIdRol = (id) => {
   if (id === null || id === undefined || id === "") {
@@ -247,14 +253,18 @@ export default function Roles({ user }) {
 
       return "";
     },
+    // Cuenta privilegios reales (un módulo sin privilegios no vale) y no
+    // aplica al rol Administrador, que siempre tiene acceso total.
     permisos: (valor) =>
-      Array.isArray(valor) && valor.length > 0
+      formularioEsAdministrador ||
+      listaDesdeEstructura(valor).length > 0
         ? ""
-        : "Debe seleccionar al menos un permiso.",
+        : MENSAJE_SIN_PERMISOS,
   };
 
   const {
     errores,
+    tocados,
     manejarBlur,
     revisarCampo,
     validarTodo,
@@ -583,44 +593,6 @@ export default function Roles({ user }) {
     });
   };
 
-  const manejarAccesoModulo = (modulo) => {
-    limpiarErrorPermisos();
-
-    setRolForm((prev) => {
-      const permisosActuales = Array.isArray(prev.permisos)
-        ? prev.permisos
-        : [];
-
-      const yaExiste = permisosActuales.some(
-        (permiso) => permiso.modulo === modulo
-      );
-
-      if (yaExiste) {
-        /* Desmarca: elimina el módulo del array de permisos */
-        return {
-          ...prev,
-          permisos: permisosActuales.filter(
-            (permiso) => permiso.modulo !== modulo
-          ),
-        };
-      }
-
-      /* Activa: agrega el módulo con "Consultar" por defecto */
-      return {
-        ...prev,
-        permisos: [
-          ...permisosActuales,
-          {
-            modulo,
-            privilegios: [
-              PRIVILEGIO_POR_DEFECTO,
-            ],
-          },
-        ],
-      };
-    });
-  };
-
   const manejarPrivilegio = (modulo, privilegio) => {
     limpiarErrorPermisos();
 
@@ -689,6 +661,42 @@ export default function Roles({ user }) {
   };
 
 
+  /* Seleccionar todo / Quitar todo: usa los mismos privilegios
+     disponibles de cada módulo (catálogo o respaldo). */
+
+  const modulosConPermisos = modulosFormulario.filter(
+    (modulo) => moduloTieneAcceso(modulo)
+  ).length;
+
+  const todoSeleccionado = modulosFormulario.every((modulo) =>
+    privilegiosDisponibles(modulo).every((privilegio) =>
+      obtenerPrivilegiosModulo(modulo).includes(privilegio)
+    )
+  );
+
+  const alternarTodo = () => {
+    limpiarErrorPermisos();
+
+    setRolForm((prev) => ({
+      ...prev,
+      permisos: todoSeleccionado
+        ? []
+        : modulosFormulario.map((modulo) => ({
+            modulo,
+            privilegios: ordenarPrivilegios(
+              privilegiosDisponibles(modulo)
+            ),
+          })),
+    }));
+  };
+
+  /* El aviso de permisos se muestra solo tras el primer intento de
+     guardar y desaparece en cuanto hay al menos un permiso. */
+  const errorPermisosVisible =
+    Boolean(tocados.permisos) &&
+    !formularioEsAdministrador &&
+    listaDesdeEstructura(rolForm.permisos).length === 0;
+
   /* =====================================================
      GUARDAR ROL
      ===================================================== */
@@ -698,7 +706,12 @@ export default function Roles({ user }) {
 
     // Valida todo el formulario (nombre y permisos) y, si hay
     // errores, enfoca el primer campo inválido.
-    if (!validarTodo(rolForm)) return;
+    if (!validarTodo(rolForm)) {
+      if (REGLAS_ROL.permisos(rolForm.permisos)) {
+        mostrarToast(MENSAJE_SIN_PERMISOS, "error");
+      }
+      return;
+    }
 
     if (modal === "editar") {
       setConfirmarEdicion(true);
@@ -914,7 +927,7 @@ export default function Roles({ user }) {
 
           <thead>
             <tr>
-              <th>ID ROL</th>
+              <th>CÓDIGO</th>
               <th>NOMBRE</th>
               <th>USUARIOS</th>
               <th>ESTADO</th>
@@ -966,56 +979,48 @@ export default function Roles({ user }) {
 
                       return (
 
-                        <label
-                          className={`switch-usuario-estado ${
-                            puedeCambiarEstado && bloqueado
-                              ? "bloqueado"
-                              : ""
-                          }`}
-                          title={
-                            puedeCambiarEstado && bloqueado
-                              ? MENSAJE_ROL_SISTEMA
-                              : undefined
-                          }
-                        >
-
-                          {puedeCambiarEstado && (
-                            <input
-                              type="checkbox"
-                              checked={rol.estado === "Activo"}
-                              disabled={bloqueado}
-                              aria-disabled={bloqueado}
-                              title={
-                                bloqueado
-                                  ? MENSAJE_ROL_SISTEMA
-                                  : undefined
-                              }
-                              aria-label={
-                                bloqueado
-                                  ? MENSAJE_ROL_SISTEMA
-                                  : undefined
-                              }
-                              onChange={() =>
-                                cambiarEstado(rol)
-                              }
-                            />
-                          )}
-
-                          {puedeCambiarEstado && (
-                            <span className="slider-usuario"></span>
-                          )}
-
-                          <span
-                            className={`estado-usuario-texto ${
-                              rol.estado === "Activo"
-                                ? "activo"
-                                : "inactivo"
+                        <Tooltip texto={puedeCambiarEstado ? (bloqueado ? MENSAJE_ROL_SISTEMA : "Cambiar estado") : undefined}>
+                          <label
+                            className={`switch-usuario-estado ${
+                              puedeCambiarEstado && bloqueado
+                                ? "bloqueado"
+                                : ""
                             }`}
                           >
-                            {rol.estado.toUpperCase()}
-                          </span>
 
-                        </label>
+                            {puedeCambiarEstado && (
+                              <input
+                                type="checkbox"
+                                checked={rol.estado === "Activo"}
+                                disabled={bloqueado}
+                                aria-disabled={bloqueado}
+                                aria-label={
+                                  bloqueado
+                                    ? MENSAJE_ROL_SISTEMA
+                                    : undefined
+                                }
+                                onChange={() =>
+                                  cambiarEstado(rol)
+                                }
+                              />
+                            )}
+
+                            {puedeCambiarEstado && (
+                              <span className="slider-usuario"></span>
+                            )}
+
+                            <span
+                              className={`estado-usuario-texto ${
+                                rol.estado === "Activo"
+                                  ? "activo"
+                                  : "inactivo"
+                              }`}
+                            >
+                              {rol.estado.toUpperCase()}
+                            </span>
+
+                          </label>
+                        </Tooltip>
 
                       );
 
@@ -1031,39 +1036,37 @@ export default function Roles({ user }) {
 
                     <div className="rol-actions">
 
-                      <button
-                        type="button"
-                        title="Ver rol"
-                        onClick={() =>
-                          abrirDetalle(rol)
-                        }
-                      >
-                        <Eye size={18} />
-                      </button>
+                      <Tooltip texto="Ver rol">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            abrirDetalle(rol)
+                          }
+                        >
+                          <Eye size={18} />
+                        </button>
+                      </Tooltip>
 
                       {tienePermiso(
                         user,
                         "Roles",
                         "Actualizar"
                       ) && !esRolProtegido(rol) && (
-                        <button
-                          type="button"
-                          className={
-                            rol.estado !== "Activo"
-                              ? "disabled"
-                              : ""
-                          }
-                          title={
-                            rol.estado !== "Activo"
-                              ? "No se puede actualizar un rol inactivo"
-                              : "Actualizar rol"
-                          }
-                          onClick={() =>
-                            abrirEditar(rol)
-                          }
-                        >
-                          <Pencil size={18} />
-                        </button>
+                        <Tooltip texto={rol.estado !== "Activo" ? "No se puede actualizar un rol inactivo" : "Actualizar rol"}>
+                          <button
+                            type="button"
+                            className={
+                              rol.estado !== "Activo"
+                                ? "disabled"
+                                : ""
+                            }
+                            onClick={() =>
+                              abrirEditar(rol)
+                            }
+                          >
+                            <Pencil size={18} />
+                          </button>
+                        </Tooltip>
                       )}
 
                       {tienePermiso(
@@ -1071,24 +1074,21 @@ export default function Roles({ user }) {
                         "Roles",
                         "Eliminar"
                       ) && !esRolProtegido(rol) && (
-                        <button
-                          type="button"
-                          className={
-                            rol.estado !== "Inactivo"
-                              ? "disabled"
-                              : ""
-                          }
-                          title={
-                            rol.estado !== "Inactivo"
-                              ? "Solo se pueden eliminar roles inactivos"
-                              : "Eliminar rol"
-                          }
-                          onClick={() =>
-                            eliminarRol(rol)
-                          }
-                        >
-                          <Trash2 size={18} />
-                        </button>
+                        <Tooltip texto={rol.estado !== "Inactivo" ? "Solo se pueden eliminar roles inactivos" : "Eliminar rol"}>
+                          <button
+                            type="button"
+                            className={
+                              rol.estado !== "Inactivo"
+                                ? "disabled"
+                                : ""
+                            }
+                            onClick={() =>
+                              eliminarRol(rol)
+                            }
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </Tooltip>
                       )}
 
                     </div>
@@ -1134,194 +1134,227 @@ export default function Roles({ user }) {
         modal === "editar") && (
 
         <div
-          className="rol-modal-overlay am-overlay"
+          className="am-overlay rolf-overlay"
           onClick={cerrarModal}
         >
 
           <div
-            className="rol-modal am-modal am-modal--lg"
+            className="am-modal rolf-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rolf-titulo"
             onClick={(e) =>
               e.stopPropagation()
             }
           >
 
-            <div className="rol-modal-header am-header">
+            <div className="am-header modal-encabezado">
 
-              <h3>
+              <h3 id="rolf-titulo">
                 {modal === "crear"
-                  ? "Registrar rol"
-                  : "Actualizar rol"}
+                  ? "Registrar Rol"
+                  : "Actualizar Rol"}
               </h3>
 
-              <button
-                type="button"
-                className="rol-modal-close am-close"
-                onClick={cerrarModal}
-              >
-                <X size={20} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="am-close"
+                  aria-label="Cerrar"
+                  onClick={cerrarModal}
+                >
+                  <X size={20} />
+                </button>
+              </Tooltip>
 
             </div>
 
-            <form className="am-form-wrap" onSubmit={guardarRol}>
+            <form className="am-form-wrap" onSubmit={guardarRol} noValidate>
 
-              <div className="rol-modal-body am-body">
+              <div className="am-body rolf-body">
 
-                <div className="rol-form-row">
+                {/* DATOS DEL ROL */}
 
-                  <div className="rol-form-group am-field">
+                <section className="modal-seccion rolf-datos-seccion">
 
-                    <label>
-                      NOMBRE DEL ROL
-                    </label>
+                  <h4 className="modal-seccion-titulo">Datos del rol</h4>
 
-                    <input
-                      type="text"
-                      id="campo-nombre"
-                      name="nombre"
-                      placeholder="Ej. Vendedor"
-                      maxLength={20}
-                      value={rolForm.nombre}
-                      onChange={manejarCambio}
-                      onBlur={() =>
-                        manejarBlur("nombre", rolForm.nombre, rolForm)
-                      }
-                      className={`am-input input ${errores.nombre ? "input-error" : ""}`}
-                    />
+                  <div className="rolf-datos">
 
-                    {errores.nombre && (
-                      <span className="error-text am-error">
-                        {errores.nombre}
+                    <div className="modal-campo rolf-campo">
+
+                      <label htmlFor="campo-nombre">
+                        Nombre del rol
+                        <span className="modal-campo-requerido" aria-hidden="true">*</span>
+                      </label>
+
+                      <input
+                        type="text"
+                        id="campo-nombre"
+                        name="nombre"
+                        placeholder="Ej. Vendedor"
+                        maxLength={20}
+                        value={rolForm.nombre}
+                        onChange={manejarCambio}
+                        onBlur={() =>
+                          manejarBlur("nombre", rolForm.nombre, rolForm)
+                        }
+                        aria-invalid={Boolean(errores.nombre)}
+                        aria-describedby="rolf-error-nombre"
+                        className={`modal-control${errores.nombre ? " rolf-control-error" : ""}`}
+                      />
+
+                      {/* Franja fija: el mensaje no mueve el diseño */}
+                      <span
+                        id="rolf-error-nombre"
+                        className="rolf-campo-error"
+                        role={errores.nombre ? "alert" : undefined}
+                      >
+                        {errores.nombre || ""}
                       </span>
+
+                    </div>
+
+                    {formularioEsAdministrador && (
+                      <p className="modal-nota rolf-admin-nota" role="note">
+                        <KeyRound size={16} aria-hidden="true" />
+                        {NOTA_ADMIN_ACCESO_TOTAL}
+                      </p>
                     )}
 
                   </div>
 
-                </div>
-                 {/* PERMISOS */}
- 
-                 <div className="rol-permisos-section" id="campo-permisos" tabIndex={-1}>
- 
-                   <div className="rol-permisos-header">
- 
-                     <h4>
-                       Permisos del rol
-                     </h4>
- 
-                     <span>
-                       Selecciona los módulos y sus privilegios
-                     </span>
+                </section>
 
-                   </div>
+                {/* PERMISOS POR MÓDULO */}
 
-                   {formularioEsAdministrador && (
-                     <p className="rol-admin-nota" role="note">
-                       <KeyRound size={15} aria-hidden="true" />
-                       {NOTA_ADMIN_ACCESO_TOTAL}
-                     </p>
-                   )}
+                <section
+                  className={`rolf-permisos${errorPermisosVisible ? " rolf-permisos--error" : ""}`}
+                  id="campo-permisos"
+                  tabIndex={-1}
+                  aria-labelledby="rolf-permisos-titulo"
+                  aria-describedby="rolf-permisos-aviso"
+                >
 
-                   <div className="rol-permisos-list-nivel3">
- 
-                      {modulosFormulario.map((modulo) => {
-                       const tieneAcceso =
-                         moduloTieneAcceso(modulo);
-                       const privilegiosModulo =
-                         obtenerPrivilegiosModulo(modulo);
- 
-                       return (
-                         <div
-                           className="rol-modulo-card"
-                           key={modulo}
-                         >
-                           <label className="rol-modulo-header">
- 
-                             <input
-                               type="checkbox"
-                               checked={tieneAcceso}
-                               disabled={formularioEsAdministrador}
-                               title={formularioEsAdministrador ? NOTA_ADMIN_ACCESO_TOTAL : undefined}
-                               onChange={() =>
-                                 manejarAccesoModulo(modulo)
-                               }
-                             />
- 
-                             <div className="rol-modulo-info">
-                               <span className="rol-modulo-nombre">
-                                 {modulo}
-                               </span>
-                               {tieneAcceso && (
-                                 <span className="rol-modulo-contador">
-                                   {privilegiosModulo.length}{" "}
-                                   privilegio
-                                   {privilegiosModulo.length === 1
-                                     ? ""
-                                     : "s"}
-                                 </span>
-                               )}
-                             </div>
- 
-                           </label>
- 
-                           {tieneAcceso && (
-                             <div className="rol-privilegios-grid">
-                                {privilegiosDisponibles(modulo).map((privilegio) => {
-                                 const activo =
-                                   privilegiosModulo.includes(
-                                     privilegio
-                                   );
- 
-                                 return (
-                                   <label
-                                     className={`rol-privilegio-item ${
-                                       activo ? "activo" : ""
-                                     }`}
-                                     key={`${modulo}-${privilegio}`}
-                                   >
- 
-                                     <input
-                                       type="checkbox"
-                                       checked={activo}
-                                       disabled={formularioEsAdministrador}
-                                       title={formularioEsAdministrador ? NOTA_ADMIN_ACCESO_TOTAL : undefined}
-                                       onChange={() =>
-                                         manejarPrivilegio(
-                                           modulo,
-                                           privilegio
-                                         )
-                                       }
-                                     />
- 
-                                     <span>{privilegio}</span>
- 
-                                   </label>
-                                 );
-                               })}
-                             </div>
-                           )}
- 
-                         </div>
-                       );
-                     })}
+                  <div className="rolf-permisos-cabecera">
 
-                   </div>
+                    <h4 id="rolf-permisos-titulo" className="modal-seccion-titulo rolf-permisos-titulo">
+                      Permisos por módulo
+                    </h4>
 
-                   {errores.permisos && (
-                     <span className="error-text am-error">
-                       {errores.permisos}
-                     </span>
-                   )}
+                    {/* Aviso en la misma fila del título: no mueve la
+                        cuadrícula al aparecer o desaparecer */}
+                    <p
+                      id="rolf-permisos-aviso"
+                      className="rolf-aviso"
+                      role="alert"
+                    >
+                      {errorPermisosVisible && (
+                        <>
+                          <AlertCircle size={16} aria-hidden="true" />
+                          {MENSAJE_SIN_PERMISOS}
+                        </>
+                      )}
+                    </p>
 
-                 </div>
+                    <span
+                      className={`rolf-contador${errorPermisosVisible ? " rolf-contador--error" : ""}`}
+                      aria-live="polite"
+                    >
+                      {modulosConPermisos} de {modulosFormulario.length} módulos con permisos
+                    </span>
 
+                    {!formularioEsAdministrador && (
+                      <button
+                        type="button"
+                        className="rolf-todo"
+                        onClick={alternarTodo}
+                      >
+                        {todoSeleccionado ? "Quitar todo" : "Seleccionar todo"}
+                      </button>
+                    )}
+
+                  </div>
+
+                  {/* Dos columnas independientes (la mitad de los módulos en
+                      cada una, en orden): una fila alta no estira a su
+                      vecina. En < 1100px se apilan en una sola columna. */}
+                  <div className="rolf-scroll">
+                    <div className="rolf-grid">
+                    {[
+                      modulosFormulario.slice(0, Math.ceil(modulosFormulario.length / 2)),
+                      modulosFormulario.slice(Math.ceil(modulosFormulario.length / 2)),
+                    ].map((columna, indiceColumna) => (
+                    <ul className="rolf-columna" key={indiceColumna}>
+                      {columna.map((modulo) => {
+                        const privilegiosModulo =
+                          obtenerPrivilegiosModulo(modulo);
+                        const disponibles =
+                          privilegiosDisponibles(modulo);
+                        const completo =
+                          disponibles.length > 0 &&
+                          disponibles.every((privilegio) =>
+                            privilegiosModulo.includes(privilegio)
+                          );
+
+                        return (
+                          <li
+                            key={modulo}
+                            className={`rolf-modulo${completo ? " rolf-modulo--completo" : ""}${privilegiosModulo.length > 0 ? " rolf-modulo--activo" : ""}`}
+                          >
+                            <Tooltip texto={modulo} soloSiRecortado>
+                              <span className="rolf-modulo-nombre">
+                                {modulo}
+                              </span>
+                            </Tooltip>
+
+                            <div
+                              className="rolf-chips"
+                              role="group"
+                              aria-label={`Permisos de ${modulo}`}
+                            >
+                              {disponibles.map((privilegio) => {
+                                const activo =
+                                  privilegiosModulo.includes(privilegio);
+
+                                return (
+                                  <Tooltip key={`${modulo}-${privilegio}`} texto={formularioEsAdministrador ? NOTA_ADMIN_ACCESO_TOTAL : undefined}>
+                                    <button
+                                      type="button"
+                                      className={`rolf-chip${activo ? " rolf-chip--activo" : ""}`}
+                                      aria-pressed={activo}
+                                      aria-label={`${privilegio} en ${modulo}`}
+                                      disabled={formularioEsAdministrador}
+                                      onClick={() =>
+                                        manejarPrivilegio(modulo, privilegio)
+                                      }
+                                    >
+                                      {activo && (
+                                        <Check size={12} strokeWidth={3} aria-hidden="true" />
+                                      )}
+                                      {privilegio}
+                                    </button>
+                                  </Tooltip>
+                                );
+                              })}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    ))}
+                    </div>
+                  </div>
+
+                </section>
 
               </div>
 
-              <div className="rol-modal-footer am-footer">
+              <div className="am-footer modal-pie">
 
                 <button
                   type="button"
-                  className="rol-cancel-button am-btn-ghost"
+                  className="am-btn-ghost"
                   onClick={cerrarModal}
                 >
                   Cancelar
@@ -1329,7 +1362,7 @@ export default function Roles({ user }) {
 
                 <button
                   type="submit"
-                  className="rol-create-button am-btn-gold"
+                  className="am-btn-gold"
                 >
                   {modal === "crear"
                     ? "Crear rol"
@@ -1377,13 +1410,14 @@ export default function Roles({ user }) {
                   {formatearIdRol(modal.rol.id)}
                 </span>
                 {esAdmin && (
-                  <span
-                    className="detalle-modal-chip dorado rol-acceso-total"
-                    title={NOTA_ADMIN_ACCESO_TOTAL}
-                  >
-                    <KeyRound size={13} aria-hidden="true" />
-                    Acceso total
-                  </span>
+                  <Tooltip texto={NOTA_ADMIN_ACCESO_TOTAL}>
+                    <span
+                      className="detalle-modal-chip dorado rol-acceso-total"
+                    >
+                      <KeyRound size={13} aria-hidden="true" />
+                      Acceso total
+                    </span>
+                  </Tooltip>
                 )}
               </div>
             </div>
@@ -1422,14 +1456,14 @@ export default function Roles({ user }) {
                       </span>
                     </th>
                     {columnas.map((privilegio) => (
-                      <th
-                        key={privilegio}
-                        scope="col"
-                        className="rol-matriz-accion"
-                        title={privilegio}
-                      >
-                        {String(privilegio).toUpperCase()}
-                      </th>
+                      <Tooltip key={privilegio} texto={privilegio}>
+                        <th
+                          scope="col"
+                          className="rol-matriz-accion"
+                        >
+                          {String(privilegio).toUpperCase()}
+                        </th>
+                      </Tooltip>
                     ))}
                   </tr>
                 </thead>
@@ -1463,12 +1497,13 @@ export default function Roles({ user }) {
                                 aria-label={`${privilegio}: no asignado`}
                               />
                             ) : (
-                              <span
-                                className="priv-check na"
-                                title="Esta acción no existe para el módulo"
-                              >
-                                —
-                              </span>
+                              <Tooltip texto="Esta acción no existe para el módulo">
+                                <span
+                                  className="priv-check na"
+                                >
+                                  —
+                                </span>
+                              </Tooltip>
                             )}
                           </td>
                         ))}

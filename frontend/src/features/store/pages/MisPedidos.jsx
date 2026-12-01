@@ -36,10 +36,13 @@ import {
 import { useCatalogo } from "../../../shared/hooks/useCatalogo";
 import { buscarVariantePorId, tallaVisible } from "../../../shared/utils/catalogo";
 import "./MisPedidos.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
-// Estados del backend -> estados visuales del cliente.
+// Estados del backend -> estados visuales del cliente. "Registrado" se
+// muestra tal cual (igual que en el panel) hasta que la tienda lo pase a
+// "En preparación", que el cliente ve como "En proceso".
 const MAPA_ESTADO = {
-  Registrado: "En proceso",
+  Registrado: "Registrado",
   "En preparación": "En proceso",
   Despachado: "En camino",
   Entregado: "Entregado",
@@ -48,7 +51,10 @@ const MAPA_ESTADO = {
 
 // Los mensajes son textos informativos del frontend (la base no los guarda);
 // no se muestran fechas estimadas porque el backend no las persiste.
+// Estado sin mensaje propio -> no se muestra ninguno.
 const MENSAJES_ESTADO = {
+  Registrado:
+    "Recibimos tu pedido. Lo revisaremos y pronto empezaremos a prepararlo.",
   "En proceso": "Tu pedido está siendo preparado",
   "En camino": "Tu pedido está en camino",
   Entregado: "Tu pedido fue entregado",
@@ -63,7 +69,8 @@ const IMAGEN_FALLBACK =
 
 // Convierte un pedido del backend al modelo que usa esta pantalla.
 const mapearPedido = (pedido, catalogo) => {
-  const estado = MAPA_ESTADO[pedido.estado] || "En proceso";
+  // Estado desconocido: se muestra el valor real, nunca uno inventado.
+  const estado = MAPA_ESTADO[pedido.estado] || pedido.estado || "Registrado";
 
   const productos = (pedido.items || []).map((item) => {
     const variante = buscarVariantePorId(catalogo, item.id_variante);
@@ -166,6 +173,7 @@ const formatearFechaHora = (valor) => {
 };
 
 const ESTADOS = [
+  { valor: "Registrado", icono: <FileText size={13} /> },
   { valor: "En proceso", icono: <Clock size={13} /> },
   { valor: "En camino", icono: <Truck size={13} /> },
   { valor: "Entregado", icono: <CheckCircle2 size={13} /> },
@@ -174,6 +182,7 @@ const ESTADOS = [
 
 const TABS = [
   { id: "todos", etiqueta: "Todos" },
+  { id: "Registrado", etiqueta: "Registrados" },
   { id: "En proceso", etiqueta: "En proceso" },
   { id: "En camino", etiqueta: "En camino" },
   { id: "Entregado", etiqueta: "Entregados" },
@@ -190,6 +199,7 @@ const PASOS_PROCESO = [
 ];
 
 const INDICE_ESTADO = {
+  Registrado: 0,
   "En proceso": 1,
   "En camino": 2,
   "Entregado": 3
@@ -775,32 +785,45 @@ export default function MisPedidos({
                     </span>
                   </div>
 
-                  <div className="mp-thumbs">
-                    {productosVisibles.map((producto, i) => (
-                      <img
-                        key={i}
-                        className="mp-thumb"
-                        src={producto.imagen}
-                        alt={producto.nombre}
-                      />
-                    ))}
-                    {productosExtra > 0 && (
-                      <span className="mp-thumb-more">+{productosExtra}</span>
-                    )}
-                  </div>
-
-                  <span className={`mp-estado ${slug}`}>
-                    {icono} {pedido.estado}
-                  </span>
-
-                  {pedido.estadoPago !== "No aplica" && (
-                    <div className="mp-payment-status">
-                      <span>Pago:</span>
-                      <span className={`mp-pago-estado ${claseEstadoPago(pedido.estadoPago)}`}>
-                        {pedido.estadoPago}
-                      </span>
+                  {/* Miniaturas a la izquierda; estado del pedido y del
+                      pago en una columna a su derecha. */}
+                  <div className="mp-card-resumen">
+                    <div className="mp-thumbs">
+                      {productosVisibles.map((producto, i) => (
+                        <img
+                          key={i}
+                          className="mp-thumb"
+                          src={producto.imagen}
+                          alt={producto.nombre}
+                        />
+                      ))}
+                      {productosExtra > 0 && (
+                        <Tooltip texto={`${productosExtra} producto${productosExtra === 1 ? "" : "s"} más`}>
+                          <span
+                            className="mp-thumb-more"
+                            aria-label={`${productosExtra} producto${productosExtra === 1 ? "" : "s"} más`}
+                          >
+                            +{productosExtra}
+                          </span>
+                        </Tooltip>
+                      )}
                     </div>
-                  )}
+
+                    <div className="mp-card-estados">
+                      <span className={`mp-estado ${slug}`}>
+                        {icono} {pedido.estado}
+                      </span>
+
+                      {pedido.estadoPago !== "No aplica" && (
+                        <div className="mp-payment-status">
+                          <span>Pago:</span>
+                          <span className={`mp-pago-estado ${claseEstadoPago(pedido.estadoPago)}`}>
+                            {pedido.estadoPago}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
                   {pedido.estadoBackend && (
                     <BloqueComprobantes
@@ -812,7 +835,9 @@ export default function MisPedidos({
                     />
                   )}
 
-                  <p className="mp-msg">{pedido.mensajeEstado}</p>
+                  {pedido.mensajeEstado && (
+                    <p className="mp-msg">{pedido.mensajeEstado}</p>
+                  )}
                   {muestraEstimado && (
                     <p className="mp-estimado">{pedido.estimadoEntrega}</p>
                   )}
@@ -884,9 +909,11 @@ export default function MisPedidos({
           >
             <div className="mp-modal-header">
               <h3 className="mp-modal-title">Pedido #{modalPedido.id}</h3>
-              <button className="mp-modal-close" onClick={cerrarModal}>
-                <X size={18} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button className="mp-modal-close" onClick={cerrarModal}>
+                  <X size={18} />
+                </button>
+              </Tooltip>
             </div>
 
             <p className="mp-modal-sub">

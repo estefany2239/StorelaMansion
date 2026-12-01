@@ -3,6 +3,7 @@ import { Heart } from "lucide-react";
 import { useFavoritos } from "../../hooks/useFavoritos";
 import { useNotify } from "../notifications/useNotify.js";
 import "./BotonFavorito.css";
+import Tooltip from "../tooltip/Tooltip";
 
 // Botón de corazón reutilizable. Se muestra solo a visitantes (para
 // invitarlos a iniciar sesión) y a clientes con sesión; los
@@ -42,20 +43,21 @@ export default function BotonFavorito({
   };
 
   return (
-    <button
-      type="button"
-      className={`
-        btn-favorito
-        btn-favorito--${variante}
-        ${activo ? "isActive" : ""}
-        ${className ? " " + className : ""}
-      `}
-      aria-pressed={activo}
-      aria-label={nombre ? `${etiqueta}: ${nombre}` : etiqueta}
-      title={etiqueta}
-      onClick={manejarClick}
-    >
-      <Heart size={16} fill={activo ? "var(--gold)" : "none"} />
-    </button>
+    <Tooltip texto={etiqueta}>
+      <button
+        type="button"
+        className={`
+          btn-favorito
+          btn-favorito--${variante}
+          ${activo ? "isActive" : ""}
+          ${className ? " " + className : ""}
+        `}
+        aria-pressed={activo}
+        aria-label={nombre ? `${etiqueta}: ${nombre}` : etiqueta}
+        onClick={manejarClick}
+      >
+        <Heart size={16} fill={activo ? "var(--gold)" : "none"} />
+      </button>
+    </Tooltip>
   );
 }

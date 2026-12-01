@@ -1,39 +1,33 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Clock,
+  ArrowLeft,
+  CheckCircle,
   ChevronDown,
   ChevronUp,
-  User,
-  CalendarDays,
-  Wallet,
-  Scale,
-  Layers,
-  Hash,
-  Truck,
-  MapPin,
+  Plus,
   UserRound,
-  BadgeCheck,
-  CreditCard,
-  Landmark,
-  Phone,
-  FileText,
-  IdCard,
-  Mail,
-  Map as MapIcon,
-  Building,
-  Home,
-  ClipboardList
+  X
 } from "lucide-react";
 
 import HistorialAbonos from "../abonos/HistorialAbonos";
-import DetalleModal, {
+import {
   DetalleColor,
-  DetalleDato,
   DetalleEstado,
   DetalleMiniatura,
-  DetalleSeccion
+  tonoEstado
 } from "../shared/DetalleModal";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
+import "./DetallePedido.css";
 
+/* =========================================================
+   DETALLE DEL PEDIDO — VISTA DE PANTALLA COMPLETA
+   Overlay fijo sobre la lista de Pedidos (la lista conserva
+   filtros, página y búsqueda al volver). Solo presentación:
+   todos los datos, acciones y reglas llegan por props desde
+   Pedidos.jsx, igual que en el modal anterior.
+   Escritorio ≥1280px: resumen arriba + 3 columnas (datos,
+   productos, pagos) con scroll interno por columna.
+   ========================================================= */
 
 // Envío guardado en el pedido (pedido.costo_envio / costo_envio_pendiente).
 // Pedidos históricos sin costo registrado se muestran con "—".
@@ -48,40 +42,44 @@ function textoEnvioPedido(pedido, formatearPrecio) {
   return Number(pedido.costoEnvio) === 0 ? "Gratis" : formatearPrecio(pedido.costoEnvio);
 }
 
-// Tabla de productos (del pedido o de una venta adicional).
+// Chip de estado con el mismo tono que usa el resto del panel.
+function ChipEstado({ estado }) {
+  const tono = tonoEstado(estado) || "neutro";
+  return <span className={`pdv-chip pdv-chip--${tono}`}>{estado || "—"}</span>;
+}
+
+// Tabla compacta de productos (del pedido o de una venta adicional).
 function TablaProductos({ productos, formatearPrecio }) {
   return (
-    <div className="detalle-modal-tabla-wrap">
-      <table className="detalle-modal-tabla">
+    <div className="pdv-tabla-wrap">
+      <table className="pdv-tabla">
         <thead>
           <tr>
-            <th>PRODUCTO</th>
-            <th>COLOR</th>
-            <th>TALLA</th>
-            <th className="num">CANTIDAD</th>
-            <th className="num">PRECIO UNITARIO</th>
-            <th className="num">SUBTOTAL</th>
+            <th>Producto</th>
+            <th>Color</th>
+            <th>Talla</th>
+            <th className="num">Cant.</th>
+            <th className="num">Precio unit.</th>
+            <th className="num">Subtotal</th>
           </tr>
         </thead>
         <tbody>
           {productos.map((producto, index) => (
             <tr key={index}>
               <td>
-                <span className="detalle-modal-producto">
-                  <DetalleMiniatura alt={producto.nombre} />
-                  <span className="detalle-modal-producto-nombre">
-                    {producto.nombre}
-                  </span>
+                <span className="pdv-producto">
+                  <DetalleMiniatura src={producto.imagen} alt={producto.nombre} />
+                  <Tooltip texto={producto.nombre} soloSiRecortado>
+                    <span className="pdv-producto-nombre">{producto.nombre}</span>
+                  </Tooltip>
                 </span>
               </td>
               <td><DetalleColor nombre={producto.color} /></td>
               <td>{producto.talla || "—"}</td>
               <td className="num">{producto.cantidad}</td>
               <td className="num">{formatearPrecio(producto.precio)}</td>
-              <td className="num">
-                {formatearPrecio(
-                  Number(producto.precio) * Number(producto.cantidad)
-                )}
+              <td className="num pdv-fuerte">
+                {formatearPrecio(Number(producto.precio) * Number(producto.cantidad))}
               </td>
             </tr>
           ))}
@@ -91,26 +89,62 @@ function TablaProductos({ productos, formatearPrecio }) {
   );
 }
 
+// Par etiqueta / valor de la lista compacta.
+function Dato({ etiqueta, children }) {
+  return (
+    <div className="pdv-dato">
+      <dt>{etiqueta}</dt>
+      <dd>{children || "—"}</dd>
+    </div>
+  );
+}
+
+// Bloque de una venta adicional (colapsable).
+function VentaAdicional({ venta, formatearPrecio, abiertaInicial }) {
+  const [abierta, setAbierta] = useState(abiertaInicial);
+  const pagada = venta.estadoPago === "Pagada";
+  const anulada = venta.estado === "Anulada";
+  const estado = anulada ? "Anulada" : pagada ? "Pagada" : "Pendiente";
+  return (
+    <div className="pdv-venta">
+      <button
+        type="button"
+        className="pdv-venta-cabecera"
+        onClick={() => setAbierta((actual) => !actual)}
+        aria-expanded={abierta}
+      >
+        <span className="pdv-venta-tag">Agregado · {venta.codigo}</span>
+        <ChipEstado estado={estado} />
+        <span className="pdv-venta-total">{formatearPrecio(venta.total)}</span>
+        {abierta ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+      </button>
+      {venta.tieneComprobantePendiente && !pagada && !anulada && (
+        <div className="pdv-aviso">Comprobante pendiente de revisión</div>
+      )}
+      {abierta && (
+        <TablaProductos productos={venta.productos || []} formatearPrecio={formatearPrecio} />
+      )}
+    </div>
+  );
+}
 
 export default function DetallePedido({
   pedidoSeleccionado,
   pagosDetalle,
   correccionDetalle = null,
-  tienePermiso,
-  user,
   puedeCambiarEstado,
   cerrarDetalle,
   setPedidoPagoAccion,
   cargandoPagos,
   errorPagos,
-  mostrarFormularioAbono,
-  setMostrarFormularioAbono,
-  montoMinimoAbono,
-  formularioAbono,
-  setFormularioAbono,
-  erroresAbono,
-  enviandoAbono,
-  enviarAbonoDetalle,
+  puedeRegistrarAbono = false,
+  motivoSinAbono = "",
+  onRegistrarAbono,
+  formularioAbonoAbierto = false,
+  onCerrarFormularioAbono,
+  formularioAbono = null,
+  enviandoAbono = false,
+  bloquearEscape = false,
   formatearPrecio,
   formatearFecha,
   etiquetaEstadoPago,
@@ -118,417 +152,350 @@ export default function DetallePedido({
   pedidoCerrado = false,
   textoPedidoCerrado = "Pedido cerrado",
 }) {
+  const pedido = pedidoSeleccionado;
+  const tituloRef = useRef(null);
 
-  const [verMas, setVerMas] = useState(false);
+  // Foco inicial en el encabezado (lectores de pantalla y teclado).
+  useEffect(() => {
+    tituloRef.current?.focus();
+  }, []);
 
-  const puedeRegistrarAbono =
-    tienePermiso(user, "Abonos", "Crear") &&
-    pedidoSeleccionado.saldo > 0 &&
-    pedidoSeleccionado.estado !== "Cancelado";
+  // Escape: cierra primero el sub-modal de abono; si no, vuelve a la lista.
+  // Se ignora mientras hay otro modal encima (abonos, confirmar pago).
+  useEffect(() => {
+    const alPresionar = (evento) => {
+      if (evento.key !== "Escape" || bloquearEscape) return;
+      if (formularioAbonoAbierto) {
+        onCerrarFormularioAbono?.();
+        return;
+      }
+      cerrarDetalle();
+    };
+    window.addEventListener("keydown", alPresionar);
+    return () => window.removeEventListener("keydown", alPresionar);
+  }, [bloquearEscape, formularioAbonoAbierto, onCerrarFormularioAbono, cerrarDetalle]);
 
-  const hayDestinatario =
-    pedidoSeleccionado.nombreDestinatario ||
-    pedidoSeleccionado.telefonoDestinatario;
+  const total = Number(pedido.total) || 0;
+  const abonado = Number(pedido.totalPagado) || 0;
+  const saldo = Number(pedido.saldo) || 0;
+  const porcentaje = total > 0
+    ? Math.min(100, Math.max(0, Math.round((abonado / total) * 100)))
+    : 0;
+
+  const ventas = pedido.ventasAdicionales || [];
+  const totalVentas = ventas
+    .filter((venta) => venta.estado !== "Anulada")
+    .reduce((suma, venta) => suma + (Number(venta.total) || 0), 0);
+
+  const hayDestinatario = pedido.nombreDestinatario || pedido.telefonoDestinatario;
+  const modalidad = pedido.modalidad === "Pago anticipado" ? "Transferencia" : pedido.modalidad;
+  const requiereVerificacion =
+    pedido.estadoPago === "Pendiente de verificación" ||
+    pedido.estadoPago === "Pago rechazado";
+
+  const botonRegistrar = (clase) =>
+    puedeRegistrarAbono && (
+      <Tooltip texto={motivoSinAbono || "Registrar abono"}>
+        <button
+          type="button"
+          className={clase}
+          onClick={onRegistrarAbono}
+          disabled={Boolean(motivoSinAbono) || formularioAbonoAbierto}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Registrar abono
+        </button>
+      </Tooltip>
+    );
 
   return (
-    <DetalleModal
-      titulo="Detalle del Pedido"
-      onCerrar={cerrarDetalle}
-      ancho="lg"
-      // Conserva los estilos de las piezas interactivas (verificación de
-      // pago, ventas adicionales, historial y formulario de abono).
-      className="pedido-modal--detalle"
-      cierreRapido={false}
-      pie={
-        <>
-          <DetalleEstado estado={pedidoSeleccionado.estado} />
-          {puedeRegistrarAbono && (
-            <button
-              type="button"
-              className="detalle-registrar-abono-button"
-              onClick={() => setMostrarFormularioAbono(true)}
-              disabled={mostrarFormularioAbono}
-            >
-              Registrar Abono
-            </button>
-          )}
-        </>
-      }
+    <div
+      className="pedido-detalle-vista"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pedido-detalle-titulo"
     >
-      {/* Resumen */}
-      <div className="detalle-modal-top sin-foto">
-        <div className="detalle-modal-avatar" aria-hidden="true">
-          <ClipboardList size={30} />
-        </div>
-        <div className="detalle-modal-resumen">
-          <h4 className="detalle-modal-nombre">Pedido {pedidoSeleccionado.id}</h4>
-          <div className="detalle-modal-chips">
-            <span className="detalle-estado-badge">
-              <Clock size={14} />
-              {pedidoSeleccionado.estado}
-            </span>
-          </div>
-        </div>
-      </div>
+      {/* ================= ENCABEZADO ================= */}
+      <header className="pdv-encabezado">
+        <button type="button" className="pdv-volver" onClick={cerrarDetalle}>
+          <ArrowLeft size={18} aria-hidden="true" />
+          Volver a pedidos
+        </button>
 
-      <div className="detalle-modal-grid tres">
-        <DetalleDato icono={User} etiqueta="Cliente">
-          {pedidoSeleccionado.cliente}
-          {pedidoSeleccionado.idCliente && (
-            <small className="detalle-modal-sub">{pedidoSeleccionado.idCliente}</small>
-          )}
-        </DetalleDato>
-        <DetalleDato icono={CalendarDays} etiqueta="Fecha">
-          {formatearFecha(pedidoSeleccionado.fecha)}
-        </DetalleDato>
-        <DetalleDato icono={Layers} etiqueta="Modalidad">
-          {/* Etiqueta igual al checkout; el valor guardado no cambia. */}
-          {pedidoSeleccionado.modalidad === "Pago anticipado"
-            ? "Transferencia"
-            : pedidoSeleccionado.modalidad}
-        </DetalleDato>
-      </div>
-
-      <div className="detalle-modal-grid">
-        <DetalleDato icono={Wallet} etiqueta="Valor total" grande destacada>
-          {formatearPrecio(pedidoSeleccionado.total)}
-        </DetalleDato>
-        <DetalleDato icono={Scale} etiqueta="Saldo pendiente" grande destacada>
-          {formatearPrecio(pedidoSeleccionado.saldo)}
-        </DetalleDato>
-      </div>
-
-      {/* Datos del pedido */}
-      <DetalleSeccion
-        titulo="Datos del pedido"
-        acciones={
-          <button
-            type="button"
-            className="detalle-ver-mas"
-            onClick={() => setVerMas((v) => !v)}
-          >
-            {verMas ? "Ocultar datos" : "Ver más datos"}
-            {verMas ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-        }
-      >
-        <div className="detalle-modal-grid">
-          <DetalleDato icono={Hash} etiqueta="ID Pedido">
-            {pedidoSeleccionado.id}
-          </DetalleDato>
-          <DetalleDato icono={BadgeCheck} etiqueta="Estado">
-            <span className="detalle-estado-badge">
-              <Clock size={14} />
-              {pedidoSeleccionado.estado}
-            </span>
-          </DetalleDato>
-          <DetalleDato icono={Truck} etiqueta="Método de envío">
-            {pedidoSeleccionado.metodoEnvio || "—"}
-          </DetalleDato>
-          <DetalleDato icono={Wallet} etiqueta="Envío">
-            {textoEnvioPedido(pedidoSeleccionado, formatearPrecio)}
-          </DetalleDato>
-          <DetalleDato icono={CreditCard} etiqueta="Método de pago">
-            {pedidoSeleccionado.metodoPago || "—"}
-          </DetalleDato>
-          <DetalleDato icono={MapPin} etiqueta="Dirección de entrega">
-            {pedidoSeleccionado.direccion || "—"}
-          </DetalleDato>
-          {pedidoSeleccionado.banco && (
-            <DetalleDato icono={Landmark} etiqueta="Banco">
-              {pedidoSeleccionado.banco}
-            </DetalleDato>
-          )}
-          {hayDestinatario && (
-            <DetalleDato icono={UserRound} etiqueta="Destinatario">
-              {pedidoSeleccionado.nombreDestinatario || "—"}
-            </DetalleDato>
-          )}
-          {hayDestinatario && pedidoSeleccionado.telefonoDestinatario && (
-            <DetalleDato icono={Phone} etiqueta="Teléfono destinatario">
-              {pedidoSeleccionado.telefonoDestinatario}
-            </DetalleDato>
-          )}
+        <div className="pdv-titulo">
+          <h2 id="pedido-detalle-titulo" ref={tituloRef} tabIndex={-1}>
+            Pedido {pedido.id}
+          </h2>
+          <ChipEstado estado={pedido.estado} />
         </div>
 
-        {verMas && (
-          <div className="detalle-modal-grid">
-            <DetalleDato icono={FileText} etiqueta="Tipo documento">
-              {pedidoSeleccionado.tipoDocumento || "—"}
-            </DetalleDato>
-            <DetalleDato icono={IdCard} etiqueta="Documento">
-              {pedidoSeleccionado.documento || "—"}
-            </DetalleDato>
-            <DetalleDato icono={Phone} etiqueta="Teléfono">
-              {pedidoSeleccionado.telefono || "—"}
-            </DetalleDato>
-            <DetalleDato icono={Mail} etiqueta="Correo">
-              {pedidoSeleccionado.clienteCorreo || "—"}
-            </DetalleDato>
-            <DetalleDato icono={MapIcon} etiqueta="Departamento">
-              {pedidoSeleccionado.departamento || "—"}
-            </DetalleDato>
-            <DetalleDato icono={Building} etiqueta="Ciudad o municipio">
-              {pedidoSeleccionado.municipio || "—"}
-            </DetalleDato>
-            <DetalleDato icono={Home} etiqueta="Barrio">
-              {pedidoSeleccionado.barrio || "—"}
-            </DetalleDato>
-          </div>
-        )}
-      </DetalleSeccion>
-
-      {/* Productos */}
-      <DetalleSeccion titulo="Productos">
-        {pedidoSeleccionado.productos.length > 0 && (
-          <TablaProductos
-            productos={pedidoSeleccionado.productos}
-            formatearPrecio={formatearPrecio}
+        <div className="pdv-acciones">
+          <DetalleEstado
+            estado={pedido.estadoPagoEtiqueta || etiquetaEstadoPago(pedido.estadoPago)}
+            etiqueta="Pago"
           />
-        )}
-      </DetalleSeccion>
+          {botonRegistrar("am-btn-gold pdv-btn-registrar")}
+        </div>
+      </header>
 
-      {/* Ventas adicionales enlazadas (productos agregados después).
-          Solo informativo: no cambia total, abonado ni saldo del pedido. */}
-      {(pedidoSeleccionado.ventasAdicionales || []).length > 0 && (
-        <DetalleSeccion titulo="Ventas adicionales">
-          <div className="detalle-ventas-adicionales">
-            {(pedidoSeleccionado.ventasAdicionales || []).map((venta) => {
-              const pagada = venta.estadoPago === "Pagada";
-              const anulada = venta.estado === "Anulada";
-              return (
-                <div className="detalle-venta-adicional" key={venta.idVenta}>
-                  <div className="detalle-venta-adicional-head">
-                    <span className="detalle-venta-adicional-tag">
-                      Agregado · {venta.codigo}
-                    </span>
-                    <span className="detalle-venta-adicional-valor">
-                      {formatearPrecio(venta.total)}
-                      <span
-                        className={`detalle-venta-adicional-estado ${
-                          anulada ? "anulada" : pagada ? "pagada" : "pendiente"
-                        }`}
-                      >
-                        {anulada ? "Anulada" : pagada ? "Pagada" : "Pendiente"}
-                      </span>
-                    </span>
-                  </div>
-                  {venta.tieneComprobantePendiente && !pagada && !anulada && (
-                    <div className="detalle-venta-adicional-aviso">
-                      Comprobante pendiente de revisión
-                    </div>
-                  )}
-                  <TablaProductos
-                    productos={venta.productos || []}
-                    formatearPrecio={formatearPrecio}
-                  />
-                </div>
-              );
-            })}
-
-            <div className="detalle-ventas-adicionales-totales">
-              <div>
-                <span>Ventas adicionales</span>
-                <strong>
-                  {formatearPrecio(
-                    (pedidoSeleccionado.ventasAdicionales || [])
-                      .filter((venta) => venta.estado !== "Anulada")
-                      .reduce((suma, venta) => suma + (Number(venta.total) || 0), 0)
-                  )}
-                </strong>
-              </div>
-              <div>
-                <span>Total general</span>
-                <strong>{formatearPrecio(pedidoSeleccionado.totalGeneral ?? pedidoSeleccionado.total)}</strong>
-              </div>
+      <div className="pdv-cuerpo">
+        {/* ================= RESUMEN (KPIs) ================= */}
+        <div className="pdv-kpis" role="region" aria-label="Resumen de pagos">
+          <div className="pdv-kpi">
+            <span>Valor total</span>
+            <strong>{formatearPrecio(total)}</strong>
+          </div>
+          <div className="pdv-kpi">
+            <span>Total abonado</span>
+            <strong>{formatearPrecio(abonado)}</strong>
+          </div>
+          <div className="pdv-kpi">
+            <span>Saldo pendiente</span>
+            {saldo > 0 ? (
+              <strong className="pdv-saldo">{formatearPrecio(saldo)}</strong>
+            ) : (
+              <strong className="pdv-saldo pagado">
+                <CheckCircle size={18} aria-hidden="true" />
+                Pagado
+              </strong>
+            )}
+          </div>
+          <div className="pdv-kpi pdv-kpi--progreso">
+            <span>{porcentaje}% abonado</span>
+            <div
+              className="pdv-progreso"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={porcentaje}
+              aria-label="Porcentaje abonado"
+            >
+              <span style={{ width: `${porcentaje}%` }} />
             </div>
           </div>
-        </DetalleSeccion>
-      )}
-
-      {/* Historial de abonos */}
-      <DetalleSeccion titulo="Historial de abonos">
-        <div className="detalle-historial-wrap">
-          {cargandoPagos ? (
-            <div className="detalle-modal-vacio">Cargando pagos...</div>
-          ) : errorPagos ? (
-            <div className="detalle-modal-error">{errorPagos}</div>
-          ) : (
-            <div className="detalle-historial">
-              <HistorialAbonos
-                abonos={pagosDetalle}
-                correccion={correccionDetalle}
-              />
-            </div>
-          )}
         </div>
-      </DetalleSeccion>
 
-      {/* Verificación del pago */}
-      {(pedidoSeleccionado.estadoPago === "Pendiente de verificación" ||
-        pedidoSeleccionado.estadoPago === "Pago rechazado") && (
-        <div className="detalle-payment-verification">
-          <p className="detalle-payment-amount">
-            Estado del pago: <strong>{etiquetaEstadoPago(pedidoSeleccionado.estadoPago)}</strong>
-          </p>
-          <p className="detalle-payment-amount">
-            Monto a registrar:{" "}
-            <strong>
-              {formatearPrecio(montoPagoEsperado(pedidoSeleccionado))}
-            </strong>
-          </p>
-          {puedeCambiarEstado && (
-            <div className="detalle-payment-actions">
-              <button
-                type="button"
-                className={
-                  "detalle-payment-confirm" +
-                  (pedidoCerrado ? " pedido-accion-cerrada" : "")
-                }
-                aria-disabled={pedidoCerrado || undefined}
-                title={pedidoCerrado ? textoPedidoCerrado : undefined}
-                onClick={() => {
-                  if (pedidoCerrado) return;
-                  setPedidoPagoAccion({
-                    pedido: pedidoSeleccionado,
-                    accion: "confirmar",
-                  });
-                }}
-              >
-                Confirmar pago recibido
-              </button>
-              {pedidoSeleccionado.estadoPago ===
-                "Pendiente de verificación" && (
-                <button
-                  type="button"
-                  className={
-                    "detalle-payment-reject" +
-                    (pedidoCerrado ? " pedido-accion-cerrada" : "")
-                  }
-                  aria-disabled={pedidoCerrado || undefined}
-                  title={pedidoCerrado ? textoPedidoCerrado : undefined}
-                  onClick={() => {
-                    if (pedidoCerrado) return;
-                    setPedidoPagoAccion({
-                      pedido: pedidoSeleccionado,
-                      accion: "rechazar",
-                    });
-                  }}
-                >
-                  Rechazar pago
-                </button>
+        <div className="pdv-columnas">
+          {/* izquierda + central: en 2 columnas se apilan en la primera */}
+          <div className="pdv-principal">
+            {/* ================= IZQUIERDA ================= */}
+            <div className="pdv-col pdv-col--izq">
+              {pedido.estado === "Entregado" && (
+                <div className="pdv-aviso pdv-aviso--info">
+                  Este pedido se encuentra entregado. No puede ser modificado.
+                </div>
               )}
-            </div>
-          )}
-        </div>
-      )}
 
-      {pedidoSeleccionado.estado === "Entregado" && (
-        <div className="pedido-delivered-info">
-          Este pedido se encuentra entregado. No puede ser modificado.
-        </div>
-      )}
-
-      {/* Registrar abono (formulario) */}
-      {puedeRegistrarAbono && mostrarFormularioAbono && (
-        <div className="detalle-section">
-          <div className="pedido-abono-form">
-            <div className="pedido-form-row">
-              <div className="pedido-form-group">
-                <label>MONTO</label>
-                <input
-                  type="number"
-                  min={montoMinimoAbono}
-                  max={pedidoSeleccionado.saldo}
-                  value={formularioAbono.monto}
-                  onChange={(e) =>
-                    setFormularioAbono((actual) => ({
-                      ...actual,
-                      monto: e.target.value,
-                    }))
-                  }
-                  placeholder={`Mínimo ${formatearPrecio(
-                    montoMinimoAbono
-                  )} · Saldo ${formatearPrecio(
-                    pedidoSeleccionado.saldo
-                  )}`}
-                />
-                {erroresAbono.monto && (
-                  <span className="pedido-comprobante-error">
-                    {erroresAbono.monto}
+              <div className="pdv-panel">
+                <h3 className="pdv-panel-titulo">Cliente</h3>
+                <div className="pdv-cliente">
+                  <span className="pdv-cliente-avatar" aria-hidden="true">
+                    <UserRound size={20} />
                   </span>
+                  <div>
+                    <strong>{pedido.cliente || "—"}</strong>
+                    {pedido.idCliente && <small>{pedido.idCliente}</small>}
+                  </div>
+                </div>
+                <dl className="pdv-datos">
+                  <Dato etiqueta="Fecha">{formatearFecha(pedido.fecha)}</Dato>
+                  <Dato etiqueta="Modalidad">{modalidad}</Dato>
+                  <Dato etiqueta="Teléfono">{pedido.telefono}</Dato>
+                  <Dato etiqueta="Correo">{pedido.clienteCorreo}</Dato>
+                  <Dato etiqueta="Tipo documento">{pedido.tipoDocumento}</Dato>
+                  <Dato etiqueta="Documento">{pedido.documento}</Dato>
+                </dl>
+              </div>
+
+              <div className="pdv-panel">
+                <h3 className="pdv-panel-titulo">Datos del pedido</h3>
+                <dl className="pdv-datos">
+                  <Dato etiqueta="Código">{pedido.id}</Dato>
+                  <Dato etiqueta="Estado">{pedido.estado}</Dato>
+                  <Dato etiqueta="Método de envío">{pedido.metodoEnvio}</Dato>
+                  <Dato etiqueta="Envío">{textoEnvioPedido(pedido, formatearPrecio)}</Dato>
+                  <Dato etiqueta="Método de pago">{pedido.metodoPago}</Dato>
+                  {pedido.banco && <Dato etiqueta="Banco">{pedido.banco}</Dato>}
+                  <Dato etiqueta="Dirección de entrega">{pedido.direccion}</Dato>
+                  <Dato etiqueta="Departamento">{pedido.departamento}</Dato>
+                  <Dato etiqueta="Ciudad o municipio">{pedido.municipio}</Dato>
+                  <Dato etiqueta="Barrio">{pedido.barrio}</Dato>
+                  {hayDestinatario && (
+                    <Dato etiqueta="Destinatario">{pedido.nombreDestinatario}</Dato>
+                  )}
+                  {hayDestinatario && pedido.telefonoDestinatario && (
+                    <Dato etiqueta="Teléfono destinatario">{pedido.telefonoDestinatario}</Dato>
+                  )}
+                </dl>
+              </div>
+            </div>
+
+            {/* ================= CENTRAL ================= */}
+            <div className="pdv-col pdv-col--cen">
+              <div className="pdv-panel">
+                <h3 className="pdv-panel-titulo">
+                  Productos
+                  <span className="pdv-panel-contador">{pedido.productos.length}</span>
+                </h3>
+                {pedido.productos.length > 0 ? (
+                  <TablaProductos productos={pedido.productos} formatearPrecio={formatearPrecio} />
+                ) : (
+                  <p className="pdv-vacio">Sin productos.</p>
                 )}
               </div>
-              <div className="pedido-form-group">
-                <label>MEDIO</label>
-                <select
-                  value={formularioAbono.metodo}
-                  onChange={(e) =>
-                    setFormularioAbono((actual) => ({
-                      ...actual,
-                      metodo: e.target.value,
-                    }))
-                  }
+
+              {/* Ventas adicionales: solo informativo, no cambia total,
+                  abonado ni saldo del pedido. */}
+              {ventas.length > 0 && (
+                <div className="pdv-panel">
+                  <h3 className="pdv-panel-titulo">
+                    Ventas adicionales
+                    <span className="pdv-panel-contador">{ventas.length}</span>
+                  </h3>
+                  <div className="pdv-ventas">
+                    {ventas.map((venta, i) => (
+                      <VentaAdicional
+                        key={venta.idVenta}
+                        venta={venta}
+                        formatearPrecio={formatearPrecio}
+                        abiertaInicial={ventas.length <= 2 || i === 0}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pdv-totales" role="region" aria-label="Totales">
+                <div>
+                  <span>Valor del pedido</span>
+                  <strong>{formatearPrecio(total)}</strong>
+                </div>
+                <div>
+                  <span>Ventas adicionales</span>
+                  <strong>{formatearPrecio(totalVentas)}</strong>
+                </div>
+                <div>
+                  <span>Envío <small>(incluido)</small></span>
+                  <strong>{textoEnvioPedido(pedido, formatearPrecio)}</strong>
+                </div>
+                <div className="pdv-totales-general">
+                  <span>Total general</span>
+                  <strong>{formatearPrecio(pedido.totalGeneral ?? total)}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ================= DERECHA: PAGOS ================= */}
+          <div className="pdv-col pdv-col--der">
+            <div className="pdv-panel pdv-panel--pagos">
+              <h3 className="pdv-panel-titulo">
+                Pagos
+                {botonRegistrar("am-btn-outline pdv-btn-registrar pdv-btn-registrar--panel")}
+              </h3>
+
+              {/* Verificación del pago (misma lógica que el modal anterior) */}
+              {requiereVerificacion && (
+                <div className="pdv-verificacion">
+                  <p>
+                    Estado del pago: <strong>{etiquetaEstadoPago(pedido.estadoPago)}</strong>
+                  </p>
+                  <p>
+                    Monto a registrar: <strong>{formatearPrecio(montoPagoEsperado(pedido))}</strong>
+                  </p>
+                  {puedeCambiarEstado && (
+                    <div className="pdv-verificacion-acciones">
+                      <Tooltip texto={pedidoCerrado ? textoPedidoCerrado : undefined}>
+                        <button
+                          type="button"
+                          className={
+                            "detalle-payment-confirm" +
+                            (pedidoCerrado ? " pedido-accion-cerrada" : "")
+                          }
+                          aria-disabled={pedidoCerrado || undefined}
+                          onClick={() => {
+                            if (pedidoCerrado) return;
+                            setPedidoPagoAccion({ pedido, accion: "confirmar" });
+                          }}
+                        >
+                          Confirmar pago recibido
+                        </button>
+                      </Tooltip>
+                      {pedido.estadoPago === "Pendiente de verificación" && (
+                        <Tooltip texto={pedidoCerrado ? textoPedidoCerrado : undefined}>
+                          <button
+                            type="button"
+                            className={
+                              "detalle-payment-reject" +
+                              (pedidoCerrado ? " pedido-accion-cerrada" : "")
+                            }
+                            aria-disabled={pedidoCerrado || undefined}
+                            onClick={() => {
+                              if (pedidoCerrado) return;
+                              setPedidoPagoAccion({ pedido, accion: "rechazar" });
+                            }}
+                          >
+                            Rechazar pago
+                          </button>
+                        </Tooltip>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {cargandoPagos ? (
+                <p className="pdv-vacio">Cargando pagos...</p>
+              ) : errorPagos ? (
+                <p className="pdv-error">{errorPagos}</p>
+              ) : (
+                <HistorialAbonos
+                  abonos={pagosDetalle}
+                  correccion={correccionDetalle}
+                  variante="tarjetas"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= SUB-MODAL: REGISTRAR ABONO ================= */}
+      {formularioAbonoAbierto && formularioAbono && (
+        <div
+          className="am-overlay"
+          onClick={(evento) => {
+            if (evento.target === evento.currentTarget) onCerrarFormularioAbono?.();
+          }}
+        >
+          <div
+            className="am-modal am-modal--sm pdv-submodal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pdv-submodal-titulo"
+          >
+            <header className="am-header pdv-submodal-header">
+              <h3 id="pdv-submodal-titulo">Registrar abono · Pedido {pedido.id}</h3>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="am-close"
+                  onClick={onCerrarFormularioAbono}
+                  disabled={enviandoAbono}
                 >
-                  <option value="Efectivo">Efectivo</option>
-                  <option value="Transferencia">Transferencia</option>
-                  <option value="Nequi">Nequi</option>
-                  <option value="Bancolombia">Bancolombia</option>
-                  <option value="QR">QR</option>
-                </select>
-              </div>
-            </div>
-            <div className="pedido-form-row">
-              <div className="pedido-form-group">
-                <label>REFERENCIA</label>
-                <input
-                  type="text"
-                  value={formularioAbono.referencia}
-                  onChange={(e) =>
-                    setFormularioAbono((actual) => ({
-                      ...actual,
-                      referencia: e.target.value,
-                    }))
-                  }
-                  placeholder="Número de referencia"
-                />
-              </div>
-              <div className="pedido-form-group">
-                <label>OBSERVACIÓN</label>
-                <input
-                  type="text"
-                  value={formularioAbono.observacion}
-                  onChange={(e) =>
-                    setFormularioAbono((actual) => ({
-                      ...actual,
-                      observacion: e.target.value,
-                    }))
-                  }
-                  placeholder="Observación (opcional)"
-                />
-              </div>
-            </div>
-            <div className="pedido-abono-form-actions">
-              <button
-                type="button"
-                className="pedido-cancel-button"
-                onClick={() => setMostrarFormularioAbono(false)}
-                disabled={enviandoAbono}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="pedido-create-button"
-                onClick={enviarAbonoDetalle}
-                disabled={enviandoAbono}
-              >
-                {enviandoAbono ? "Guardando..." : "Guardar abono"}
-              </button>
+                  <X size={21} />
+                </button>
+              </Tooltip>
+            </header>
+            <div className="am-body">
+              <p className="pdv-submodal-saldo">
+                Saldo pendiente: <strong>{formatearPrecio(saldo)}</strong>
+              </p>
+              {formularioAbono}
             </div>
           </div>
         </div>
       )}
-    </DetalleModal>
+    </div>
   );
 }

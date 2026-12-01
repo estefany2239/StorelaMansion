@@ -28,6 +28,7 @@ import {
   obtenerAbonosPedido,
   registrarAbonoPedido
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const LIMITE_PAGINA = 20;
 
@@ -625,29 +626,31 @@ export default function Abonos({ user }) {
                     }}
                   />
 
-                  <button
-                    type="button"
-                    className="abonos-minimo-boton guardar"
-                    title="Guardar monto mínimo"
-                    onClick={guardarMinimo}
-                    disabled={guardandoMinimo}
-                  >
-                    {guardandoMinimo ? <Loader2 size={15} className="abonos-spinner" /> : <Check size={15} />}
-                    Guardar
-                  </button>
+                  <Tooltip texto="Guardar monto mínimo">
+                    <button
+                      type="button"
+                      className="abonos-minimo-boton guardar"
+                      onClick={guardarMinimo}
+                      disabled={guardandoMinimo}
+                    >
+                      {guardandoMinimo ? <Loader2 size={15} className="abonos-spinner" /> : <Check size={15} />}
+                      Guardar
+                    </button>
+                  </Tooltip>
 
-                  <button
-                    type="button"
-                    className="abonos-minimo-boton cancelar"
-                    title="Descartar cambios"
-                    onClick={() => {
-                      setEditandoMinimo(false);
-                      setTextoMinimo("");
-                      setErrorMinimo("");
-                    }}
-                  >
-                    <X size={15} />
-                  </button>
+                  <Tooltip texto="Descartar cambios">
+                    <button
+                      type="button"
+                      className="abonos-minimo-boton cancelar"
+                      onClick={() => {
+                        setEditandoMinimo(false);
+                        setTextoMinimo("");
+                        setErrorMinimo("");
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  </Tooltip>
                 </>
               ) : (
                 <>
@@ -657,18 +660,19 @@ export default function Abonos({ user }) {
 
                   <strong>{formatearPrecio(montoMinimo ?? 0)}</strong>
 
-                  <button
-                    type="button"
-                    className="abonos-minimo-boton editar"
-                    title="Ajustar monto mínimo"
-                    onClick={() => {
-                      setTextoMinimo(montoMinimo ? formatearEntradaMonto(String(montoMinimo)) : "");
-                      setErrorMinimo("");
-                      setEditandoMinimo(true);
-                    }}
-                  >
-                    <Pencil size={14} />
-                  </button>
+                  <Tooltip texto="Ajustar monto mínimo">
+                    <button
+                      type="button"
+                      className="abonos-minimo-boton editar"
+                      onClick={() => {
+                        setTextoMinimo(montoMinimo ? formatearEntradaMonto(String(montoMinimo)) : "");
+                        setErrorMinimo("");
+                        setEditandoMinimo(true);
+                      }}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  </Tooltip>
                 </>
               )}
             </div>
@@ -773,9 +777,11 @@ export default function Abonos({ user }) {
               return (
                 <tr key={fila.id_pedido}>
                   <td>
-                    <span className="abonos-cliente" title={fila.cliente}>
-                      {fila.cliente || "—"}
-                    </span>
+                    <Tooltip texto={fila.cliente} soloSiRecortado>
+                      <span className="abonos-cliente">
+                        {fila.cliente || "—"}
+                      </span>
+                    </Tooltip>
                   </td>
 
                   <td>
@@ -847,13 +853,14 @@ export default function Abonos({ user }) {
 
                   <td>
                     <div className="abonos-acciones">
-                      <button
-                        type="button"
-                        title="Ver abonos"
-                        onClick={() => abrirAbonos(fila)}
-                      >
-                        <Eye size={18} />
-                      </button>
+                      <Tooltip texto="Ver abonos">
+                        <button
+                          type="button"
+                          onClick={() => abrirAbonos(fila)}
+                        >
+                          <Eye size={18} />
+                        </button>
+                      </Tooltip>
                     </div>
                   </td>
                 </tr>
@@ -905,13 +912,15 @@ export default function Abonos({ user }) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="abonos-modal-close"
-                onClick={cerrarAbonos}
-              >
-                <X size={19} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="abonos-modal-close"
+                  onClick={cerrarAbonos}
+                >
+                  <X size={19} />
+                </button>
+              </Tooltip>
             </div>
 
             <div className="abonos-modal-body">
@@ -1024,14 +1033,16 @@ export default function Abonos({ user }) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="abonos-modal-close"
-                onClick={cerrarFormulario}
-                disabled={enviando}
-              >
-                <X size={19} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="abonos-modal-close"
+                  onClick={cerrarFormulario}
+                  disabled={enviando}
+                >
+                  <X size={19} />
+                </button>
+              </Tooltip>
             </div>
 
             <div className="abonos-modal-body">

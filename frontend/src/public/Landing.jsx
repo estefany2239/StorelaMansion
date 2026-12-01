@@ -282,6 +282,7 @@ const construirCategorias = (variantes) => {
    ========================================================= */
 
 import NavbarCategoria from '../features/categories/NavbarCategoria'
+import Tooltip from '../shared/components/tooltip/Tooltip'
 
 export default function Landing({
   tema = 'claro',
@@ -536,27 +537,31 @@ export default function Landing({
         </div>
 
         <div className="landing-categorias-wrap">
-          <button
-            type="button"
-            className="landing-carrusel-flecha landing-carrusel-flecha--izq"
-            onClick={() => desplazarCarrusel(-1)}
-            aria-label="Categoría anterior"
-          >
-            <ChevronLeft size={20} />
-          </button>
+          <Tooltip texto="Categoría anterior">
+            <button
+              type="button"
+              className="landing-carrusel-flecha landing-carrusel-flecha--izq"
+              onClick={() => desplazarCarrusel(-1)}
+              aria-label="Categoría anterior"
+            >
+              <ChevronLeft size={20} />
+            </button>
+          </Tooltip>
 
           <div className="landing-categorias" ref={carruselRef}>
             {renderCategorias()}
           </div>
 
-          <button
-            type="button"
-            className="landing-carrusel-flecha landing-carrusel-flecha--der"
-            onClick={() => desplazarCarrusel(1)}
-            aria-label="Siguiente categoría"
-          >
-            <ChevronRight size={20} />
-          </button>
+          <Tooltip texto="Siguiente categoría">
+            <button
+              type="button"
+              className="landing-carrusel-flecha landing-carrusel-flecha--der"
+              onClick={() => desplazarCarrusel(1)}
+              aria-label="Siguiente categoría"
+            >
+              <ChevronRight size={20} />
+            </button>
+          </Tooltip>
         </div>
       </section>
 

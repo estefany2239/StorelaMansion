@@ -30,6 +30,7 @@ import useToast from "../hooks/useToast";
 import usePaginacionBackend from "../hooks/usePaginacionBackend";
 import HistorialAbonos from "../abonos/HistorialAbonos";
 import DetallePedido from "./DetallePedido";
+import FormularioAbono from "./FormularioAbono";
 import FilaProductoPedido from "./FilaProductoPedido";
 
 import { tienePermiso } from "../utils/permisos";
@@ -62,6 +63,7 @@ import {
   TIPOS_COMPROBANTE_PERMITIDOS,
   MAX_BYTES_COMPROBANTE
 } from "../../store/data/pedidosCliente";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 // Mismos medios que acepta el backend para pagos registrados por el personal
 // (formulario de abonos).
@@ -496,47 +498,49 @@ function ComprobanteMiniatura({ pedidoId, comprobante, onAbrir }) {
 
       {estado === "error" && (
 
-        <div
-          className="pedido-comprobante-miniatura-error"
-          title="No se pudo cargar el archivo"
-        >
+        <Tooltip texto="No se pudo cargar el archivo">
+          <div
+            className="pedido-comprobante-miniatura-error"
+          >
 
-          <ImageOff size={26} />
+            <ImageOff size={26} />
 
-          <span>Error</span>
+            <span>Error</span>
 
-        </div>
+          </div>
+        </Tooltip>
 
       )}
 
       {esImagen && (
 
-        <button
-          type="button"
-          className="pedido-comprobante-miniatura-boton"
-          title="Ampliar comprobante"
-          onClick={() =>
-            onAbrir({
-              url: archivo.url,
-              tipo: archivo.tipo,
-              intento: comprobante.intento
-            })
-          }
-        >
+        <Tooltip texto="Ampliar comprobante">
+          <button
+            type="button"
+            className="pedido-comprobante-miniatura-boton"
+            onClick={() =>
+              onAbrir({
+                url: archivo.url,
+                tipo: archivo.tipo,
+                intento: comprobante.intento
+              })
+            }
+          >
 
-          <img
-            src={archivo.url}
-            alt={`Comprobante del intento ${comprobante.intento}`}
-            loading="lazy"
-          />
+            <img
+              src={archivo.url}
+              alt={`Comprobante del intento ${comprobante.intento}`}
+              loading="lazy"
+            />
 
-          <span className="pedido-comprobante-miniatura-lupa">
+            <span className="pedido-comprobante-miniatura-lupa">
 
-            <ZoomIn size={22} />
+              <ZoomIn size={22} />
 
-          </span>
+            </span>
 
-        </button>
+          </button>
+        </Tooltip>
 
       )}
 
@@ -763,6 +767,10 @@ export default function Pedidos({ user }) {
 
   const [mostrarFormularioAbono, setMostrarFormularioAbono] =
     useState(false);
+
+  // "abonos" (modal "Abonos del pedido") o "detalle" (vista de detalle).
+  const [origenFormularioAbono, setOrigenFormularioAbono] =
+    useState("abonos");
 
   const [formularioAbono, setFormularioAbono] =
     useState({
@@ -2428,7 +2436,14 @@ export default function Pedidos({ user }) {
   // VER DETALLE
   // =====================================================
 
+  // Elemento que abrió la vista de detalle (ícono de ojo): recibe el foco
+  // al volver a la lista.
+  const disparadorDetalleRef = useRef(null);
+
   const verDetalle = (pedido) => {
+
+    disparadorDetalleRef.current =
+      typeof document !== "undefined" ? document.activeElement : null;
 
     setPedidoSeleccionado(pedido);
 
@@ -2437,15 +2452,70 @@ export default function Pedidos({ user }) {
     setErrorPagos("");
     setCargandoPagos(true);
 
-    setMostrarFormularioAbono(false);
+    setMostrarDetalle(true);
+
+  };
+
+
+  // =====================================================
+  // REGISTRAR ABONO (modal "Abonos del pedido" o vista de detalle)
+  // =====================================================
+
+  // Saldo que muestra el modal de abonos (totales del backend o, mientras
+  // cargan, el de la fila del pedido).
+  const saldoModalAbonos = Number(
+    totalesAbonosPedido?.saldo_pendiente ?? pedidoAbonos?.saldo
+  ) || 0;
+  const totalModalAbonos = Number(
+    totalesAbonosPedido?.total ?? pedidoAbonos?.total
+  ) || 0;
+  const abonadoModalAbonos = Number(
+    totalesAbonosPedido?.total_abonado ?? pedidoAbonos?.totalPagado
+  ) || 0;
+  // Barra "N% abonado" con los mismos valores que muestran las tarjetas.
+  const porcentajeModalAbonos = totalModalAbonos > 0
+    ? Math.min(100, Math.max(0, Math.round((abonadoModalAbonos / totalModalAbonos) * 100)))
+    : 0;
+
+  // Mismas condiciones que tenía el botón en "Ver detalle".
+  const puedeRegistrarAbono = tienePermiso(user, "Abonos", "Crear");
+  const motivoSinAbonoDe = (pedido, saldo) =>
+    !pedido
+      ? ""
+      : pedido.estado === "Cancelado"
+        ? "El pedido está cancelado"
+        : saldo <= 0
+          ? "Pedido pagado por completo"
+          : "";
+  const motivoSinAbono = motivoSinAbonoDe(pedidoAbonos, saldoModalAbonos);
+  const saldoDetalle = Number(pedidoSeleccionado?.saldo) || 0;
+  const motivoSinAbonoDetalle = motivoSinAbonoDe(pedidoSeleccionado, saldoDetalle);
+
+  // Desde dónde se abrió el formulario: "abonos" (modal) o "detalle"
+  // (vista de pantalla completa). Define el pedido y el saldo a validar.
+  const desdeDetalle = origenFormularioAbono === "detalle";
+  const pedidoFormularioAbono = desdeDetalle ? pedidoSeleccionado : pedidoAbonos;
+  const saldoFormularioAbono = desdeDetalle ? saldoDetalle : saldoModalAbonos;
+
+  const reiniciarFormularioAbono = (monto = "") => {
     setFormularioAbono({
-      monto: "",
+      monto,
       metodo: "Efectivo",
       referencia: "",
       observacion: ""
     });
     setErroresAbono({});
     setEnviandoAbono(false);
+  };
+
+  const abrirFormularioAbono = (origen = "abonos") => {
+    const enDetalle = origen === "detalle";
+    if (enDetalle ? motivoSinAbonoDetalle : motivoSinAbono) return;
+
+    // Monto inicial = saldo pendiente.
+    reiniciarFormularioAbono(String(enDetalle ? saldoDetalle : saldoModalAbonos));
+    setOrigenFormularioAbono(origen);
+    setMostrarFormularioAbono(true);
 
     obtenerConfiguracionAbonos()
       .then((respuesta) => {
@@ -2458,9 +2528,6 @@ export default function Pedidos({ user }) {
         );
       })
       .catch(() => {});
-
-    setMostrarDetalle(true);
-
   };
 
 
@@ -2476,9 +2543,12 @@ export default function Pedidos({ user }) {
     return Number.isFinite(numero) ? numero : 0;
   };
 
-  const enviarAbonoDetalle = async () => {
-    if (enviandoAbono || !pedidoSeleccionado) return;
+  // Misma validación y misma llamada que tenía "Ver detalle"; sobre el
+  // pedido desde el que se abrió el formulario.
+  const enviarAbono = async () => {
+    if (enviandoAbono || !pedidoFormularioAbono) return;
 
+    const idPedido = pedidoFormularioAbono.id;
     const monto = parsearMontoAbono(formularioAbono.monto);
     const nuevosErrores = {};
 
@@ -2486,8 +2556,8 @@ export default function Pedidos({ user }) {
       nuevosErrores.monto = "Escribe el monto del abono.";
     } else if (montoMinimoAbono > 0 && monto < montoMinimoAbono) {
       nuevosErrores.monto = `El monto debe ser al menos ${formatearPrecio(montoMinimoAbono)}.`;
-    } else if (monto > pedidoSeleccionado.saldo) {
-      nuevosErrores.monto = `El abono no puede superar el saldo pendiente (${formatearPrecio(pedidoSeleccionado.saldo)}).`;
+    } else if (monto > saldoFormularioAbono) {
+      nuevosErrores.monto = `El abono no puede superar el saldo pendiente (${formatearPrecio(saldoFormularioAbono)}).`;
     }
 
     setErroresAbono(nuevosErrores);
@@ -2497,7 +2567,7 @@ export default function Pedidos({ user }) {
     setEnviandoAbono(true);
 
     try {
-      const respuesta = await registrarAbonoPedido(pedidoSeleccionado.id, {
+      const respuesta = await registrarAbonoPedido(idPedido, {
         monto,
         metodo: formularioAbono.metodo,
         referencia: formularioAbono.referencia.trim(),
@@ -2530,7 +2600,7 @@ export default function Pedidos({ user }) {
           ? "Pagado"
           : "Pago parcial";
 
-      setPedidoSeleccionado((actual) => {
+      const actualizarPagos = (actual) => {
         if (!actual) return actual;
         return {
           ...actual,
@@ -2542,11 +2612,25 @@ export default function Pedidos({ user }) {
             : Math.max(0, actual.total - actual.totalPagado),
           estadoPagoEtiqueta: estadoMonto
         };
-      });
+      };
+
+      // Resumen del modal al instante con los totales que devuelve el POST.
+      const modalAbierto = pedidoAbonos?.id !== undefined &&
+        String(pedidoAbonos.id) === String(idPedido);
+      if (totales && modalAbierto) {
+        setTotalesAbonosPedido((actual) => ({ ...(actual || {}), ...totales, estado_monto: estadoMonto }));
+      }
+
+      // Detalle abierto debajo del modal (si es el mismo pedido).
+      const detalleAbierto = pedidoSeleccionado?.id !== undefined &&
+        String(pedidoSeleccionado.id) === String(idPedido);
+      if (detalleAbierto) {
+        setPedidoSeleccionado(actualizarPagos);
+      }
 
       setPedidos((actuales) =>
         actuales.map((pedido) =>
-          pedido.id === String(pedidoSeleccionado.id)
+          pedido.id === String(idPedido)
             ? {
                 ...pedido,
                 totalPagado: Number.isFinite(totalAbonado)
@@ -2561,12 +2645,20 @@ export default function Pedidos({ user }) {
         )
       );
 
+      // Refresca tabla, resumen y barra del modal (y el historial del
+      // detalle si está abierto) sin recargar la página.
       try {
-        const historial = await obtenerAbonosPedido(pedidoSeleccionado.id);
-        setPagosDetalle(
-          Array.isArray(historial?.abonos) ? historial.abonos : []
-        );
-        setCorreccionDetalle(historial?.correccion || null);
+        const historial = await obtenerAbonosPedido(idPedido);
+        const abonos = Array.isArray(historial?.abonos) ? historial.abonos : [];
+        if (modalAbierto) {
+          setAbonosPedido(abonos);
+          if (historial?.totales) setTotalesAbonosPedido(historial.totales);
+          setCorreccionAbonosPedido(historial?.correccion || null);
+        }
+        if (detalleAbierto) {
+          setPagosDetalle(abonos);
+          setCorreccionDetalle(historial?.correccion || null);
+        }
       } catch {
         // El abono ya quedó guardado; el fallo de recarga no lo revierte.
       }
@@ -2637,9 +2729,20 @@ export default function Pedidos({ user }) {
 
   const cerrarDetalle = () => {
 
+    if (enviandoAbono) return;
+
     setMostrarDetalle(false);
 
     setPedidoSeleccionado(null);
+
+    if (origenFormularioAbono === "detalle") setMostrarFormularioAbono(false);
+
+    // Devuelve el foco al ícono de ojo (si sigue en la lista).
+    const disparador = disparadorDetalleRef.current;
+    disparadorDetalleRef.current = null;
+    requestAnimationFrame(() => {
+      if (disparador?.isConnected) disparador.focus?.();
+    });
 
   };
 
@@ -2654,6 +2757,8 @@ export default function Pedidos({ user }) {
     setTotalesAbonosPedido(null);
     setCorreccionAbonosPedido(null);
     setErrorAbonosPedido("");
+    setMostrarFormularioAbono(false);
+    reiniciarFormularioAbono();
     setMostrarAbonos(true);
   };
 
@@ -2663,8 +2768,11 @@ export default function Pedidos({ user }) {
   // =====================================================
 
   const cerrarAbonos = () => {
+    // No se cierra a mitad de un guardado.
+    if (enviandoAbono) return;
     setMostrarAbonos(false);
     setPedidoAbonos(null);
+    setMostrarFormularioAbono(false);
   };
 
   useEffect(() => {
@@ -2694,12 +2802,16 @@ export default function Pedidos({ user }) {
 
   useEffect(() => {
     if (!mostrarAbonos) return undefined;
+    // Mismo efecto que cerrarAbonos; no cierra a mitad de un guardado.
     const cerrarConEscape = (evento) => {
-      if (evento.key === "Escape") cerrarAbonos();
+      if (evento.key !== "Escape" || enviandoAbono) return;
+      setMostrarAbonos(false);
+      setPedidoAbonos(null);
+      setMostrarFormularioAbono(false);
     };
     window.addEventListener("keydown", cerrarConEscape);
     return () => window.removeEventListener("keydown", cerrarConEscape);
-  }, [mostrarAbonos]);
+  }, [mostrarAbonos, enviandoAbono]);
 
 
   // =====================================================
@@ -2796,7 +2908,7 @@ export default function Pedidos({ user }) {
 
             <tr>
 
-              <th>ID PEDIDO</th>
+              <th>CÓDIGO</th>
 
               <th>CLIENTE</th>
 
@@ -2953,27 +3065,28 @@ export default function Pedidos({ user }) {
                       {puedeCambiarEstado &&
                         SIGUIENTE_ESTADO[pedido.estado] && (
 
-                        <button
-                          type="button"
-                          className={
-                            "pedido-estado-toggle" +
-                            (estadoAbiertoId ===
-                            pedido.id
-                              ? " abierto"
-                              : "")
-                          }
-                          title="Siguiente estado"
-                          onClick={(evento) =>
-                            abrirCambiarEstado(
-                              pedido,
-                              evento
-                            )
-                          }
-                        >
+                        <Tooltip texto="Siguiente estado">
+                          <button
+                            type="button"
+                            className={
+                              "pedido-estado-toggle" +
+                              (estadoAbiertoId ===
+                              pedido.id
+                                ? " abierto"
+                                : "")
+                            }
+                            onClick={(evento) =>
+                              abrirCambiarEstado(
+                                pedido,
+                                evento
+                              )
+                            }
+                          >
 
-                          <ChevronDown size={14} />
+                            <ChevronDown size={14} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
 
                         )}
 
@@ -3052,19 +3165,20 @@ export default function Pedidos({ user }) {
 
                       {puedeConsultar && (
 
-                      <button
-                        type="button"
-                        title="Ver pedido"
-                        onClick={() =>
-                          verDetalle(
-                            pedido
-                          )
-                        }
-                      >
+                      <Tooltip texto="Ver pedido">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            verDetalle(
+                              pedido
+                            )
+                          }
+                        >
 
-                        <Eye size={18} />
+                          <Eye size={18} />
 
-                      </button>
+                        </button>
+                      </Tooltip>
 
                       )}
 
@@ -3073,47 +3187,38 @@ export default function Pedidos({ user }) {
 
                       {puedeConsultar && (
 
-                      <button
-                        type="button"
-                        title={
-                          !comprobanteConsultado(
-                            pedido.id
-                          )
-                            ? "Comprobando comprobante..."
-                            : pedidoTieneComprobante(
-                                pedido.id
-                              )
-                              ? "Ver comprobante"
-                              : "Sin comprobante"
-                        }
-                        className={
-                          pedidoTieneComprobante(
-                            pedido.id
-                          )
-                            ? ""
-                            : "disabled"
-                        }
-                        onClick={() => {
-                          if (
+                      <Tooltip texto={!comprobanteConsultado( pedido.id ) ? "Comprobando comprobante..." : pedidoTieneComprobante( pedido.id ) ? "Ver comprobante" : "Sin comprobante"}>
+                        <button
+                          type="button"
+                          className={
                             pedidoTieneComprobante(
                               pedido.id
                             )
-                          ) {
-                            abrirComprobante(
-                              pedido
-                            );
-                          } else {
-                            mostrarToast(
-                              "Este pedido aún no tiene un comprobante adjunto",
-                              "error"
-                            );
+                              ? ""
+                              : "disabled"
                           }
-                        }}
-                      >
+                          onClick={() => {
+                            if (
+                              pedidoTieneComprobante(
+                                pedido.id
+                              )
+                            ) {
+                              abrirComprobante(
+                                pedido
+                              );
+                            } else {
+                              mostrarToast(
+                                "Este pedido aún no tiene un comprobante adjunto",
+                                "error"
+                              );
+                            }
+                          }}
+                        >
 
-                        <FileImage size={18} />
+                          <FileImage size={18} />
 
-                      </button>
+                        </button>
+                      </Tooltip>
 
                       )}
 
@@ -3122,19 +3227,20 @@ export default function Pedidos({ user }) {
 
                       {puedeConsultar && (
 
-                      <button
-                        type="button"
-                        title="Ver abonos"
-                        onClick={() =>
-                          verAbonos(
-                            pedido
-                          )
-                        }
-                      >
+                      <Tooltip texto="Ver abonos">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            verAbonos(
+                              pedido
+                            )
+                          }
+                        >
 
-                        <Receipt size={18} />
+                          <Receipt size={18} />
 
-                      </button>
+                        </button>
+                      </Tooltip>
 
                       )}
 
@@ -3143,37 +3249,31 @@ export default function Pedidos({ user }) {
 
                         {puedeActualizar && (
 
-                        <button
-                          type="button"
-                          title={
-                            pedido.estado ===
-                            "Entregado"
-                              ? "Pedido entregado: no se puede modificar"
-                              : esPedidoCerrado(pedido)
-                              ? TEXTO_PEDIDO_CERRADO
-                              : "Actualizar pedido"
-                          }
-                          aria-disabled={
-                            pedido.estado === "Entregado" ||
-                            esPedidoCerrado(pedido)
-                          }
-                          className={
-                            pedido.estado ===
-                            "Entregado" ||
-                            esPedidoCerrado(pedido)
-                              ? "disabled"
-                              : ""
-                          }
-                          onClick={() =>
-                            abrirEditar(
-                              pedido
-                            )
-                          }
-                        >
+                        <Tooltip texto={pedido.estado === "Entregado" ? "Pedido entregado: no se puede modificar" : esPedidoCerrado(pedido) ? TEXTO_PEDIDO_CERRADO : "Actualizar pedido"}>
+                          <button
+                            type="button"
+                            aria-disabled={
+                              pedido.estado === "Entregado" ||
+                              esPedidoCerrado(pedido)
+                            }
+                            className={
+                              pedido.estado ===
+                              "Entregado" ||
+                              esPedidoCerrado(pedido)
+                                ? "disabled"
+                                : ""
+                            }
+                            onClick={() =>
+                              abrirEditar(
+                                pedido
+                              )
+                            }
+                          >
 
-                          <Pencil size={18} />
+                            <Pencil size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
 
                         )}
 
@@ -3182,35 +3282,28 @@ export default function Pedidos({ user }) {
 
                         {puedeCambiarEstado && (
 
-                        <button
-                          type="button"
-                          className={
-                            pedido.estado ===
-                            "Entregado" ||
-                            pedido.estado ===
-                            "Cancelado"
-                              ? "pedido-cancel-button disabled"
-                              : "pedido-cancel-button"
-                          }
-                          title={
-                            pedido.estado ===
-                            "Entregado"
-                              ? "Pedido entregado: no se puede cancelar"
-                              : pedido.estado ===
-                                "Cancelado"
-                              ? "Este pedido ya está cancelado"
-                              : "Cancelar pedido"
-                          }
-                          onClick={() =>
-                            cancelarPedido(
-                              pedido
-                            )
-                          }
-                        >
+                        <Tooltip texto={pedido.estado === "Entregado" ? "Pedido entregado: no se puede cancelar" : pedido.estado === "Cancelado" ? "Este pedido ya está cancelado" : "Cancelar pedido"}>
+                          <button
+                            type="button"
+                            className={
+                              pedido.estado ===
+                              "Entregado" ||
+                              pedido.estado ===
+                              "Cancelado"
+                                ? "pedido-cancel-button disabled"
+                                : "pedido-cancel-button"
+                            }
+                            onClick={() =>
+                              cancelarPedido(
+                                pedido
+                              )
+                            }
+                          >
 
-                          <X size={18} />
+                            <X size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
 
                         )}
 
@@ -3286,15 +3379,17 @@ export default function Pedidos({ user }) {
               </div>
 
 
-              <button
-                type="button"
-                className="pedido-modal-close"
-                onClick={cerrarModal}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="pedido-modal-close"
+                  onClick={cerrarModal}
+                >
 
-                <X size={19} />
+                  <X size={19} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 
@@ -3312,7 +3407,7 @@ export default function Pedidos({ user }) {
                   <div className="pedido-form-group">
 
                   <label>
-                    ID CLIENTE
+                    CÓDIGO DEL CLIENTE
                   </label>
 
                     <select
@@ -3415,21 +3510,22 @@ export default function Pedidos({ user }) {
                   {formulario.idCliente ? (
                     <div className="pedido-registro-cliente-seleccionado">
                       <input id="pedido-registro-cliente" type="text" value={formulario.cliente} readOnly />
-                      <button
-                        type="button"
-                        className="pedido-registro-cliente-cambiar"
-                        title="Cambiar cliente"
-                        aria-label="Cambiar cliente"
-                        onClick={() => {
-                          setFormulario((actual) => ({ ...actual, idCliente: "", cliente: "" }));
-                          setClienteSeleccionado(null);
-                          setConsultaCliente("");
-                          setResultadosClientes([]);
-                          setSelectorClienteAbierto(false);
-                        }}
-                      >
-                        <X size={16} />
-                      </button>
+                      <Tooltip texto="Cambiar cliente">
+                        <button
+                          type="button"
+                          className="pedido-registro-cliente-cambiar"
+                          aria-label="Cambiar cliente"
+                          onClick={() => {
+                            setFormulario((actual) => ({ ...actual, idCliente: "", cliente: "" }));
+                            setClienteSeleccionado(null);
+                            setConsultaCliente("");
+                            setResultadosClientes([]);
+                            setSelectorClienteAbierto(false);
+                          }}
+                        >
+                          <X size={16} />
+                        </button>
+                      </Tooltip>
                     </div>
                   ) : (
                     <input
@@ -3890,19 +3986,20 @@ export default function Pedidos({ user }) {
                                     </span>
                                   )}
                                   <div className="pedido-registro-archivo-info">
-                                    <strong title={archivoNuevaVenta.name}>{archivoNuevaVenta.name}</strong>
+                                    <Tooltip texto={archivoNuevaVenta.name} soloSiRecortado><strong>{archivoNuevaVenta.name}</strong></Tooltip>
                                     <small>{formatearTamanoArchivo(archivoNuevaVenta.size)}</small>
                                   </div>
-                                  <button
-                                    type="button"
-                                    className="pedido-registro-archivo-quitar"
-                                    onClick={quitarArchivoNuevaVenta}
-                                    disabled={guardandoNuevaVenta}
-                                    aria-label="Quitar comprobante"
-                                    title="Quitar comprobante"
-                                  >
-                                    <X size={16} />
-                                  </button>
+                                  <Tooltip texto="Quitar comprobante">
+                                    <button
+                                      type="button"
+                                      className="pedido-registro-archivo-quitar"
+                                      onClick={quitarArchivoNuevaVenta}
+                                      disabled={guardandoNuevaVenta}
+                                      aria-label="Quitar comprobante"
+                                    >
+                                      <X size={16} />
+                                    </button>
+                                  </Tooltip>
                                 </div>
                               ) : (
                                 <label className="pedido-registro-dropzone-area" htmlFor="pedido-nueva-venta-comprobante">
@@ -4080,7 +4177,7 @@ export default function Pedidos({ user }) {
 
 
       {/* =================================================
-          MODAL DETALLE
+          VISTA DE DETALLE (pantalla completa sobre la lista)
       ================================================= */}
 
       {mostrarDetalle &&
@@ -4089,21 +4186,35 @@ export default function Pedidos({ user }) {
             pedidoSeleccionado={pedidoSeleccionado}
             pagosDetalle={pagosDetalle}
             correccionDetalle={correccionDetalle}
-            tienePermiso={tienePermiso}
-            user={user}
             puedeCambiarEstado={puedeCambiarEstado}
             cerrarDetalle={cerrarDetalle}
             setPedidoPagoAccion={setPedidoPagoAccion}
             cargandoPagos={cargandoPagos}
             errorPagos={errorPagos}
-            mostrarFormularioAbono={mostrarFormularioAbono}
-            setMostrarFormularioAbono={setMostrarFormularioAbono}
-            montoMinimoAbono={montoMinimoAbono}
-            formularioAbono={formularioAbono}
-            setFormularioAbono={setFormularioAbono}
-            erroresAbono={erroresAbono}
+            puedeRegistrarAbono={puedeRegistrarAbono}
+            motivoSinAbono={motivoSinAbonoDetalle}
+            onRegistrarAbono={() => abrirFormularioAbono("detalle")}
+            formularioAbonoAbierto={mostrarFormularioAbono && desdeDetalle}
+            onCerrarFormularioAbono={() => {
+              if (!enviandoAbono) setMostrarFormularioAbono(false);
+            }}
+            formularioAbono={
+              <FormularioAbono
+                formulario={formularioAbono}
+                setFormulario={setFormularioAbono}
+                errores={erroresAbono}
+                enviando={enviandoAbono}
+                montoMinimo={montoMinimoAbono}
+                saldo={saldoDetalle}
+                formatearPrecio={formatearPrecio}
+                onCancelar={() => setMostrarFormularioAbono(false)}
+                onGuardar={enviarAbono}
+                mostrarTitulo={false}
+                className="pedido-abono-form--submodal"
+              />
+            }
             enviandoAbono={enviandoAbono}
-            enviarAbonoDetalle={enviarAbonoDetalle}
+            bloquearEscape={mostrarAbonos || Boolean(pedidoPagoAccion)}
             formatearPrecio={formatearPrecio}
             formatearFecha={formatearFecha}
             claseEstadoPago={claseEstadoPago}
@@ -4116,22 +4227,71 @@ export default function Pedidos({ user }) {
 
       {mostrarAbonos && pedidoAbonos && (
         <div
-          className="pedido-modal-overlay pedido-abonos-overlay"
+          className="am-overlay pedido-abonos-overlay"
           onClick={(evento) => { if (evento.target === evento.currentTarget) cerrarAbonos(); }}
         >
-          <section className="pedido-modal pedido-abonos-modal" role="dialog" aria-modal="true" aria-labelledby="pedido-abonos-title">
-            <header className="pedido-modal-header">
+          <section className="am-modal pedido-abonos-modal" role="dialog" aria-modal="true" aria-labelledby="pedido-abonos-title">
+            <header className="am-header pedido-abonos-header">
               <h3 id="pedido-abonos-title">Abonos del pedido #{pedidoAbonos.id}</h3>
-              <button type="button" className="pedido-modal-close" onClick={cerrarAbonos} aria-label="Cerrar">
-                <X size={21} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button type="button" className="am-close" onClick={cerrarAbonos} disabled={enviandoAbono}>
+                  <X size={21} />
+                </button>
+              </Tooltip>
             </header>
-            <div className="pedido-modal-body">
+
+            <div className="am-body pedido-abonos-body">
               <div className="pedido-abonos-resumen">
-                <div><span>Total del pedido</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.total ?? pedidoAbonos.total) || 0)}</strong></div>
-                <div><span>Total abonado</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.total_abonado ?? pedidoAbonos.totalPagado) || 0)}</strong></div>
-                <div><span>Saldo pendiente</span><strong>{formatearPrecio(Number(totalesAbonosPedido?.saldo_pendiente ?? pedidoAbonos.saldo) || 0)}</strong></div>
+                <div className="pedido-abonos-tarjeta">
+                  <span>Total del pedido</span>
+                  <strong>{formatearPrecio(totalModalAbonos)}</strong>
+                </div>
+                <div className="pedido-abonos-tarjeta">
+                  <span>Total abonado</span>
+                  <strong>{formatearPrecio(abonadoModalAbonos)}</strong>
+                </div>
+                <div className="pedido-abonos-tarjeta">
+                  <span>Saldo pendiente</span>
+                  {saldoModalAbonos > 0 ? (
+                    <strong className="pedido-abonos-saldo">{formatearPrecio(saldoModalAbonos)}</strong>
+                  ) : (
+                    <strong className="pedido-abonos-saldo pagado">
+                      <CheckCircle size={18} aria-hidden="true" />
+                      Pagado
+                    </strong>
+                  )}
+                </div>
               </div>
+
+              <div className="pedido-abonos-progreso">
+                <div
+                  className="pedido-abonos-progreso-barra"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={porcentajeModalAbonos}
+                  aria-label="Porcentaje abonado"
+                >
+                  <span style={{ width: `${porcentajeModalAbonos}%` }} />
+                </div>
+                <span className="pedido-abonos-progreso-texto">{porcentajeModalAbonos}% abonado</span>
+              </div>
+
+              {mostrarFormularioAbono && !desdeDetalle && !motivoSinAbono && (
+                <FormularioAbono
+                  formulario={formularioAbono}
+                  setFormulario={setFormularioAbono}
+                  errores={erroresAbono}
+                  enviando={enviandoAbono}
+                  montoMinimo={montoMinimoAbono}
+                  saldo={saldoModalAbonos}
+                  formatearPrecio={formatearPrecio}
+                  onCancelar={() => setMostrarFormularioAbono(false)}
+                  onGuardar={enviarAbono}
+                />
+              )}
+
+              <div className="am-section-title">Movimientos</div>
               {cargandoAbonosPedido ? (
                 <p className="pedido-abonos-estado">Cargando...</p>
               ) : errorAbonosPedido ? (
@@ -4140,11 +4300,35 @@ export default function Pedidos({ user }) {
                 <HistorialAbonos
                   abonos={abonosPedido}
                   correccion={correccionAbonosPedido}
+                  className="pedido-abonos-historial"
                 />
               )}
             </div>
-            <footer className="pedido-abonos-footer">
-              <button type="button" className="detail-cerrar-button" onClick={cerrarAbonos}>Cerrar</button>
+
+            <footer className="am-footer am-footer--between pedido-abonos-footer">
+              {puedeRegistrarAbono ? (
+                <Tooltip texto={motivoSinAbono || undefined}>
+                  <button
+                    type="button"
+                    className="am-btn-gold pedido-abonos-registrar"
+                    onClick={() => abrirFormularioAbono("abonos")}
+                    disabled={Boolean(motivoSinAbono) || mostrarFormularioAbono}
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                    Registrar abono
+                  </button>
+                </Tooltip>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                className="am-btn-ghost pedido-abonos-cerrar"
+                onClick={cerrarAbonos}
+                disabled={enviandoAbono}
+              >
+                Cerrar
+              </button>
             </footer>
           </section>
         </div>
@@ -4167,15 +4351,17 @@ export default function Pedidos({ user }) {
               </h3>
 
 
-              <button
-                type="button"
-                className="pedido-modal-close"
-                onClick={cerrarComprobante}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="pedido-modal-close"
+                  onClick={cerrarComprobante}
+                >
 
-                <X size={21} />
+                  <X size={21} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 
@@ -4706,16 +4892,17 @@ export default function Pedidos({ user }) {
             onClick={(evento) => evento.stopPropagation()}
           >
 
-            <button
-              type="button"
-              className="pedido-lightbox-close"
-              title="Cerrar"
-              onClick={() => setLightboxComprobante(null)}
-            >
+            <Tooltip texto="Cerrar">
+              <button
+                type="button"
+                className="pedido-lightbox-close"
+                onClick={() => setLightboxComprobante(null)}
+              >
 
-              <X size={22} />
+                <X size={22} />
 
-            </button>
+              </button>
+            </Tooltip>
 
             <img
               src={lightboxComprobante.url}

@@ -20,6 +20,7 @@ import {
   TALLAS_ESTANDAR
 } from '../../shared/utils/catalogo';
 import './PanelFiltrosCategorias.css';
+import Tooltip from '../../shared/components/tooltip/Tooltip';
 
 const formatearCOP = (valor) => '$' + Number(valor).toLocaleString('es-CO');
 const soloDigitos = (texto) => String(texto || '').replace(/[^\d]/g, '');
@@ -350,16 +351,16 @@ export default function PanelFiltrosCategorias({
                 const activa = tallasSeleccionadas.includes(talla);
                 const disponible = tallasDisponibles.has(talla);
                 return (
-                  <button
-                    key={talla}
-                    type="button"
-                    className={`filtros__talla-btn${activa ? ' active' : ''}`}
-                    disabled={!disponible}
-                    title={`Talla ${talla} · ${conteo} producto(s)`}
-                    onClick={() => alternarTalla(talla)}
-                  >
-                    {talla}
-                  </button>
+                  <Tooltip key={talla} texto={`Talla ${talla} · ${conteo} producto(s)`}>
+                    <button
+                      type="button"
+                      className={`filtros__talla-btn${activa ? ' active' : ''}`}
+                      disabled={!disponible}
+                      onClick={() => alternarTalla(talla)}
+                    >
+                      {talla}
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>

@@ -9,6 +9,7 @@ import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 
 import { NotifyContext } from "./notifyContext";
 import "./ToastProvider.css";
+import Tooltip from "../tooltip/Tooltip";
 
 // =========================================================
 // NOTIFICACIONES PÚBLICAS - STORE LA MANSIÓN
@@ -76,14 +77,16 @@ function Toast({ toast, onClose }) {
 
       <p className="toast__message">{message}</p>
 
-      <button
-        type="button"
-        className="toast__close"
-        onClick={() => onClose(id)}
-        aria-label="Cerrar notificación"
-      >
-        <X size={16} />
-      </button>
+      <Tooltip texto="Cerrar notificación">
+        <button
+          type="button"
+          className="toast__close"
+          onClick={() => onClose(id)}
+          aria-label="Cerrar notificación"
+        >
+          <X size={16} />
+        </button>
+      </Tooltip>
     </div>
   );
 }

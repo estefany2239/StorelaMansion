@@ -1,5 +1,6 @@
 import { Trash2, AlertTriangle, X } from "lucide-react";
 import "./ConfirmDialog.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 export default function ConfirmDialog({
   abierto = true,
@@ -22,13 +23,15 @@ export default function ConfirmDialog({
         className={`confirm-dialog-card confirm-dialog-${variante}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          className="confirm-dialog-close"
-          onClick={onCancelar}
-        >
-          <X size={20} />
-        </button>
+        <Tooltip texto="Cerrar">
+          <button
+            type="button"
+            className="confirm-dialog-close"
+            onClick={onCancelar}
+          >
+            <X size={20} />
+          </button>
+        </Tooltip>
 
         <div className="confirm-dialog-icon">
           {variante === "info" ? (

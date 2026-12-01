@@ -2543,6 +2543,215 @@ router.post('/:id/abonos', requierePrivilegio('Abonos', 'Crear'), async (req, re
   }
 })
 
+// Métodos con los que el personal cobra al entregar (pago dividido).
+const METODOS_PAGO_ENTREGA = ['Efectivo', 'Transferencia']
+const MAX_LINEAS_PAGO_ENTREGA = 3
+
+// Valida y normaliza las líneas { metodo, monto, referencia } del cuerpo.
+// Lanza ErrorHttp(400) con `campo` = "lineas.<i>.<campo>" para que el
+// formulario muestre el error bajo el input correcto.
+const normalizarLineasPagoEntrega = (crudas) => {
+  if (!Array.isArray(crudas) || crudas.length === 0) {
+    throw new ErrorHttp(400, 'Agrega al menos un pago', 'lineas')
+  }
+  if (crudas.length > MAX_LINEAS_PAGO_ENTREGA) {
+    throw new ErrorHttp(400, `Máximo ${MAX_LINEAS_PAGO_ENTREGA} pagos por registro`, 'lineas')
+  }
+  return crudas.map((linea, i) => {
+    const metodo = String(linea?.metodo || '').trim()
+    if (!METODOS_PAGO_ENTREGA.includes(metodo)) {
+      throw new ErrorHttp(400, 'El método debe ser Efectivo o Transferencia', `lineas.${i}.metodo`)
+    }
+    const crudo = Number(linea?.monto)
+    if (!Number.isFinite(crudo) || crudo <= 0) {
+      throw new ErrorHttp(400, 'El monto debe ser mayor que 0', `lineas.${i}.monto`)
+    }
+    if (crudo > 999999999) {
+      throw new ErrorHttp(400, 'El monto excede el máximo permitido (999999999)', `lineas.${i}.monto`)
+    }
+    const monto = Math.round(crudo * 100) / 100
+    // La referencia solo aplica a transferencias.
+    const referencia = metodo === 'Transferencia'
+      ? String(linea?.referencia || '').trim().slice(0, 100) || null
+      : null
+    return { metodo, monto, referencia }
+  })
+}
+
+// Estado de pago del pedido tal como lo muestra el panel (vista pedido_abonos).
+const leerEstadoAbonos = async (db, id) => {
+  const { rows } = await db.query(
+    `SELECT total::float8 AS total, total_abonado::float8 AS total_abonado,
+            saldo_pendiente::float8 AS saldo_pendiente,
+            porcentaje_pagado, estado_monto
+       FROM pedido_abonos WHERE id_pedido = $1`,
+    [id]
+  )
+  const fila = rows[0] || null
+  if (fila?.estado_monto) fila.estado_monto = traducirEstadoMonto(fila.estado_monto)
+  return fila
+}
+
+// POST /:id/pagos-entrega -> cobro al ENTREGAR con pago dividido, p. ej.
+// $300.000 por transferencia + $300.000 en efectivo. Cuerpo:
+//   { lineas: [{ metodo, monto, referencia? }], clave_idempotencia? }
+// Crea UN pago (abono) por línea en UNA sola transacción (todo o nada) a
+// través de services/abonos.js#registrar, igual que POST /:id/abonos.
+// Permiso: Abonos:Crear (quien registra abonos) o Domicilios:Cambiar estado
+// (quien ya puede marcar "Entregado", que hoy cobra el saldo completo).
+// Reglas en el servidor: pedido de contra entrega, no cancelado, con saldo
+// > 0; la suma no supera el saldo; cada línea >= monto mínimo del abono,
+// salvo cuando la suma liquida exactamente el saldo. Los pagos quedan con
+// id_venta NULL (son del pedido, no de una venta adicional).
+router.post(
+  '/:id/pagos-entrega',
+  requierePrivilegioAlguno('Abonos:Crear', 'Domicilios:Cambiar estado'),
+  async (req, res) => {
+    const id = Number.parseInt(req.params.id, 10)
+    if (Number.isNaN(id)) {
+      return res.status(400).json({ error: 'Identificador inválido' })
+    }
+
+    try {
+      const lineas = normalizarLineasPagoEntrega(req.body?.lineas)
+      const clave = String(req.body?.clave_idempotencia || '').trim().slice(0, 70) || null
+      const claveLinea = (i) => (clave ? `${clave}:${i + 1}` : null)
+
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+
+        const { rows } = await client.query(
+          `SELECT p.id_pedido, p.estado,
+                  COALESCE(
+                    p.metodo_pago,
+                    (SELECT metodo FROM pago
+                      WHERE id_pedido = p.id_pedido AND id_venta IS NULL
+                      ORDER BY id_pago LIMIT 1)
+                  ) AS metodo_pago
+             FROM pedido p
+            WHERE p.id_pedido = $1
+            FOR UPDATE`,
+          [id]
+        )
+        const pedido = rows[0]
+        if (!pedido) {
+          throw new ErrorHttp(404, 'Pedido no encontrado')
+        }
+
+        // Reintento de la misma petición: no se duplica nada.
+        if (clave) {
+          const previo = await abonoPorClave(client, claveLinea(0))
+          if (previo) {
+            if (previo.id_pedido !== id || previo.id_venta !== null) {
+              throw new ErrorHttp(409, 'La clave de idempotencia ya fue usada en otro pedido')
+            }
+            const { rows: abonosPrevios } = await client.query(
+              `SELECT id_pago AS id, metodo, monto::float8 AS monto, referencia
+                 FROM pago
+                WHERE clave_idempotencia LIKE $1 AND id_pedido = $2
+                ORDER BY id_pago`,
+              [`${clave}:%`, id]
+            )
+            const estado = await leerEstadoAbonos(client, id)
+            await client.query('COMMIT')
+            return res.status(201).json({
+              abonos: abonosPrevios,
+              pedido: estado,
+              saldo_pendiente: Number(estado?.saldo_pendiente ?? 0),
+            })
+          }
+        }
+
+        if (pedido.estado === ESTADO_CANCELADO) {
+          throw new ErrorHttp(409, 'El pedido está cancelado: no admite pagos')
+        }
+        if (!esContraEntrega(pedido.metodo_pago)) {
+          throw new ErrorHttp(
+            409,
+            'El pago al entregar solo aplica a pedidos contra entrega; los de pago anticipado se confirman con el comprobante'
+          )
+        }
+
+        const saldo = await saldoPendiente(client, id)
+        if (saldo <= 0) {
+          throw new ErrorHttp(409, 'El pedido no tiene saldo pendiente: su pago está completo')
+        }
+
+        const suma = Math.round(lineas.reduce((acc, l) => acc + l.monto, 0) * 100) / 100
+        if (suma > saldo) {
+          throw new ErrorHttp(
+            400,
+            `La suma de los pagos ($${suma}) supera el saldo pendiente ($${saldo})`,
+            'lineas'
+          )
+        }
+
+        // Mismo mínimo que POST /:id/abonos; se exime cuando la suma liquida
+        // el saldo completo (el último cobro puede ser menor que el mínimo).
+        const minimo = await montoMinimo(client)
+        if (suma < saldo) {
+          const indice = lineas.findIndex((l) => l.monto < minimo)
+          if (indice !== -1) {
+            throw new ErrorHttp(
+              400,
+              `Cada pago debe ser mayor o igual a $${minimo} (o la suma debe cubrir todo el saldo)`,
+              `lineas.${indice}.monto`
+            )
+          }
+        }
+
+        const abonos = []
+        let saldoFinal = saldo
+        for (const [i, linea] of lineas.entries()) {
+          const registrado = await registrar(client, {
+            idPedido: id,
+            registradoPor: req.usuario.id,
+            monto: linea.monto,
+            metodo: linea.metodo,
+            referencia: linea.referencia,
+            observacion: 'Pago al entregar',
+            claveIdempotencia: claveLinea(i),
+          })
+          abonos.push(registrado.abono)
+          saldoFinal = Number(registrado.saldo)
+        }
+
+        // Misma regla que POST /:id/abonos al llegar el saldo a 0.
+        if (saldoFinal <= 0) {
+          await client.query(
+            "UPDATE pedido SET estado_pago = 'Pago confirmado' WHERE id_pedido = $1 AND estado <> 'Cancelado'",
+            [id]
+          )
+        }
+
+        const estado = await leerEstadoAbonos(client, id)
+        await client.query('COMMIT')
+
+        return res.status(201).json({
+          abonos,
+          pedido: estado,
+          saldo_pendiente: saldoFinal,
+        })
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {})
+        throw error
+      } finally {
+        client.release()
+      }
+    } catch (error) {
+      if (error.status) {
+        return res.status(error.status).json({
+          error: error.message,
+          ...(error.campo ? { campo: error.campo } : {}),
+        })
+      }
+      console.error('Error en POST /api/pedidos/:id/pagos-entrega:', error.message)
+      res.status(500).json({ error: 'No se pudieron registrar los pagos' })
+    }
+  }
+)
+
 // Mapa en memoria para idempotencia del panel (clave -> id_pedido).
 // Persistente solo en el proceso; para producción conviene migrar a columna/tabla.
 const panelIdempotencia = new Map()

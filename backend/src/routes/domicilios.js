@@ -44,6 +44,21 @@ const SELECT_DOMICILIO = `
          p.costo_envio::float8 AS costo_envio,
          p.costo_envio_pendiente,
          p.total::float8 AS total_pedido,
+         -- Abonado y saldo del pedido con la misma regla que
+         -- services/abonos.js#saldoPendiente (solo pagos con id_venta NULL).
+         COALESCE((SELECT SUM(pg.monto) FROM pago pg
+                    WHERE pg.id_pedido = p.id_pedido AND pg.id_venta IS NULL), 0)::float8
+           AS total_abonado,
+         (p.total - COALESCE((SELECT SUM(pg.monto) FROM pago pg
+                    WHERE pg.id_pedido = p.id_pedido AND pg.id_venta IS NULL), 0))::float8
+           AS saldo_pendiente,
+         p.estado_pago,
+         COALESCE(
+           p.metodo_pago,
+           (SELECT pg.metodo FROM pago pg
+             WHERE pg.id_pedido = p.id_pedido AND pg.id_venta IS NULL
+             ORDER BY pg.id_pago LIMIT 1)
+         ) AS metodo_pago,
          TO_CHAR(d.fecha_programada, 'YYYY-MM-DD') AS fecha_programada,
          TO_CHAR(d.fecha_entrega, 'YYYY-MM-DD') AS fecha_entrega,
          d.observaciones,

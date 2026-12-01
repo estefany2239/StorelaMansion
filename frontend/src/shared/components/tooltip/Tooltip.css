@@ -1,0 +1,92 @@
+/* Globo de ayuda compartido (tienda y panel). Se renderiza en document.body. */
+.tooltip-globo {
+  --tooltip-fondo: #16161a;
+  --tooltip-texto: #ffffff;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483000;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--tooltip-fondo);
+  color: var(--tooltip-texto);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.tooltip-globo.is-visible {
+  opacity: 1;
+}
+
+.tooltip-globo--oscuro {
+  --tooltip-fondo: #f3f4f6;
+  --tooltip-texto: #111114;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.tooltip-flecha {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--tooltip-fondo);
+  transform: rotate(45deg);
+}
+
+.tooltip-globo[data-lado="top"] .tooltip-flecha {
+  bottom: -4px;
+  margin-left: -4px;
+}
+
+.tooltip-globo[data-lado="bottom"] .tooltip-flecha {
+  top: -4px;
+  margin-left: -4px;
+}
+
+.tooltip-globo[data-lado="left"] .tooltip-flecha {
+  right: -4px;
+  margin-top: -4px;
+}
+
+.tooltip-globo[data-lado="right"] .tooltip-flecha {
+  left: -4px;
+  margin-top: -4px;
+}
+
+/* Envoltura solo para disparadores deshabilitados: el span recibe hover/foco. */
+.tooltip-envoltura-deshabilitado {
+  display: inline-flex;
+  max-width: 100%;
+  cursor: not-allowed;
+}
+
+.tooltip-envoltura-deshabilitado:focus {
+  outline: none;
+}
+
+.tooltip-envoltura-deshabilitado:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.tooltip-envoltura-deshabilitado > :disabled {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-globo {
+    transition: none;
+  }
+}

@@ -11,6 +11,7 @@ import { useNotify } from "../../../shared/components/notifications/useNotify.js
 import { obtenerFavoritos } from "../../../shared/services/api";
 import { urlImagen } from "../../../shared/utils/imagenes";
 import "./MisFavoritos.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const IMAGEN_FALLBACK =
   "data:image/svg+xml;utf8," +
@@ -268,19 +269,16 @@ export default function MisFavoritos({
                     {formatearPrecio(favorito.precio)}
                   </span>
 
-                  <button
-                    type="button"
-                    className="fav-card__ver"
-                    onClick={() => abrirDetalle(favorito)}
-                    disabled={!existeReal(favorito)}
-                    title={
-                      existeReal(favorito)
-                        ? "Elegir talla y comprar en el detalle"
-                        : "Este producto ya no está disponible"
-                    }
-                  >
-                    <Eye size={15} /> Ver producto
-                  </button>
+                  <Tooltip texto={existeReal(favorito) ? "Elegir talla y comprar en el detalle" : "Este producto ya no está disponible"}>
+                    <button
+                      type="button"
+                      className="fav-card__ver"
+                      onClick={() => abrirDetalle(favorito)}
+                      disabled={!existeReal(favorito)}
+                    >
+                      <Eye size={15} /> Ver producto
+                    </button>
+                  </Tooltip>
                 </div>
               </article>
             ))}

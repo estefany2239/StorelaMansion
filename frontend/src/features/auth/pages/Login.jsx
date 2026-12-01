@@ -10,6 +10,7 @@ import {
 
 import { iniciarSesion } from "../../../shared/services/api";
 import AuthLayout from "../../../shared/components/auth/AuthLayout";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 export default function Login({
   onBackToHome,
@@ -156,15 +157,17 @@ export default function Login({
                   aria-describedby={camposConError ? "login-error" : undefined}
                   required
                 />
-                <button
-                  type="button"
-                  className="auth-ui__ojo"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                <Tooltip texto={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>
+                  <button
+                    type="button"
+                    className="auth-ui__ojo"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </Tooltip>
               </div>
               <div className="auth-ui__olvido">
                 <button type="button" onClick={onNavigateForgot} className="auth-ui__enlace">

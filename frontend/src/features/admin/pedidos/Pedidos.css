@@ -1217,173 +1217,6 @@ button.pedido-accion-cerrada:hover {
    ABONOS
    ========================================================= */
 
-.pedido-abonos-resumen {
-  margin-top: 14px;
-
-  display: grid;
-
-  grid-template-columns:
-    repeat(3, 1fr);
-
-  gap: 10px;
-}
-
-
-.pedido-abonos-resumen-item {
-  min-height: 56px;
-
-  display: flex;
-
-  flex-direction: column;
-
-  justify-content: center;
-
-  gap: 4px;
-
-  padding: 0 14px;
-
-  box-sizing: border-box;
-
-  border-radius: 9px;
-
-  background:
-    rgba(153, 101, 21, 0.08);
-}
-
-
-.pedido-abonos-resumen-item span {
-  font-size: 10px;
-
-  font-weight: 600;
-
-  letter-spacing: 1px;
-
-  text-transform: uppercase;
-
-  color:
-    #667085;
-}
-
-
-.pedido-abonos-resumen-item strong {
-  font-size: 16px;
-
-  color:
-    #111111;
-}
-
-
-.pedido-abonos-resumen-item strong.abonado {
-  color:
-    #0ca653;
-}
-
-
-.pedido-abonos-resumen-item strong.pendiente {
-  color:
-    #c68a00;
-}
-
-
-.pedido-abonos-resumen-item strong.saldado {
-  color:
-    #0ca653;
-}
-
-
-.pedido-abonos-list {
-  overflow: hidden;
-
-  border:
-    1px solid #e1e1e1;
-
-  border-radius: 9px;
-}
-
-
-.pedido-abono-item {
-  min-height: 52px;
-
-  padding: 8px 14px;
-
-  display: flex;
-
-  align-items: center;
-
-  justify-content: space-between;
-
-  gap: 16px;
-
-  border-bottom:
-    1px solid #e5e5e5;
-}
-
-
-.pedido-abono-item:last-child {
-  border-bottom: none;
-}
-
-
-.pedido-abono-info {
-  display: flex;
-
-  flex-direction: column;
-
-  gap: 3px;
-}
-
-
-.pedido-abono-info strong {
-  font-size: 13px;
-
-  color:
-    #222222;
-}
-
-
-.pedido-abono-info span {
-  font-size: 12px;
-
-  color:
-    #738096;
-}
-
-
-.pedido-abono-valor {
-  font-size: 14px;
-
-  color:
-    #111111;
-}
-
-
-.pedido-abono-form {
-  margin-top: 14px;
-
-  padding: 16px;
-
-  border: 1px dashed
-    rgba(153, 101, 21, 0.5);
-
-  border-radius: 10px;
-
-  background:
-    rgba(153, 101, 21, 0.05);
-}
-
-
-.pedido-abono-form-actions {
-  margin-top: 14px;
-
-  display: flex;
-
-  align-items: center;
-
-  justify-content: flex-end;
-
-  gap: 12px;
-}
-
 
 /* =========================================================
    INFORMACIÓN DETALLE
@@ -1464,24 +1297,6 @@ button.pedido-accion-cerrada:hover {
 /* =========================================================
    MENSAJE PEDIDO ENTREGADO
    ========================================================= */
-
-.pedido-delivered-info {
-  margin-top: 13px;
-
-  padding: 11px 13px;
-
-  border-radius: 8px;
-
-  background:
-    rgba(12, 166, 83, 0.08);
-
-  color:
-    #0b9150;
-
-  font-size: 13px;
-
-  line-height: 1.5;
-}
 
 
 /* =========================================================
@@ -1816,71 +1631,6 @@ button.pedido-accion-cerrada:hover {
 }
 
 
-.admin-container.admin-dark .pedido-abonos-resumen-item {
-  background:
-    rgba(212, 175, 55, 0.10);
-}
-
-
-.admin-container.admin-dark .pedido-abonos-resumen-item span {
-  color:
-    #b0b0b0;
-}
-
-
-.admin-container.admin-dark .pedido-abonos-resumen-item strong {
-  color:
-    var(--admin-text);
-}
-
-
-.admin-container.admin-dark .pedido-abonos-resumen-item strong.abonado,
-.admin-container.admin-dark .pedido-abonos-resumen-item strong.saldado {
-  color:
-    #67d99b;
-}
-
-
-.admin-container.admin-dark .pedido-abonos-resumen-item strong.pendiente {
-  color:
-    #e5b84c;
-}
-
-
-.admin-container.admin-dark .pedido-abonos-list {
-  border-color:
-    rgba(255, 255, 255, 0.10);
-}
-
-
-.admin-container.admin-dark .pedido-abono-item {
-  border-color:
-    rgba(255, 255, 255, 0.10);
-}
-
-
-.admin-container.admin-dark .pedido-abono-info strong,
-.admin-container.admin-dark .pedido-abono-valor {
-  color:
-    var(--admin-text);
-}
-
-
-.admin-container.admin-dark .pedido-abono-info span {
-  color:
-    #b0b0b0;
-}
-
-
-.admin-container.admin-dark .pedido-abono-form {
-  border-color:
-    rgba(212, 175, 55, 0.35);
-
-  background:
-    rgba(212, 175, 55, 0.06);
-}
-
-
 .admin-container.admin-dark .pedido-total-box {
   background:
     rgba(212, 175, 55, 0.10);
@@ -1890,15 +1640,6 @@ button.pedido-accion-cerrada:hover {
 .admin-container.admin-dark .pedido-total-box strong {
   color:
     var(--admin-text);
-}
-
-
-.admin-container.admin-dark .pedido-delivered-info {
-  background:
-    rgba(12, 166, 83, 0.12);
-
-  color:
-    #67d99b;
 }
 
 
@@ -1994,12 +1735,6 @@ button.pedido-accion-cerrada:hover {
     grid-template-columns:
       1fr 1fr;
   }
-
-  .pedido-abonos-resumen {
-    grid-template-columns:
-      1fr;
-  }
-
 }
 
 
@@ -2958,670 +2693,6 @@ button.pedido-accion-cerrada:hover {
   }
 }
 /* =========================================================
-   DETALLE DEL PEDIDO — rediseño (scoped)
-   ========================================================= */
-
-.pedido-modal--detalle {
-  --detalle-tint: #fdeed8;
-  --detalle-border: #e2e2e2;
-}
-
-.admin-container.admin-dark .pedido-modal--detalle {
-  --detalle-tint: rgba(212, 175, 55, 0.12);
-  --detalle-border: rgba(255, 255, 255, 0.14);
-}
-
-.pedido-modal-overlay--detalle {
-  padding: 24px;
-}
-
-.pedido-modal--detalle {
-  background: var(--admin-card);
-  border: 1px solid var(--admin-border);
-  border-radius: 18px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
-  max-width: 760px;
-  max-height: calc(100vh - 50px);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  padding: 20px 24px;
-}
-
-.pedido-modal--detalle .pedido-modal-header {
-  margin: -20px -24px 0;
-  padding: 12px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--admin-border);
-  box-shadow: none;
-  background: transparent;
-  flex-shrink: 0;
-}
-
-.pedido-modal--detalle .pedido-modal-header h3 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--admin-text);
-}
-
-.pedido-modal--detalle .pedido-modal-close {
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  color: var(--admin-text-muted);
-  cursor: pointer;
-  border-radius: 8px;
-}
-
-.pedido-modal--detalle .pedido-modal-close:hover {
-  background: var(--admin-hover) !important;
-  color: var(--admin-gold) !important;
-}
-
-.pedido-modal--detalle .pedido-modal-body {
-  padding: 16px 0 0 0;
-  background: var(--admin-card);
-  overflow-y: auto;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-/* Resumen */
-.pedido-modal--detalle .detalle-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pedido-modal--detalle .detalle-summary-row {
-  display: grid;
-  gap: 12px;
-}
-
-.pedido-modal--detalle .detalle-summary-row--3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.pedido-modal--detalle .detalle-summary-row--2 {
-  grid-template-columns: 1fr 2fr;
-}
-
-.pedido-modal--detalle .detalle-summary-card {
-  background: var(--detalle-tint);
-  border: none;
-  border-radius: 14px;
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.pedido-modal--detalle .detalle-summary-label {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--admin-text-muted);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.pedido-modal--detalle .detalle-summary-value {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--admin-text);
-  line-height: 1.2;
-}
-
-.pedido-modal--detalle .detalle-summary-value--gold {
-  color: #b8860b;
-  font-size: 20px;
-}
-
-.pedido-modal--detalle .detalle-summary-sub {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--admin-text-muted);
-}
-
-/* Divisor */
-.pedido-modal--detalle .detalle-divider {
-  height: 2px;
-  background: var(--admin-gold);
-  border: none;
-  margin: 18px 0;
-}
-
-/* Cuadrícula de datos */
-.pedido-modal--detalle .detalle-data-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  align-items: start;
-}
-
-.pedido-modal--detalle .detalle-data-col {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pedido-modal--detalle .detalle-data-pill {
-  display: grid;
-  grid-template-columns: 150px 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--admin-card);
-  border: 1px solid var(--detalle-border);
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.pedido-modal--detalle .detalle-data-label {
-  font-size: 13px;
-  color: var(--admin-text-muted);
-  text-transform: none;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.pedido-modal--detalle .detalle-data-value {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--admin-text);
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.pedido-modal--detalle .detalle-estado-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--detalle-tint);
-  color: #b8860b;
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-/* Ver más datos */
-.pedido-modal--detalle .detalle-ver-mas {
-  background: transparent;
-  border: none;
-  color: #b8860b;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  margin: 14px 0 10px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.pedido-modal--detalle .detalle-ver-mas:hover {
-  text-decoration: underline;
-}
-
-/* Productos */
-.pedido-modal--detalle .detalle-products {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.pedido-modal--detalle .detalle-product-card {
-  background: var(--admin-card);
-  border: 1px solid var(--detalle-border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.pedido-modal--detalle .detalle-product-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.pedido-modal--detalle .detalle-product-name {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--admin-text);
-}
-
-.pedido-modal--detalle .detalle-product-meta {
-  font-size: 13px;
-  color: var(--admin-text-muted);
-}
-
-.pedido-modal--detalle .detalle-product-price {
-  font-size: 13px;
-  color: var(--admin-text-muted);
-}
-
-.pedido-modal--detalle .detalle-product-subtotal {
-  border-left: 2px solid var(--admin-gold);
-  padding-left: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  min-width: 110px;
-}
-
-.pedido-modal--detalle .detalle-product-subtotal-label {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--admin-text-muted);
-}
-
-.pedido-modal--detalle .detalle-product-subtotal-value {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--admin-text);
-}
-
-/* Historial de abonos */
-.pedido-modal--detalle .detalle-historial-wrap {
-  margin-top: 18px;
-}
-
-.pedido-modal--detalle .detalle-historial {
-  border: 1px solid var(--detalle-border);
-  border-radius: 10px;
-  overflow-x: auto;
-  max-width: 100%;
-}
-
-.pedido-modal--detalle .detalle-historial .abonos-historial-table {
-  width: 100%;
-  table-layout: auto;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.pedido-modal--detalle .detalle-historial .abonos-historial-table th {
-  background: var(--detalle-tint);
-  color: var(--admin-text);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 10px 8px;
-  text-align: center;
-  text-transform: none;
-  letter-spacing: 0;
-  white-space: normal;
-  border-bottom: 1px solid var(--admin-border);
-  overflow-wrap: anywhere;
-}
-
-.pedido-modal--detalle .detalle-historial .abonos-historial-table td {
-  padding: 10px 8px;
-  font-size: 13px;
-  border-bottom: 1px solid var(--admin-border);
-  color: var(--admin-text);
-  text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.pedido-modal--detalle .detalle-historial .abonos-historial-table tr:last-child td {
-  border-bottom: none;
-}
-
-.pedido-modal--detalle .detalle-historial .abonos-historial-valor {
-  color: #15803d;
-  font-weight: 700;
-}
-
-.pedido-modal--detalle .detalle-historial .abonos-metodo {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(59, 130, 246, .10);
-  color: #2563eb;
-}
-
-/* Verificación del pago */
-.pedido-modal--detalle .detalle-payment-verification {
-  background: var(--detalle-tint);
-  border: none;
-  border-radius: 12px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.pedido-modal--detalle .detalle-payment-amount {
-  margin: 0;
-  font-size: 13px;
-  color: var(--admin-text-muted);
-}
-
-.pedido-modal--detalle .detalle-payment-amount strong {
-  color: var(--admin-text);
-}
-
-.pedido-modal--detalle .detalle-payment-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.pedido-modal--detalle .detalle-payment-confirm {
-  height: 40px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 10px;
-  background: var(--admin-grad);
-  color: var(--admin-on-gold);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(212, 160, 23, .30);
-}
-
-.pedido-modal--detalle .detalle-payment-confirm:hover {
-  filter: brightness(1.05);
-}
-
-.pedido-modal--detalle .detalle-payment-reject {
-  height: 40px;
-  padding: 0 16px;
-  border: 1.5px solid #e53935;
-  border-radius: 10px;
-  background: transparent;
-  color: #e53935;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pedido-modal--detalle .detalle-payment-reject:hover {
-  background: rgba(229, 57, 53, .08);
-}
-
-/* Footer */
-.pedido-modal--detalle .pedido-modal-footer {
-  min-height: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 16px 0 0 0;
-  border-top: none;
-  background: transparent;
-  flex-shrink: 0;
-}
-
-.pedido-modal--detalle .detalle-registrar-abono-button {
-  height: 44px;
-  padding: 0 28px;
-  border: 1.5px solid #b8860b;
-  border-radius: 999px;
-  background: transparent;
-  color: #b8860b;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.pedido-modal--detalle .detalle-registrar-abono-button:hover {
-  background: var(--detalle-tint);
-}
-
-.pedido-modal--detalle .detail-cerrar-button {
-  height: 44px;
-  padding: 0 32px;
-  border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #b8860b, #e0b13c);
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pedido-modal--detalle .detail-cerrar-button:hover {
-  filter: brightness(1.05);
-}
-
-/* Dark mode overrides */
-.admin-container.admin-dark .pedido-modal--detalle .detalle-summary-label,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-data-label,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-product-meta,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-product-price,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-product-subtotal-label,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-payment-amount {
-  color: var(--admin-text-muted) !important;
-}
-
-.admin-container.admin-dark .pedido-modal--detalle .detalle-historial .abonos-historial-valor {
-  color: #34d399 !important;
-}
-
-.admin-container.admin-dark .pedido-modal--detalle .detalle-historial .abonos-metodo {
-  color: #60a5fa;
-}
-
-.admin-container.admin-dark .pedido-modal--detalle .detalle-payment-reject {
-  color: #ef4444;
-  border-color: #ef4444;
-}
-
-.admin-container.admin-dark .pedido-modal--detalle .detalle-summary-value--gold,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-estado-badge,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-ver-mas,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-registrar-abono-button {
-  color: var(--admin-gold);
-}
-
-.admin-container.admin-dark .pedido-modal--detalle .detalle-registrar-abono-button {
-  border-color: var(--admin-gold);
-}
-
-/* Ventas adicionales enlazadas al pedido (solo informativo) */
-.pedido-modal--detalle .detalle-ventas-adicionales {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 16px;
-}
-.pedido-modal--detalle .detalle-venta-adicional {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.pedido-modal--detalle .detalle-venta-adicional-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.pedido-modal--detalle .detalle-venta-adicional-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border: 1px solid rgba(153, 101, 21, .24);
-  border-radius: 999px;
-  background: #f7f0dc;
-  color: var(--admin-gold-dark, #996515);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .3px;
-}
-.pedido-modal--detalle .detalle-venta-adicional-valor {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--admin-text);
-  font-size: 14px;
-  font-weight: 700;
-}
-.pedido-modal--detalle .detalle-venta-adicional-estado {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.pedido-modal--detalle .detalle-venta-adicional-estado.pagada { background: rgba(16, 185, 129, .12); color: #047857; }
-.pedido-modal--detalle .detalle-venta-adicional-estado.pendiente { background: rgba(245, 158, 11, .14); color: #b45309; }
-.pedido-modal--detalle .detalle-venta-adicional-estado.anulada { background: rgba(239, 68, 68, .12); color: #b91c1c; }
-.pedido-modal--detalle .detalle-venta-adicional-aviso {
-  color: #b45309;
-  font-size: 12px;
-  font-weight: 600;
-}
-.pedido-modal--detalle .detalle-ventas-adicionales-totales {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--detalle-tint);
-  font-size: 13px;
-}
-.pedido-modal--detalle .detalle-ventas-adicionales-totales > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--admin-text-muted);
-}
-.pedido-modal--detalle .detalle-ventas-adicionales-totales strong { color: var(--admin-text); }
-
-.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-tag,
-[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-tag {
-  border-color: rgba(212, 175, 55, .3);
-  background: rgba(212, 175, 55, .12);
-  color: var(--admin-gold, #d4af37);
-}
-.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.pagada,
-[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.pagada { color: #34d399; }
-.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.pendiente,
-.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-aviso,
-[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.pendiente,
-[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-aviso { color: #fbbf24; }
-.admin-container.admin-dark .pedido-modal--detalle .detalle-venta-adicional-estado.anulada,
-[data-tema="oscuro"] .pedido-modal--detalle .detalle-venta-adicional-estado.anulada { color: #f87171; }
-
-/* Detalle del pedido con el modal dorado compartido (DetalleModal): la
-   clase pedido-modal--detalle se conserva solo para las piezas internas
-   (verificación de pago, ventas adicionales, historial, abono). Aquí se
-   anula su caja antigua para que mande detalleModal.css. */
-.detalle-modal.pedido-modal--detalle {
-  padding: 0;
-  border: none;
-  border-radius: 20px;
-  max-width: 940px;
-  max-height: calc(100vh - 40px);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
-}
-
-.admin-container.admin-dark .detalle-modal.pedido-modal--detalle {
-  border: 1px solid #333333;
-}
-
-.detalle-modal.pedido-modal--detalle .detalle-ver-mas {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.detalle-modal.pedido-modal--detalle .detalle-historial-wrap,
-.detalle-modal.pedido-modal--detalle .detalle-ventas-adicionales {
-  margin-top: 0;
-}
-
-.detalle-modal.pedido-modal--detalle .detalle-modal-footer-info {
-  flex-wrap: wrap;
-}
-
-@media (max-width: 900px) {
-  .detalle-modal.pedido-modal--detalle {
-    max-width: 100%;
-    padding: 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .detalle-modal.pedido-modal--detalle {
-    max-height: calc(100vh - 20px);
-    border-radius: 16px;
-  }
-}
-
-/* Responsive */
-@media (max-width: 900px) {
-  .pedido-modal-overlay--detalle {
-    padding: 12px;
-  }
-  .pedido-modal--detalle {
-    max-width: 100%;
-    max-height: 92vh;
-    padding: 16px;
-  }
-}
-
-@media (max-width: 700px) {
-  .pedido-modal--detalle .detalle-summary-row--3 {
-    grid-template-columns: 1fr;
-  }
-  .pedido-modal--detalle .detalle-summary-row--2 {
-    grid-template-columns: 1fr;
-  }
-  .pedido-modal--detalle .detalle-data-grid {
-    grid-template-columns: 1fr;
-  }
-  .pedido-modal--detalle .detalle-product-card {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .pedido-modal--detalle .detalle-product-subtotal {
-    border-left: none;
-    border-top: 2px solid var(--admin-gold);
-    padding-left: 0;
-    padding-top: 10px;
-    width: 100%;
-    align-items: flex-start;
-  }
-  .pedido-modal--detalle .detalle-historial {
-    overflow-x: auto;
-  }
-}
-
-@media (max-width: 640px) {
-  .pedido-modal--detalle .detalle-data-grid {
-    grid-template-columns: 1fr;
-  }
-  .pedido-modal--detalle .detalle-data-pill {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-/* =========================================================
    REGISTRO / EDICIÓN DE PEDIDO — rediseño (scoped)
    ========================================================= */
 
@@ -4057,50 +3128,176 @@ button.pedido-accion-cerrada:hover {
   }
 }
 /* Historial de abonos abierto desde la tabla de pedidos. */
-.pedido-abonos-overlay {
-  z-index: 1100;
+/* Usa la base compartida .am-* (shared/AdminModal.css); aquí solo lo
+   propio: ancho, línea dorada, tarjetas, barra y formulario. */
+
+.admin-container .pedido-abonos-modal {
+  max-width: min(900px, 96vw);
+  max-height: calc(100dvh - 48px);
 }
 
-.pedido-abonos-modal {
-  width: min(760px, 100%);
-  max-height: min(86vh, 900px);
-  overflow: auto;
-  background: var(--admin-card);
-  color: var(--admin-text);
-  border: 1px solid var(--admin-border);
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .2);
+.admin-container .pedido-abonos-header {
+  border-bottom: 1px solid var(--admin-gold);
 }
 
-.pedido-abonos-modal .pedido-modal-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--admin-card);
+.admin-container .pedido-abonos-header h3 {
+  font-weight: 700;
 }
 
-.pedido-abonos-resumen {
+/* Resumen: 3 tarjetas neutras */
+.admin-container .pedido-abonos-resumen {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 22px;
 }
 
-.pedido-abonos-resumen > div {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
+.admin-container .pedido-abonos-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
   border: 1px solid var(--admin-border);
-  border-radius: 12px;
-  background: var(--admin-bg);
+  border-radius: 14px;
+  background: var(--admin-card);
 }
 
-.pedido-abonos-resumen span { color: var(--admin-text-secondary); font-size: 13px; }
-.pedido-abonos-resumen strong { color: var(--admin-text); font-size: 17px; }
-.pedido-abonos-estado { padding: 20px 0; color: var(--admin-text-secondary); }
-.pedido-abonos-error { color: var(--admin-danger, #b42318); }
-.pedido-abonos-footer { display: flex; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--admin-border); }
-
-@media (max-width: 600px) {
-  .pedido-abonos-resumen { grid-template-columns: 1fr; }
+.admin-container .pedido-abonos-tarjeta span {
+  font-size: 13px;
+  color: var(--admin-text-muted);
 }
+
+.admin-container .pedido-abonos-tarjeta strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--admin-text);
+  line-height: 1.2;
+}
+
+.admin-container .pedido-abonos-tarjeta .pedido-abonos-saldo {
+  color: #a9790a;
+}
+
+.admin-container .pedido-abonos-tarjeta .pedido-abonos-saldo.pagado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #15803d;
+}
+
+.admin-container.admin-dark .pedido-abonos-tarjeta .pedido-abonos-saldo {
+  color: var(--admin-gold);
+}
+
+.admin-container.admin-dark .pedido-abonos-tarjeta .pedido-abonos-saldo.pagado {
+  color: #4ade80;
+}
+
+/* Barra de progreso "N% abonado" */
+.admin-container .pedido-abonos-progreso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 4px;
+}
+
+.admin-container .pedido-abonos-progreso-barra {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--admin-border);
+  overflow: hidden;
+}
+
+.admin-container .pedido-abonos-progreso-barra span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--admin-gold-dark, #a98718), var(--admin-gold));
+  transition: width 0.3s ease;
+}
+
+.admin-container .pedido-abonos-progreso-texto {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text-muted);
+  white-space: nowrap;
+}
+
+/* Tabla con scroll interno solo si hay muchos movimientos */
+.admin-container .pedido-abonos-historial {
+  max-height: min(44vh, 420px);
+}
+
+.admin-container .pedido-abonos-estado {
+  padding: 20px 0;
+  color: var(--admin-text-secondary);
+}
+
+.admin-container .pedido-abonos-error {
+  color: var(--admin-danger, #b42318);
+}
+
+/* Pie: dorado a la izquierda, Cerrar a la derecha */
+.admin-container .pedido-abonos-registrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.admin-container .pedido-abonos-registrar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-container .pedido-abonos-cerrar {
+  min-width: 120px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Formulario "Registrar abono" dentro del modal */
+.admin-container .pedido-abono-form {
+  margin-top: 18px;
+  padding: 0 18px 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-card);
+}
+
+.admin-container .pedido-abono-form .pedido-abono-form-titulo {
+  margin: 16px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--admin-gold);
+}
+
+.admin-container .pedido-abono-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* "Ver detalle": resumen de pagos con acceso al modal de abonos */
+
+
+@media (max-width: 640px) {
+  .admin-container .pedido-abonos-resumen {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-container .pedido-abonos-footer > * {
+    width: 100%;
+  }
+
+  .admin-container .pedido-abono-form {
+    padding: 0 14px 14px;
+  }
+
+  .admin-container .pedido-abono-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  }

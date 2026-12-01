@@ -46,6 +46,7 @@ import "./AdminTheme.css";
 import "./AdminDesign.css";
 import "./shared/AdminModal.css";
 import "./AdminDarkPalette.css";
+import Tooltip from "../../shared/components/tooltip/Tooltip";
 
 export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
@@ -406,31 +407,27 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
             return (
 
-              <button
-                key={item.vista}
-                type="button"
-                className={
-                  activo
-                    ? "admin-link active"
-                    : "admin-link"
-                }
-                title={
-                  sidebarColapsado
-                    ? item.nombre
-                    : undefined
-                }
-                onClick={() =>
-                  setAdminView(item.vista)
-                }
-              >
+              <Tooltip key={item.vista} texto={sidebarColapsado ? item.nombre : undefined} lado="right">
+                <button
+                  type="button"
+                  className={
+                    activo
+                      ? "admin-link active"
+                      : "admin-link"
+                  }
+                  onClick={() =>
+                    setAdminView(item.vista)
+                  }
+                >
 
-                <Icon size={17} />
+                  <Icon size={17} />
 
-                <span>
-                  {item.nombre}
-                </span>
+                  <span>
+                    {item.nombre}
+                  </span>
 
-              </button>
+                </button>
+              </Tooltip>
 
             );
 
@@ -445,38 +442,35 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
             <div className="admin-menu-accordion">
 
-            <button
-              type="button"
-              className={
-                gestionProductosAbierto
-                  ? "admin-link admin-accordion-toggle open"
-                  : "admin-link admin-accordion-toggle"
-              }
-              title={
-                sidebarColapsado
-                  ? "Gestión de Productos"
-                  : undefined
-              }
-              onClick={() =>
-                setGestionProductosAbierto(
-                  (actual) => !actual
-                )
-              }
-            >
+            <Tooltip texto={sidebarColapsado ? "Gestión de Productos" : undefined} lado="right">
+              <button
+                type="button"
+                className={
+                  gestionProductosAbierto
+                    ? "admin-link admin-accordion-toggle open"
+                    : "admin-link admin-accordion-toggle"
+                }
+                onClick={() =>
+                  setGestionProductosAbierto(
+                    (actual) => !actual
+                  )
+                }
+              >
 
-              <Package size={17} />
+                <Package size={17} />
 
-              <span>
-                Gestión de Productos
-              </span>
+                <span>
+                  Gestión de Productos
+                </span>
 
-              <ChevronDown
-                 size={15}
+                <ChevronDown
+                   size={15}
 
-                className="admin-accordion-arrow"
-              />
+                  className="admin-accordion-arrow"
+                />
 
-            </button>
+              </button>
+            </Tooltip>
 
             {gestionProductosAbierto && (
 
@@ -491,31 +485,27 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
                   return (
 
-                    <button
-                      key={item.vista}
-                      type="button"
-                      className={
-                        activo
-                          ? "admin-link admin-submenu-link active"
-                          : "admin-link admin-submenu-link"
-                      }
-                      title={
-                        sidebarColapsado
-                          ? item.nombre
-                          : undefined
-                      }
-                      onClick={() =>
-                        setAdminView(item.vista)
-                      }
-                    >
+                    <Tooltip key={item.vista} texto={sidebarColapsado ? item.nombre : undefined} lado="right">
+                      <button
+                        type="button"
+                        className={
+                          activo
+                            ? "admin-link admin-submenu-link active"
+                            : "admin-link admin-submenu-link"
+                        }
+                        onClick={() =>
+                          setAdminView(item.vista)
+                        }
+                      >
 
-                      <Icon size={14} />
+                        <Icon size={14} />
 
-                      <span>
-                        {item.nombre}
-                      </span>
+                        <span>
+                          {item.nombre}
+                        </span>
 
-                    </button>
+                      </button>
+                    </Tooltip>
 
                   );
 
@@ -538,38 +528,35 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
           <div className="admin-menu-accordion">
 
-            <button
-              type="button"
-              className={
-                gestionVentasAbierto
-                  ? "admin-link admin-accordion-toggle open"
-                  : "admin-link admin-accordion-toggle"
-              }
-              title={
-                sidebarColapsado
-                  ? "Gestión de Ventas"
-                  : undefined
-              }
-              onClick={() =>
-                setGestionVentasAbierto(
-                  (actual) => !actual
-                )
-              }
-            >
+            <Tooltip texto={sidebarColapsado ? "Gestión de Ventas" : undefined} lado="right">
+              <button
+                type="button"
+                className={
+                  gestionVentasAbierto
+                    ? "admin-link admin-accordion-toggle open"
+                    : "admin-link admin-accordion-toggle"
+                }
+                onClick={() =>
+                  setGestionVentasAbierto(
+                    (actual) => !actual
+                  )
+                }
+              >
 
-              <ShoppingCart size={17} />
+                <ShoppingCart size={17} />
 
-              <span>
-                Gestión de Ventas
-              </span>
+                <span>
+                  Gestión de Ventas
+                </span>
 
-              <ChevronDown
-                 size={15}
+                <ChevronDown
+                   size={15}
 
-                className="admin-accordion-arrow"
-              />
+                  className="admin-accordion-arrow"
+                />
 
-            </button>
+              </button>
+            </Tooltip>
 
             {gestionVentasAbierto && (
 
@@ -584,31 +571,27 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
                   return (
 
-                    <button
-                      key={item.vista}
-                      type="button"
-                      className={
-                        activo
-                          ? "admin-link admin-submenu-link active"
-                          : "admin-link admin-submenu-link"
-                      }
-                      title={
-                        sidebarColapsado
-                          ? item.nombre
-                          : undefined
-                      }
-                      onClick={() =>
-                        setAdminView(item.vista)
-                      }
-                    >
+                    <Tooltip key={item.vista} texto={sidebarColapsado ? item.nombre : undefined} lado="right">
+                      <button
+                        type="button"
+                        className={
+                          activo
+                            ? "admin-link admin-submenu-link active"
+                            : "admin-link admin-submenu-link"
+                        }
+                        onClick={() =>
+                          setAdminView(item.vista)
+                        }
+                      >
 
-                      <Icon size={14} />
+                        <Icon size={14} />
 
-                      <span>
-                        {item.nombre}
-                      </span>
+                        <span>
+                          {item.nombre}
+                        </span>
 
-                    </button>
+                      </button>
+                    </Tooltip>
 
                   );
 
@@ -630,37 +613,34 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
           <div className="admin-menu-accordion">
 
-            <button
-              type="button"
-              className={
-                gestionComprasAbierto
-                  ? "admin-link admin-accordion-toggle open"
-                  : "admin-link admin-accordion-toggle"
-              }
-              title={
-                sidebarColapsado
-                  ? "Gestión de Compras"
-                  : undefined
-              }
-              onClick={() =>
-                setGestionComprasAbierto(
-                  (actual) => !actual
-                )
-              }
-            >
+            <Tooltip texto={sidebarColapsado ? "Gestión de Compras" : undefined} lado="right">
+              <button
+                type="button"
+                className={
+                  gestionComprasAbierto
+                    ? "admin-link admin-accordion-toggle open"
+                    : "admin-link admin-accordion-toggle"
+                }
+                onClick={() =>
+                  setGestionComprasAbierto(
+                    (actual) => !actual
+                  )
+                }
+              >
 
-              <Building2 size={17} />
+                <Building2 size={17} />
 
-              <span>
-                Gestión de Compras
-              </span>
+                <span>
+                  Gestión de Compras
+                </span>
 
-              <ChevronDown
-                size={15}
-                className="admin-accordion-arrow"
-              />
+                <ChevronDown
+                  size={15}
+                  className="admin-accordion-arrow"
+                />
 
-            </button>
+              </button>
+            </Tooltip>
 
             {gestionComprasAbierto && (
 
@@ -675,31 +655,27 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
                   return (
 
-                    <button
-                      key={item.vista}
-                      type="button"
-                      className={
-                        activo
-                          ? "admin-link admin-submenu-link active"
-                          : "admin-link admin-submenu-link"
-                      }
-                      title={
-                        sidebarColapsado
-                          ? item.nombre
-                          : undefined
-                      }
-                      onClick={() =>
-                        setAdminView(item.vista)
-                      }
-                    >
+                    <Tooltip key={item.vista} texto={sidebarColapsado ? item.nombre : undefined} lado="right">
+                      <button
+                        type="button"
+                        className={
+                          activo
+                            ? "admin-link admin-submenu-link active"
+                            : "admin-link admin-submenu-link"
+                        }
+                        onClick={() =>
+                          setAdminView(item.vista)
+                        }
+                      >
 
-                      <Icon size={14} />
+                        <Icon size={14} />
 
-                      <span>
-                        {item.nombre}
-                      </span>
+                        <span>
+                          {item.nombre}
+                        </span>
 
-                    </button>
+                      </button>
+                    </Tooltip>
 
                   );
 
@@ -730,14 +706,15 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
           <div className="admin-navbar-left">
 
-            <button
-              type="button"
-              className="admin-navbar-hamburger"
-              title="Menú"
-              onClick={alternarSidebar}
-            >
-              <Menu size={18} />
-            </button>
+            <Tooltip texto="Mostrar u ocultar menú" lado="bottom">
+              <button
+                type="button"
+                className="admin-navbar-hamburger"
+                onClick={alternarSidebar}
+              >
+                <Menu size={18} />
+              </button>
+            </Tooltip>
 
             <div className="admin-navbar-breadcrumbs">
               <span>Panel</span>
@@ -780,24 +757,26 @@ export default function AdminLayout({ user, onLogout, onUserUpdated }) {
 
           <div className="admin-navbar-profile" ref={perfilMenuRef}>
 
-            <button
-              type="button"
-              className="admin-navbar-avatar-button"
-              onClick={() => setMenuPerfilAbierto((actual) => !actual)}
-            >
-              <span className="admin-navbar-avatar">
-                {fotoPerfil ? (
-                  <img
-                    src={fotoPerfil}
-                    alt="Perfil"
-                    className="admin-navbar-avatar-img"
-                  />
-                ) : (
-                  <UserRound size={18} />
-                )}
-              </span>
-              <ChevronDown size={14} className="admin-navbar-profile-arrow" />
-            </button>
+            <Tooltip texto="Mi cuenta" lado="bottom">
+              <button
+                type="button"
+                className="admin-navbar-avatar-button"
+                onClick={() => setMenuPerfilAbierto((actual) => !actual)}
+              >
+                <span className="admin-navbar-avatar">
+                  {fotoPerfil ? (
+                    <img
+                      src={fotoPerfil}
+                      alt="Perfil"
+                      className="admin-navbar-avatar-img"
+                    />
+                  ) : (
+                    <UserRound size={18} />
+                  )}
+                </span>
+                <ChevronDown size={14} className="admin-navbar-profile-arrow" />
+              </button>
+            </Tooltip>
 
             {menuPerfilAbierto && (
               <div className="admin-navbar-profile-menu">

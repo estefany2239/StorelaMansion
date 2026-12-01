@@ -490,7 +490,7 @@
 .admin-container .modal-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 18px 20px;
   align-items: start;
 }
 
@@ -600,6 +600,25 @@
   color: var(--admin-cta-gold);
 }
 
+/* ---------- Fecha con icono propio (reusa .modal-select) ---------- */
+
+.admin-container .modal-fecha input.modal-control {
+  padding-right: 42px;
+}
+
+/* El indicador nativo cubre la zona del icono (invisible) para abrir el calendario */
+.admin-container .modal-fecha input.modal-control::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 /* ---------- Nota informativa ---------- */
 
 .admin-container .modal-nota {
@@ -634,6 +653,14 @@
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
+}
+
+/* Contenido junto al icono (casilla + ayuda) */
+.admin-container .modal-nota-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .admin-container .modal-check {

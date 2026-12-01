@@ -21,6 +21,7 @@ import ConfirmDialog from "../shared/ConfirmDialog";
 import { actualizarFotoPerfil } from "../../../shared/services/api";
 
 import "./Perfil.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 export default function Perfil({
   user,
@@ -244,15 +245,17 @@ export default function Perfil({
             ) : (
               <UserRound size={52} strokeWidth={1.5} />
             )}
-            <button
-              type="button"
-              className="perfil-avatar-edit"
-              onClick={() => inputFotoRef.current?.click()}
-              disabled={subiendoFoto}
-              aria-label="Cambiar foto"
-            >
-              <Pencil size={14} strokeWidth={2} />
-            </button>
+            <Tooltip texto="Cambiar foto">
+              <button
+                type="button"
+                className="perfil-avatar-edit"
+                onClick={() => inputFotoRef.current?.click()}
+                disabled={subiendoFoto}
+                aria-label="Cambiar foto"
+              >
+                <Pencil size={14} strokeWidth={2} />
+              </button>
+            </Tooltip>
           </div>
 
           <input
@@ -334,7 +337,7 @@ export default function Perfil({
                 <UserRound size={22} strokeWidth={1.5} />
               </div>
               <div className="perfil-field-body">
-                <label>ID USUARIO</label>
+                <label>CÓDIGO</label>
                 <div className="perfil-input perfil-input-bold">{perfil.id}</div>
               </div>
             </div>
@@ -435,13 +438,15 @@ export default function Perfil({
               <h3>
                 Actualizar perfil
               </h3>
-              <button
-                type="button"
-                className="rol-modal-close am-close"
-                onClick={cerrarModal}
-              >
-                <X size={20} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="rol-modal-close am-close"
+                  onClick={cerrarModal}
+                >
+                  <X size={20} />
+                </button>
+              </Tooltip>
             </div>
 
             <form className="am-form-wrap" onSubmit={guardarPerfil}>

@@ -225,62 +225,141 @@
    BOTONES
    ========================================================= */
 
-.cfg-btn {
+/* La página vive dentro de .landing, cuyo reset
+   (.landing button { background:none; border:0; padding:0 }, Landing.css)
+   tiene más especificidad que una sola clase. Por eso los botones se
+   declaran con ".configuracion-section .cfg-btn…" (dos clases).
+
+   Variantes reutilizables de esta página:
+     .cfg-btn-primary        → acción principal (dorado)
+     .cfg-btn-outline        → secundaria (contorno gris)
+     .cfg-btn-danger-outline → destructiva (contorno rojo)
+     .cfg-btn-danger         → confirmación destructiva del modal */
+
+.configuracion-section {
+  --cfg-btn-sec-bg: #ffffff;
+  --cfg-btn-sec-borde: #c7ccd4;
+  --cfg-btn-sec-texto: #1f2937;
+  --cfg-btn-sec-hover: #f5f6f8;
+  --cfg-btn-peligro-borde: rgba(220, 38, 38, 0.45);
+  --cfg-btn-peligro-borde-fuerte: #dc2626;
+  --cfg-btn-peligro-texto: #b91c1c;
+  --cfg-btn-peligro-bg: #ffffff;
+  --cfg-btn-peligro-hover: rgba(220, 38, 38, 0.07);
+}
+
+[data-tema="oscuro"] .configuracion-section,
+[data-theme="dark"] .configuracion-section {
+  --cfg-btn-sec-bg: transparent;
+  --cfg-btn-sec-borde: rgba(255, 255, 255, 0.32);
+  --cfg-btn-sec-texto: #f3f4f6;
+  --cfg-btn-sec-hover: rgba(255, 255, 255, 0.06);
+  --cfg-btn-peligro-borde: rgba(248, 113, 113, 0.55);
+  --cfg-btn-peligro-borde-fuerte: #f87171;
+  --cfg-btn-peligro-texto: #fca5a5;
+  --cfg-btn-peligro-bg: transparent;
+  --cfg-btn-peligro-hover: rgba(248, 113, 113, 0.1);
+}
+
+.configuracion-section .cfg-btn,
+.cfg-modal .cfg-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 42px;
-  padding: 0 20px;
-  border-radius: 10px;
-  font-size: 13.5px;
-  font-weight: 700;
+  height: 44px;
+  padding: 0 22px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    filter 0.2s ease;
 }
 
-.cfg-btn-primary {
-  border: none;
-  background-color: var(--gold);
-  color: #000000;
+.configuracion-section .cfg-btn:focus-visible,
+.cfg-modal .cfg-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 
-.cfg-btn-primary:hover {
-  background-color: var(--gold-light);
+.configuracion-section .cfg-btn:disabled,
+.cfg-modal .cfg-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Principal: degradado dorado como "Continuar compra" del carrito */
+.configuracion-section .cfg-btn-primary,
+.cfg-modal .cfg-btn-primary {
+  height: 46px;
+  padding: 0 24px;
+  border: 0;
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
+  color: #111111;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.28);
+}
+
+.configuracion-section .cfg-btn-primary:hover:not(:disabled),
+.cfg-modal .cfg-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05) saturate(1.08);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.28);
+  box-shadow: 0 8px 20px rgba(212, 175, 55, 0.38);
 }
 
-.cfg-btn-outline {
-  border: 1px solid var(--border-color);
-  background-color: transparent;
-  color: var(--text-primary);
+/* Secundaria: contorno gris */
+.configuracion-section .cfg-btn-outline,
+.cfg-modal .cfg-btn-outline {
+  border: 1px solid var(--cfg-btn-sec-borde);
+  background: var(--cfg-btn-sec-bg);
+  color: var(--cfg-btn-sec-texto);
 }
 
-.cfg-btn-outline:hover {
+.configuracion-section .cfg-btn-outline:hover:not(:disabled),
+.cfg-modal .cfg-btn-outline:hover:not(:disabled) {
   border-color: var(--gold);
-  color: var(--gold);
+  background: var(--cfg-btn-sec-hover);
 }
 
-.cfg-btn-danger-outline {
-  border: 1px solid rgba(232, 93, 93, 0.55);
-  background-color: transparent;
-  color: #e85d5d;
+/* Destructiva: contorno rojo (nunca rojo sólido en la página) */
+.configuracion-section .cfg-btn-danger-outline {
+  border: 1px solid var(--cfg-btn-peligro-borde);
+  background: var(--cfg-btn-peligro-bg);
+  color: var(--cfg-btn-peligro-texto);
 }
 
-.cfg-btn-danger-outline:hover {
-  background-color: rgba(232, 93, 93, 0.1);
-  border-color: #e85d5d;
+.configuracion-section .cfg-btn-danger-outline:hover:not(:disabled) {
+  border-color: var(--cfg-btn-peligro-borde-fuerte);
+  background: var(--cfg-btn-peligro-hover);
 }
 
-.cfg-btn-danger {
-  border: none;
-  background-color: #c94a4a;
+/* Confirmación destructiva dentro del modal */
+.cfg-modal .cfg-btn-danger {
+  border: 0;
+  background: #c94a4a;
   color: #ffffff;
 }
 
-.cfg-btn-danger:hover {
-  background-color: #b53f3f;
+.cfg-modal .cfg-btn-danger:hover:not(:disabled) {
+  background: #b53f3f;
+}
+
+/* Guardar de una tarjeta: a la izquierda, separado de los campos */
+.configuracion-section .cfg-btn-guardar {
+  margin-top: 20px;
 }
 
 /* =========================================================
@@ -409,6 +488,14 @@
   font-size: 12.5px;
 }
 
+/* Botón del estado vacío (mismo estilo primario de la página) */
+.cfg-empty .cfg-empty-btn {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .cfg-direccion-form {
   padding: 16px;
   border: 1px solid var(--border-color);
@@ -482,8 +569,24 @@
   transition: transform 0.25s ease;
 }
 
-.cfg-switch.on {
+/* El reset de .landing quitaba el fondo del interruptor apagado */
+.configuracion-section .cfg-switch {
+  background-color: var(--border-color);
+}
+
+.configuracion-section .cfg-switch.on {
   background-color: var(--gold);
+}
+
+.configuracion-section .cfg-switch:focus-visible,
+.configuracion-section .cfg-addr-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Mismo motivo: conserva el relleno del enlace "Volver" */
+.configuracion-section .cfg-back-btn {
+  padding: 8px 4px;
 }
 
 .cfg-switch.on .cfg-switch-knob {
@@ -501,6 +604,7 @@
 .cfg-account-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-start;
   gap: 12px;
 }
 
@@ -618,10 +722,17 @@
   .cfg-field-grid {
     grid-template-columns: 1fr;
   }
-}
 
-@media (max-width: 380px) {
-  .cfg-account-actions .cfg-btn {
+  /* Móvil: guardar a todo el ancho y acciones de cuenta apiladas */
+  .configuracion-section .cfg-btn-guardar {
+    width: 100%;
+  }
+
+  .cfg-account-actions {
+    flex-direction: column;
+  }
+
+  .configuracion-section .cfg-account-actions .cfg-btn {
     width: 100%;
   }
 }

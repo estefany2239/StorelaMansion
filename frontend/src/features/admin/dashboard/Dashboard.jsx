@@ -3,10 +3,8 @@ import {
   DollarSign,
   ShoppingCart,
   ClipboardList,
-  Users,
   Wallet,
   Truck,
-  CreditCard,
   TrendingUp,
   Package,
   AlertTriangle
@@ -157,13 +155,6 @@ const ESTADOS_DE_PEDIDO = [
   "Cancelado"
 ];
 
-const GRUPOS_DE_PAGO = [
-  { clave: "efectivo", nombre: "Efectivo" },
-  { clave: "transferencia", nombre: "Transferencia" },
-  { clave: "contraEntrega", nombre: "Contra entrega" },
-  { clave: "otros", nombre: "Otros" }
-];
-
 export default function Dashboard({ user }) {
 
   /* =====================================================
@@ -276,8 +267,6 @@ export default function Dashboard({ user }) {
     bajo: 0,
     agotado: 0
   };
-  const gruposPago = datos?.metodosPago ?? {};
-  const clientesActivos = datos?.clientesActivos ?? 0;
 
   const diasGrafico = ventasPorDia.length;
 
@@ -319,11 +308,6 @@ export default function Dashboard({ user }) {
 
   const maxProducto = Math.max(0, ...productosTop.map((p) => p.cantidad || 0));
 
-  const ventasPagadasTotales = GRUPOS_DE_PAGO.reduce(
-    (suma, grupo) => suma + (gruposPago[grupo.clave]?.cantidad || 0),
-    0
-  );
-
   const sinDatos =
     datos &&
     !errorFechas &&
@@ -360,12 +344,6 @@ export default function Dashboard({ user }) {
       valor: cargando ? "—" : String(pedidos.total),
       descripcion: "Pedidos del rango",
       icono: ClipboardList
-    },
-    {
-      titulo: "Clientes",
-      valor: cargando ? "—" : String(clientesActivos),
-      descripcion: "Clientes activos",
-      icono: Users
     },
     {
       titulo: "Saldo de abonos",
@@ -742,89 +720,7 @@ export default function Dashboard({ user }) {
               SEGUNDA FILA
               ========================================= */}
 
-          <div className="dashboard-grid dashboard-grid-triple dashboard-grid-bottom">
-
-            {/* MÉTODOS DE PAGO */}
-
-            <div className="dashboard-panel">
-
-              <div className="dashboard-panel-header">
-
-                <div>
-                  <h3>Métodos de pago</h3>
-
-                  <p>
-                    Distribución de las ventas pagadas según el método.
-                  </p>
-                </div>
-
-                <CreditCard
-                  size={21}
-                  className="dashboard-panel-icon"
-                />
-
-              </div>
-
-
-              {ventasPagadasTotales === 0 ? (
-                <div className="dashboard-panel-empty">
-                  No hay ventas en el rango seleccionado.
-                </div>
-              ) : (
-                <div className="dashboard-payments">
-
-                  {GRUPOS_DE_PAGO.map((grupo) => {
-                    const datos = gruposPago[grupo.clave] || {
-                      cantidad: 0,
-                      total: 0
-                    };
-
-                    const porcentaje = formatoPorcentaje(
-                      datos.cantidad,
-                      ventasPagadasTotales
-                    );
-
-                    return (
-
-                      <div
-                        className="dashboard-payment"
-                        key={grupo.nombre}
-                      >
-
-                        <div className="dashboard-payment-info">
-
-                          <span>
-                            {grupo.nombre}
-                          </span>
-
-                          <strong>
-                            {porcentaje}
-                          </strong>
-
-                        </div>
-
-                        <div className="dashboard-payment-bar">
-
-                          <div
-                            style={{
-                              width: datos.cantidad
-                                ? porcentaje
-                                : "0%"
-                            }}
-                          />
-
-                        </div>
-
-                      </div>
-
-                    );
-                  })}
-
-                </div>
-              )}
-
-            </div>
-
+          <div className="dashboard-grid dashboard-grid-pareja dashboard-grid-bottom">
 
             {/* PEDIDOS POR ESTADO */}
 
