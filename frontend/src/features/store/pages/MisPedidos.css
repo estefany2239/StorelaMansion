@@ -199,31 +199,59 @@
    MINIATURAS DE PRODUCTOS
    ========================================================= */
 
+/* Fila: miniaturas a la izquierda + columna de estados a la derecha.
+   Si el ancho no alcanza, la columna baja debajo de las miniaturas. */
+.mp-card-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.mp-card-estados {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mp-card-estados .mp-estado,
+.mp-card-estados .mp-payment-status {
+  margin: 0;
+}
+
 .mp-thumbs {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  margin-bottom: 14px;
 }
 
 .mp-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
   object-fit: cover;
   background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: 2px solid var(--card-bg);
+  box-shadow: 0 0 0 1px var(--border-color);
 }
 
 .mp-thumb + .mp-thumb,
 .mp-thumb + .mp-thumb-more {
-  margin-left: -8px;
+  margin-left: -12px;
 }
 
 .mp-thumb-more {
-  width: 44px;
-  height: 44px;
-  margin-left: -8px;
-  border-radius: 10px;
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  margin-left: -12px;
+  box-sizing: border-box;
+  border: 2px solid var(--card-bg);
+  border-radius: 12px;
   background-color: var(--gold);
   color: #000000;
   display: flex;
@@ -250,6 +278,20 @@
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.4px;
+}
+
+/* Registrado: chip neutro (gris con toque dorado), distinto de "En proceso" */
+.mp-estado.registrado {
+  background-color: rgba(120, 120, 120, 0.1);
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .mp-estado.registrado,
+[data-tema="oscuro"] .mp-estado.registrado {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(212, 175, 55, 0.3);
+  color: #d6d0c4;
 }
 
 .mp-estado.en-proceso {

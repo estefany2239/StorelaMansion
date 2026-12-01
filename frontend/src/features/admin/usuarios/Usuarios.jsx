@@ -38,6 +38,7 @@ import {
   reenviarInvitacionUsuarioAdmin,
   eliminarUsuarioAdmin
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -737,7 +738,7 @@ export default function Usuarios({ user }) {
             <tr>
 
               <th>
-                ID USUARIO
+                CÓDIGO
               </th>
 
               <th>
@@ -803,35 +804,37 @@ export default function Usuarios({ user }) {
 
                   <td>
 
-                    <label className="switch-usuario-estado">
+                    <Tooltip texto={puedeCambiarEstado ? "Cambiar estado" : undefined}>
+                      <label className="switch-usuario-estado">
 
-                      {puedeCambiarEstado && (
-                        <input
-                          type="checkbox"
-                          checked={
+                        {puedeCambiarEstado && (
+                          <input
+                            type="checkbox"
+                            checked={
+                              usuario.estado === "Activo"
+                            }
+                            onChange={() =>
+                              cambiarEstado(usuario)
+                            }
+                          />
+                        )}
+
+                        {puedeCambiarEstado && (
+                          <span className="slider-usuario"></span>
+                        )}
+
+                        <span
+                          className={`estado-usuario-texto ${
                             usuario.estado === "Activo"
-                          }
-                          onChange={() =>
-                            cambiarEstado(usuario)
-                          }
-                        />
-                      )}
+                              ? "activo"
+                              : "inactivo"
+                          }`}
+                        >
+                          {usuario.estado.toUpperCase()}
+                        </span>
 
-                      {puedeCambiarEstado && (
-                        <span className="slider-usuario"></span>
-                      )}
-
-                      <span
-                        className={`estado-usuario-texto ${
-                          usuario.estado === "Activo"
-                            ? "activo"
-                            : "inactivo"
-                        }`}
-                      >
-                        {usuario.estado.toUpperCase()}
-                      </span>
-
-                    </label>
+                      </label>
+                    </Tooltip>
 
                   </td>
 
@@ -866,88 +869,87 @@ export default function Usuarios({ user }) {
                       {/* VER */}
 
                       {puedeConsultar && (
-                        <button
-                          type="button"
-                          title="Ver usuario"
-                          onClick={() =>
-                            verDetalle(
-                              usuario
-                            )
-                          }
-                        >
+                        <Tooltip texto="Ver usuario">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              verDetalle(
+                                usuario
+                              )
+                            }
+                          >
 
-                          <Eye size={18} />
+                            <Eye size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                       {/* EDITAR */}
 
                       {puedeActualizar && (
-                        <button
-                          type="button"
-                          title="Actualizar usuario"
-                          onClick={() =>
-                            abrirEditar(
-                              usuario
-                            )
-                          }
-                        >
+                        <Tooltip texto="Actualizar usuario">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              abrirEditar(
+                                usuario
+                              )
+                            }
+                          >
 
-                          <Pencil
-                            size={18}
-                          />
+                            <Pencil
+                              size={18}
+                            />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                       {/* REENVIAR INVITACIÓN (solo si sigue pendiente) */}
 
                       {puedeActualizar && usuario.cambioContrasenaPendiente && (
-                        <button
-                          type="button"
-                          title="Reenviar invitación"
-                          onClick={() =>
-                            reenviarInvitacion(
-                              usuario
-                            )
-                          }
-                        >
+                        <Tooltip texto="Reenviar invitación">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              reenviarInvitacion(
+                                usuario
+                              )
+                            }
+                          >
 
-                          <MailPlus size={18} />
+                            <MailPlus size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                       {/* ELIMINAR */}
 
                       {puedeEliminar && (
-                        <button
-                          type="button"
-                          title={
-                            usuario.estado ===
-                            "Inactivo"
-                              ? "Eliminar usuario"
-                              : "Solo se puede eliminar un usuario Inactivo"
-                          }
-                          className={
-                            usuario.estado ===
-                            "Inactivo"
-                              ? ""
-                              : "disabled"
-                          }
-                          onClick={() =>
-                            eliminarUsuario(
-                              usuario
-                            )
-                          }
-                        >
+                        <Tooltip texto={usuario.estado === "Inactivo" ? "Eliminar usuario" : "Solo se puede eliminar un usuario Inactivo"}>
+                          <button
+                            type="button"
+                            className={
+                              usuario.estado ===
+                              "Inactivo"
+                                ? ""
+                                : "disabled"
+                            }
+                            onClick={() =>
+                              eliminarUsuario(
+                                usuario
+                              )
+                            }
+                          >
 
-                          <Trash2
-                            size={18}
-                          />
+                            <Trash2
+                              size={18}
+                            />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                     </div>
@@ -1009,16 +1011,18 @@ export default function Usuarios({ user }) {
 
               </h3>
 
-              <button
-                type="button"
-                className="usuario-modal-close am-close"
-                aria-label="Cerrar"
-                onClick={cerrarModal}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="usuario-modal-close am-close"
+                  aria-label="Cerrar"
+                  onClick={cerrarModal}
+                >
 
-                <X size={21} />
+                  <X size={21} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 
@@ -1449,7 +1453,7 @@ export default function Usuarios({ user }) {
             <DetalleDato icono={Mail} etiqueta="Correo electrónico">
               {usuarioSeleccionado.correo}
             </DetalleDato>
-            <DetalleDato icono={Hash} etiqueta="ID Usuario">
+            <DetalleDato icono={Hash} etiqueta="Código">
               {formatearIdUsuario(usuarioSeleccionado.id)}
             </DetalleDato>
             <DetalleDato icono={Shield} etiqueta="Rol">

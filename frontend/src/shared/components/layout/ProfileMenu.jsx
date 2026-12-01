@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { User, LogOut, Settings, Package, Heart } from "lucide-react";
 import "./ProfileMenu.css";
+import Tooltip from "../tooltip/Tooltip";
 
 export default function ProfileMenu({
   user,
@@ -49,17 +50,18 @@ export default function ProfileMenu({
 
   return (
     <div className="profile-menu-container" ref={containerRef}>
-      <button
-        type="button"
-        className={triggerClassName}
-        aria-label="Mi cuenta"
-        aria-haspopup="true"
-        aria-expanded={showProfileMenu}
-        title="Mi cuenta"
-        onClick={() => setShowProfileMenu((prev) => !prev)}
-      >
-        <User size={21} />
-      </button>
+      <Tooltip texto="Mi cuenta" lado="bottom">
+        <button
+          type="button"
+          className={triggerClassName}
+          aria-label="Mi cuenta"
+          aria-haspopup="true"
+          aria-expanded={showProfileMenu}
+          onClick={() => setShowProfileMenu((prev) => !prev)}
+        >
+          <User size={21} />
+        </button>
+      </Tooltip>
 
       {showProfileMenu && (
         <div className="profile-dropdown-card">

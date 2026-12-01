@@ -6,6 +6,7 @@ import CantidadControl from '../../shared/components/cart/CantidadControl';
 import BotonFavorito from '../../shared/components/favoritos/BotonFavorito';
 import { urlImagen } from '../../shared/utils/imagenes';
 import "./ProductDetailPage.css";
+import Tooltip from "../../shared/components/tooltip/Tooltip";
 
 const normalizarTalla = (t) => String(t).trim().toUpperCase();
 
@@ -126,13 +127,15 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
           <div className="pdp-gallery">
             <div className="pdp-main-wrap">
               {fotoActiva && <img key={`${normalizarColorNombre(colorSeleccionado)}-${fotoActiva}`} className="pdp-main-image" src={urlImagen(fotoActiva, { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(fotoActiva, evento, 1000)} />}
-              <button className="pdp-expand" type="button" aria-label="Ampliar imagen" onClick={() => setVisorAbierto(true)}><Maximize2 size={20} /></button>
+              <Tooltip texto="Ampliar imagen"><button className="pdp-expand" type="button" aria-label="Ampliar imagen" onClick={() => setVisorAbierto(true)}><Maximize2 size={20} /></button></Tooltip>
             </div>
             <div className="pdp-thumbs">
               {imagenes.map((src, i) => (
-                <button key={`${src}-${i}`} type="button" className={`pdp-thumb ${imagenPrincipal === src ? 'active' : ''}`} onClick={() => setImagenPrincipal(src)} title={`Ver imagen ${i + 1}`} aria-label={`Ver imagen ${i + 1}`}>
-                  <img src={urlImagen(src, { ancho: 200 })} alt="" onError={(evento) => manejarErrorImagen(src, evento, 200)} />
-                </button>
+                <Tooltip key={`${src}-${i}`} texto={`Ver imagen ${i + 1}`}>
+                  <button type="button" className={`pdp-thumb ${imagenPrincipal === src ? 'active' : ''}`} onClick={() => setImagenPrincipal(src)} aria-label={`Ver imagen ${i + 1}`}>
+                    <img src={urlImagen(src, { ancho: 200 })} alt="" onError={(evento) => manejarErrorImagen(src, evento, 200)} />
+                  </button>
+                </Tooltip>
               ))}
             </div>
           </div>
@@ -174,16 +177,16 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
                   {coloresActuales.map(({ clave, nombre }) => {
                     const mismoColor = normalizarColorNombre(colorSeleccionado) === clave;
                     return (
-                      <button
-                        key={clave}
-                        type="button"
-                        className={`pdp-color-btn ${mismoColor ? 'active' : ''}`}
-                        title={nombre}
-                        onClick={() => seleccionarColor(nombre)}
-                      >
-                        <span className="pdp-color-dot" style={getColorStyle(nombre)} aria-hidden="true" />
-                        {nombre}
-                      </button>
+                      <Tooltip key={clave} texto={nombre} soloSiRecortado>
+                        <button
+                          type="button"
+                          className={`pdp-color-btn ${mismoColor ? 'active' : ''}`}
+                          onClick={() => seleccionarColor(nombre)}
+                        >
+                          <span className="pdp-color-dot" style={getColorStyle(nombre)} aria-hidden="true" />
+                          {nombre}
+                        </button>
+                      </Tooltip>
                     );
                   })}
                 </div>
@@ -202,16 +205,16 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
                     const disponible = Boolean(varianteTalla) && (!stockInformado || Number(varianteTalla.stock) > 0);
                     const activa = tallaSel != null && normalizarTalla(tallaSel) === normalizarTalla(s);
                     return (
-                      <button
-                        key={s}
-                        type="button"
-                        className={`pdp-size-btn${activa ? ' active' : ''}${disponible ? '' : ' disabled'}`}
-                        disabled={!disponible}
-                        title={disponible ? `Talla ${s}` : `Talla ${s} no disponible`}
-                        onClick={() => seleccionarTalla(s)}
-                      >
-                        {s}
-                      </button>
+                      <Tooltip key={s} texto={disponible ? `Talla ${s}` : `Talla ${s} no disponible`}>
+                        <button
+                          type="button"
+                          className={`pdp-size-btn${activa ? ' active' : ''}${disponible ? '' : ' disabled'}`}
+                          disabled={!disponible}
+                          onClick={() => seleccionarTalla(s)}
+                        >
+                          {s}
+                        </button>
+                      </Tooltip>
                     );
                   })}
                 </div>
@@ -228,14 +231,15 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
               />
             </div>
 
-            <button
-              className={`pdp-addtocart${agotado ? " is-agotado" : ""}`}
-              disabled={agotado}
-              title={agotado ? "Producto agotado: no hay unidades disponibles" : "Agregar al carrito"}
-              onClick={agregar}
-            >
-              <ShoppingBag size={18} /> {agotado ? "Agotado" : "Agregar al carrito"}
-            </button>
+            <Tooltip texto={agotado ? "Producto agotado: no hay unidades disponibles" : undefined}>
+              <button
+                className={`pdp-addtocart${agotado ? " is-agotado" : ""}`}
+                disabled={agotado}
+                onClick={agregar}
+              >
+                <ShoppingBag size={18} /> {agotado ? "Agotado" : "Agregar al carrito"}
+              </button>
+            </Tooltip>
             </div>
 
             <div className="pdp-benefits">
@@ -245,7 +249,7 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
           </div>
         </div>
       </div>
-      {visorAbierto && <div className="pdp-lightbox" role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={() => setVisorAbierto(false)}><button type="button" className="pdp-lightbox-close" aria-label="Cerrar" onClick={() => setVisorAbierto(false)}><X size={24} /></button><img src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} onClick={(e) => e.stopPropagation()} /></div>}
+      {visorAbierto && <div className="pdp-lightbox" role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={() => setVisorAbierto(false)}><Tooltip texto="Cerrar" lado="bottom"><button type="button" className="pdp-lightbox-close" aria-label="Cerrar" onClick={() => setVisorAbierto(false)}><X size={24} /></button></Tooltip><img src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} onClick={(e) => e.stopPropagation()} /></div>}
     </div>
   );
 }

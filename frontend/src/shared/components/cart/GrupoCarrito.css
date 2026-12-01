@@ -1,0 +1,497 @@
+/* =========================================================
+   TARJETA AGRUPADA DEL CARRITO (producto + color)
+   Drawer, vista "Tu pedido" y resumen del checkout (solo lectura).
+   El diseño depende del ANCHO DEL CONTENEDOR (container queries):
+     < 560px  → foto pequeña junto al nombre y píldoras debajo
+     ≥ 560px  → foto grande a la izquierda y todo lo demás a la derecha
+     < 400px  → píldoras más compactas
+   Neutra; dorado solo en acentos. Oscuro: [data-tema="oscuro"],
+   [data-theme="dark"] o .dark.
+   ========================================================= */
+
+.grupo-carrito-contenedor {
+  container-type: inline-size;
+  container-name: grupo-carrito;
+  min-width: 0;
+}
+
+.grupo-carrito {
+  --gc-bg: #ffffff;
+  --gc-borde: #e7e3db;
+  --gc-texto: #1a1a1a;
+  --gc-suave: #6b645a;
+  --gc-linea: rgba(0, 0, 0, 0.07);
+  --gc-pildora: #fafaf9;
+  --gc-pildora-borde: #e5e2dc;
+  --gc-oro: #8a6d0b;
+  --gc-oro-borde: rgba(212, 175, 55, 0.55);
+  --gc-oro-suave: rgba(212, 175, 55, 0.12);
+  --gc-peligro: #c0392b;
+  --gc-media: #f3f1ed;
+
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-areas:
+    "media info"
+    "tallas tallas"
+    "pie pie";
+  column-gap: 14px;
+  row-gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--gc-borde);
+  border-radius: 16px;
+  background: var(--gc-bg);
+  color: var(--gc-texto);
+}
+
+[data-tema="oscuro"] .grupo-carrito,
+[data-theme="dark"] .grupo-carrito,
+.dark .grupo-carrito {
+  --gc-bg: #1d1d1d;
+  --gc-borde: rgba(255, 255, 255, 0.1);
+  --gc-texto: #f5efe0;
+  --gc-suave: #b9b2a0;
+  --gc-linea: rgba(255, 255, 255, 0.08);
+  --gc-pildora: rgba(255, 255, 255, 0.04);
+  --gc-pildora-borde: rgba(255, 255, 255, 0.12);
+  --gc-oro: #e6c65a;
+  --gc-oro-borde: rgba(212, 175, 55, 0.5);
+  --gc-oro-suave: rgba(212, 175, 55, 0.14);
+  --gc-peligro: #ef9a9a;
+  --gc-media: rgba(255, 255, 255, 0.05);
+}
+
+/* ---------- Foto ---------- */
+
+.grupo-carrito-media {
+  grid-area: media;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--gc-media);
+}
+
+.grupo-carrito-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.grupo-carrito-img-vacia {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gc-suave);
+}
+
+/* ---------- Datos ---------- */
+
+.grupo-carrito-info {
+  grid-area: info;
+  align-self: center;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.grupo-carrito .grupo-carrito-nombre {
+  margin: 0;
+  color: var(--gc-texto);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.grupo-carrito-color {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gc-suave);
+  font-size: 0.84rem;
+}
+
+.grupo-carrito-color-punto {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--gc-borde);
+}
+
+.grupo-carrito-precio {
+  margin: 0;
+  color: var(--gc-texto);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.grupo-carrito-cu {
+  color: var(--gc-suave);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* ---------- Tallas (píldoras) ---------- */
+
+.grupo-carrito-tallas-bloque {
+  grid-area: tallas;
+  container-type: inline-size;
+  container-name: gc-tallas;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grupo-carrito-tallas-titulo {
+  color: var(--gc-suave);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Por defecto (bloque < 420px): una columna. */
+.grupo-carrito-tallas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grupo-carrito-fila-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Mismas columnas en todas las celdas:
+   etiqueta (ancho fijo) | − n + (centro) | papelera */
+.grupo-carrito-pildora {
+  --gc-etq: 84px;
+  display: grid;
+  grid-template-columns: var(--gc-etq) minmax(0, 1fr) 28px;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 40px;
+  min-width: 0;
+  padding: 3px 4px 3px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--gc-pildora-borde);
+  border-radius: 999px;
+  background: var(--gc-pildora);
+}
+
+.grupo-carrito--lectura .grupo-carrito-pildora {
+  grid-template-columns: var(--gc-etq) minmax(0, 1fr);
+  padding-right: 14px;
+}
+
+.grupo-carrito-pildora .grupo-carrito-qty {
+  justify-self: center;
+}
+
+.grupo-carrito-cantidad-lectura {
+  justify-self: end;
+}
+
+.grupo-carrito-pildora:focus-within {
+  border-color: var(--gc-oro-borde);
+}
+
+.grupo-carrito-talla {
+  min-width: 0;
+  color: var(--gc-texto);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grupo-carrito-cantidad-lectura {
+  color: var(--gc-suave);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.grupo-carrito-fila-precio {
+  margin: 0;
+  padding-left: 14px;
+  min-width: 0;
+  color: var(--gc-suave);
+  font-size: 0.74rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Control de cantidad (mismo componente y lógica; solo aspecto) */
+.grupo-carrito .grupo-carrito-pildora .cantidad-control {
+  gap: 2px;
+}
+
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty {
+  gap: 4px;
+}
+
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty button {
+  position: relative;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gc-pildora-borde);
+  border-radius: 50%;
+  background: var(--gc-bg);
+  color: var(--gc-texto);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty button:last-child {
+  border-color: var(--gc-oro-borde);
+  color: var(--gc-oro);
+}
+
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty button:hover:not(:disabled) {
+  border-color: var(--gc-oro-borde);
+  background: var(--gc-oro-suave);
+  color: var(--gc-oro);
+}
+
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Área táctil más amplia sin agrandar el círculo */
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty button::after,
+.grupo-carrito .grupo-carrito-quitar::after {
+  content: "";
+  position: absolute;
+  inset: -7px -3px;
+}
+
+.grupo-carrito .grupo-carrito-pildora .cantidad-control-box input {
+  width: 24px;
+  min-width: 0;
+  color: var(--gc-texto);
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.grupo-carrito .grupo-carrito-pildora .cantidad-control-aviso {
+  max-width: 140px;
+  font-size: 0.68rem;
+}
+
+.grupo-carrito .grupo-carrito-quitar {
+  position: relative;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gc-suave);
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.grupo-carrito .grupo-carrito-quitar:hover {
+  color: var(--gc-peligro);
+  background: var(--gc-linea);
+}
+
+.grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty button:focus-visible,
+.grupo-carrito .grupo-carrito-quitar:focus-visible,
+.grupo-carrito-ver-mas:focus-visible {
+  outline: 2px solid var(--gc-oro-borde);
+  outline-offset: 2px;
+}
+
+.grupo-carrito-alerta {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--gc-peligro);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.grupo-carrito .grupo-carrito-ver-mas {
+  align-self: flex-start;
+  appearance: none;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--gc-oro);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grupo-carrito-ver-mas:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Pie: resumen (+ subtotal solo en checkout) ---------- */
+
+.grupo-carrito-pie {
+  grid-area: pie;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gc-linea);
+  color: var(--gc-suave);
+  font-size: 0.85rem;
+}
+
+/* Carrito: línea pequeña y gris bajo las tallas, sin separador */
+.grupo-carrito-pie--simple {
+  margin-top: -4px;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 0.78rem;
+}
+
+.grupo-carrito-pie-total {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.grupo-carrito-pie strong {
+  margin-left: 4px;
+  color: var(--gc-oro);
+  font-size: 1rem;
+}
+
+/* ---------- Contenedor ancho: foto grande a la izquierda ---------- */
+
+@container grupo-carrito (min-width: 560px) {
+  .grupo-carrito {
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "media info"
+      "media tallas"
+      "media pie";
+    column-gap: 20px;
+    padding: 16px;
+  }
+
+  .grupo-carrito-media {
+    width: 100%;
+    height: 100%;
+    min-height: 196px;
+  }
+
+  .grupo-carrito-info {
+    align-self: start;
+  }
+}
+
+/* ---------- Contenedor muy angosto: píldoras compactas ---------- */
+
+@container grupo-carrito (max-width: 399.98px) {
+  .grupo-carrito {
+    grid-template-columns: 72px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 12px;
+  }
+
+  .grupo-carrito-media {
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+  }
+}
+
+/* ---------- Lista de tallas: dos columnas (bloque ≥ 360px) ----------
+   El umbral se mide sobre el BLOQUE de tallas, no sobre la tarjeta: en el
+   drawer (máx. 460px con 22px de padding) el bloque mide ≈ 370-380px.
+   Se llena por columna: con 5 tallas, 3 a la izquierda y 2 a la derecha.
+   --gc-filas = ceil(n/2) lo pone GrupoCarrito.jsx. */
+
+@container gc-tallas (min-width: 360px) {
+  .grupo-carrito-tallas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--gc-filas, 1), auto);
+    grid-auto-flow: column;
+  }
+}
+
+/* Dos columnas con celdas de menos de ≈ 230px: solo el número ("37.5");
+   la palabra ya está en el título "TALLAS SELECCIONADAS:". Celda más
+   compacta para que quepan los controles sin cortar nada. */
+@container gc-tallas (min-width: 360px) and (max-width: 469.98px) {
+  .grupo-carrito-pildora {
+    --gc-etq: minmax(0, 1fr);
+    grid-template-columns: var(--gc-etq) auto 28px;
+    column-gap: 4px;
+    padding-left: 12px;
+  }
+
+  .grupo-carrito--lectura .grupo-carrito-pildora {
+    grid-template-columns: var(--gc-etq) auto;
+  }
+
+  .grupo-carrito .grupo-carrito-pildora .grupo-carrito-qty {
+    gap: 2px;
+  }
+
+  .grupo-carrito .grupo-carrito-pildora .cantidad-control-box input {
+    width: 22px;
+  }
+
+  .grupo-carrito-talla-palabra {
+    display: none;
+  }
+}
+
+/* Una columna muy angosta: también solo el número. */
+@container gc-tallas (max-width: 259.98px) {
+  .grupo-carrito-pildora {
+    --gc-etq: 44px;
+  }
+
+  .grupo-carrito-talla-palabra {
+    display: none;
+  }
+}

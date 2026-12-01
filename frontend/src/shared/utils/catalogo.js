@@ -356,7 +356,7 @@ export const getColoresUnicos = (producto, catalogoCompleto) => {
     });
 };
 
-const ordenarTallasProducto = (tallas) => {
+export const ordenarTallasProducto = (tallas) => {
   const letras = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
   const clasificar = (talla) => {
     const valor = normalizarTalla(talla);

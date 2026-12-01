@@ -2,6 +2,7 @@ import { Heart, Moon, ShoppingBag, Sun } from "lucide-react";
 import ProfileMenu from "./ProfileMenu";
 import { useFavoritos } from "../../hooks/useFavoritos";
 import "./HeaderActions.css";
+import Tooltip from "../tooltip/Tooltip";
 
 export default function HeaderActions({
   user,
@@ -20,34 +21,36 @@ export default function HeaderActions({
 
   return (
     <div className="header-actions">
-      <button
-        className="header-actions__theme-toggle"
-        onClick={onToggleTheme}
-        aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-        title={theme === "dark" ? "Modo claro" : "Modo oscuro"}
-        type="button"
-      >
-        {theme === "dark" ? <Sun size={19} strokeWidth={1.75} /> : <Moon size={19} strokeWidth={1.75} />}
-      </button>
+      <Tooltip texto={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} lado="bottom">
+        <button
+          className="header-actions__theme-toggle"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+          type="button"
+        >
+          {theme === "dark" ? <Sun size={19} strokeWidth={1.75} /> : <Moon size={19} strokeWidth={1.75} />}
+        </button>
+      </Tooltip>
 
-      <button
-        type="button"
-        className="header-actions__cart navbar-carrito"
-        onClick={() => onCartClick?.()}
-        aria-label={
-          cartCount > 0
-            ? `Carrito: ${cartCount} producto(s)`
-            : "Carrito: vac��o"
-        }
-        title="Carrito"
-      >
-        <ShoppingBag size={22} strokeWidth={1.75} />
-        {cartCount > 0 && (
-          <span className="header-actions__favoritos-count">
-            {cartCount > 99 ? "99+" : cartCount}
-          </span>
-        )}
-      </button>
+      <Tooltip texto="Carrito" lado="bottom">
+        <button
+          type="button"
+          className="header-actions__cart navbar-carrito"
+          onClick={() => onCartClick?.()}
+          aria-label={
+            cartCount > 0
+              ? `Carrito: ${cartCount} producto(s)`
+              : "Carrito: vac��o"
+          }
+        >
+          <ShoppingBag size={22} strokeWidth={1.75} />
+          {cartCount > 0 && (
+            <span className="header-actions__favoritos-count">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
+        </button>
+      </Tooltip>
 
 
 

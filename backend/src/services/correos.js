@@ -20,8 +20,6 @@
 // Las plantillas (HTML + texto plano) viven en plantillasCorreo.js con una
 // plantilla base común; se reexportan aquí para no cambiar ningún import.
 
-import crypto from 'node:crypto'
-
 export {
   plantillaInvitacion,
   plantillaInvitacionCliente,
@@ -43,17 +41,9 @@ export const buzonSimulado = []
 export const modoSimulacion = () =>
   process.env.NODE_ENV !== 'production' && !process.env.BREVO_API_KEY
 
-// Contraseña temporal de 12 caracteres (letras y números, sin ambiguos
-// como 0/O/1/l). Se genera con crypto para que sea impredecible.
-export const generarContrasenaTemporal = (longitud = 12) => {
-  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-  const bytes = crypto.randomBytes(longitud)
-  let clave = ''
-  for (let i = 0; i < longitud; i += 1) {
-    clave += alfabeto[bytes[i] % alfabeto.length]
-  }
-  return clave
-}
+// Contraseña temporal: generador único en contrasenaTemporal.js (se
+// reexporta aquí para no cambiar los imports existentes).
+export { generarContrasenaTemporal } from './contrasenaTemporal.js'
 
 let avisoSimulacionMostrado = false
 

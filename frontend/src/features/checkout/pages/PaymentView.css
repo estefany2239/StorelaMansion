@@ -11,7 +11,9 @@
    footer. La raíz del checkout debe ocupar todo el ancho. */
 .payment-view-root.landing{width:100% !important;max-width:none !important;margin-left:0 !important;margin-right:0 !important}
 .payment-view-root.payment-dark{--fondo:#121212;--texto:#ffffff;--superficie:#1e1e1e;--texto-suave:#b8b2a7;background:var(--fondo);color:#fff}
-.payment-bg{position:fixed;top:0;left:0;width:100vw;height:clamp(170px,14vw,230px);pointer-events:none;z-index:0;overflow:hidden}
+/* Banda dorada más baja para que la cinta quede tras el navbar y el
+   contenido pueda subir sin cruzarla. */
+.payment-bg{position:fixed;top:0;left:0;width:100vw;height:clamp(110px,9vw,130px);pointer-events:none;z-index:0;overflow:hidden}
 .payment-bg-svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block;filter:drop-shadow(0 2px 6px rgba(212,175,55,.35))}
 .payment-view-root::after{content:none}
 .payment-bg::after{content:none}
@@ -21,7 +23,11 @@
 @media (max-width:850px){.payment-bg{height:100px}}
 @media (max-width:420px){.payment-bg{height:100px}}
 .payment-view-root .categoria-pagina-nav{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:70;width:min(1160px,calc(100% - 40px));margin:0}
-.payment-view-root .payment-page{position:relative;z-index:1;width:min(1160px,calc(100% - 32px));margin:0 auto;padding:calc(clamp(170px,14vw,230px) + 24px) 0 56px;background:transparent !important;color:inherit}
+/* Espacio superior: navbar fijo (top 8px + ~56px de alto ≈ 64px) + aire.
+   Escritorio ≈ 28px bajo el navbar; móvil ≈ 18px. */
+.payment-view-root .payment-page{position:relative;z-index:1;width:min(1160px,calc(100% - 32px));margin:0 auto;padding:92px 0 56px;background:transparent !important;color:inherit}
+@media (max-width:900px){.payment-view-root .payment-page{padding-top:84px}}
+@media (max-width:650px){.payment-view-root .payment-page{padding-top:76px}}
 .payment-view-root .categoria-pagina-nav .header-actions__theme-toggle,
 .payment-view-root .categoria-pagina-nav .header-actions__favoritos,
 .payment-view-root .categoria-pagina-nav .header-actions .profile-trigger-btn{color:var(--texto) !important}
@@ -78,7 +84,7 @@
 
 .payment-top {
   width: 100%;
-  margin-bottom: 25px;
+  margin-bottom: 16px;
 }
 
 .payment-back {
@@ -122,7 +128,7 @@
 
   gap: 20px;
 
-  margin-bottom: 35px;
+  margin-bottom: 24px;
 }
 
 .payment-title-icon {
@@ -628,6 +634,132 @@
 
 .payment-page.payment-dark .envio-aviso {
   background: rgba(212, 175, 55, 0.1);
+}
+
+/* Aviso flotante de zona (Valle de Aburrá / transportadora).
+   Persistente: solo se cierra con la X. Se monta en <body> por portal,
+   por eso las reglas no dependen de .payment-page. z-index por encima
+   del navbar del checkout (70) y por debajo de los toasts (3000) y modales. */
+.aviso-zona {
+  position: fixed;
+  top: 96px;
+  right: 24px;
+  z-index: 1000;
+  width: min(360px, calc(100vw - 48px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 12px 14px 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-left: 3px solid #d4af37;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1a1407;
+  box-shadow: 0 12px 30px rgba(70, 45, 10, 0.14);
+  font-family: var(--font-body, "Inter", sans-serif);
+  animation: aviso-zona-entrada 0.28s ease;
+}
+
+.aviso-zona.is-saliendo {
+  animation: aviso-zona-salida 0.2s ease forwards;
+  pointer-events: none;
+}
+
+.aviso-zona__icono {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #b8860b;
+}
+
+.aviso-zona__texto {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.aviso-zona__cerrar {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #5c564d;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.aviso-zona__cerrar:hover {
+  color: #1a1407;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.aviso-zona__cerrar:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+}
+
+.aviso-zona[data-tema='oscuro'] {
+  background: #1e1e1e;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-left-color: #d4af37;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.aviso-zona[data-tema='oscuro'] .aviso-zona__icono {
+  color: #d4af37;
+}
+
+.aviso-zona[data-tema='oscuro'] .aviso-zona__cerrar {
+  color: #b8b2a7;
+}
+
+.aviso-zona[data-tema='oscuro'] .aviso-zona__cerrar:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@keyframes aviso-zona-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aviso-zona-salida {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+@media (max-width: 639px) {
+  .aviso-zona {
+    top: 76px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso-zona,
+  .aviso-zona.is-saliendo {
+    animation: none;
+  }
 }
 
 .payment-method {

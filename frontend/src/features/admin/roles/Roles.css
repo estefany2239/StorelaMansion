@@ -1328,3 +1328,511 @@
     min-width: 82px;
   }
 }
+
+
+/* =========================================================
+   MODAL REGISTRAR / ACTUALIZAR ROL (rolf-*)
+   Reutiliza am-* y modal-* (AdminModal.css). Encabezado y pie
+   fijos; solo el área de permisos hace scroll si no cabe.
+   Módulos en 2 columnas independientes (.rolf-columna, la mitad
+   de los módulos en cada una, en orden); 1 columna en < 1100px.
+   ========================================================= */
+
+.admin-container .rolf-modal {
+  --rolf-borde: var(--admin-border);
+  --rolf-fila-bg: #ffffff;
+  --rolf-fila-borde: #e9ebef;
+  --rolf-nombre: #111827;
+  --rolf-chip-bg: #ffffff;
+  --rolf-chip-borde: #d1d5db;
+  --rolf-chip-texto: #374151;
+  --rolf-chip-activo-texto: #111111;
+  --rolf-oro-texto: var(--modal-titulo-seccion);
+  --rolf-oro-borde: rgba(212, 175, 55, 0.7);
+  --rolf-oro-tenue: rgba(212, 175, 55, 0.5);
+  --rolf-oro-sombra: rgba(212, 175, 55, 0.35);
+  --rolf-rojo: #b91c1c;
+  --rolf-rojo-borde: rgba(220, 38, 38, 0.45);
+  --rolf-rojo-bg: rgba(220, 38, 38, 0.05);
+
+  width: min(1380px, 96vw);
+  max-width: 96vw;
+  max-height: calc(100dvh - 48px);
+  border-radius: 20px;
+}
+
+/* Encabezado ≈ 80px, título 26px; pie ≈ 78px, botones de 52px */
+.admin-container .rolf-modal .am-header {
+  min-height: 80px;
+  padding: 0 32px;
+}
+
+.admin-container .rolf-modal .am-header h3 {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.admin-container .rolf-modal .am-footer {
+  min-height: 78px;
+  padding: 13px 32px;
+  box-sizing: border-box;
+  border-top-color: rgba(212, 175, 55, 0.35);
+}
+
+.admin-container .rolf-modal .modal-pie .am-btn-ghost,
+.admin-container .rolf-modal .modal-pie .am-btn-gold {
+  height: 52px;
+  padding: 0 28px;
+  font-size: 15px;
+}
+
+.admin-container .rolf-modal .modal-pie .am-btn-ghost {
+  border: 1px solid #d1d5db;
+}
+
+.admin-container.admin-dark .rolf-modal .modal-pie .am-btn-ghost,
+[data-tema="oscuro"] .admin-container .rolf-modal .modal-pie .am-btn-ghost {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.admin-container.admin-dark .rolf-modal,
+[data-tema="oscuro"] .admin-container .rolf-modal {
+  --rolf-fila-bg: var(--admin-card);
+  --rolf-fila-borde: rgba(255, 255, 255, 0.12);
+  --rolf-nombre: var(--admin-text);
+  --rolf-chip-bg: rgba(255, 255, 255, 0.06);
+  --rolf-chip-borde: rgba(255, 255, 255, 0.3);
+  --rolf-chip-texto: #e5e7eb;
+  --rolf-rojo: #fca5a5;
+  --rolf-rojo-borde: rgba(248, 113, 113, 0.55);
+  --rolf-rojo-bg: rgba(248, 113, 113, 0.08);
+}
+
+/* index.css pinta todo <section> con el crema de la tienda
+   (!important) y 20px de padding lateral: aquí van sin caja. */
+.admin-container .rolf-modal section {
+  background: transparent !important;
+  color: inherit !important;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Cuerpo: columna flexible; el scroll lo lleva .rolf-scroll */
+.admin-container .rolf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 32px 18px;
+  overflow: hidden;
+}
+
+/* Títulos de sección: dorado, 15px, línea fina hasta el borde */
+.admin-container .rolf-modal .modal-seccion-titulo {
+  font-size: 15px;
+}
+
+/* ---------- Datos del rol ---------- */
+
+.admin-container .rolf-datos-seccion .modal-seccion-titulo {
+  margin-bottom: 8px;
+}
+
+.admin-container .rolf-campo > label {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Sin tinte azul del autocompletado del navegador */
+.admin-container .rolf-campo .modal-control {
+  background-color: var(--modal-campo-bg);
+}
+
+.admin-container .rolf-campo .modal-control:-webkit-autofill,
+.admin-container .rolf-campo .modal-control:-webkit-autofill:hover {
+  -webkit-box-shadow: 0 0 0 1000px var(--modal-campo-bg) inset;
+  box-shadow: 0 0 0 1000px var(--modal-campo-bg) inset;
+  -webkit-text-fill-color: var(--admin-text);
+  caret-color: var(--admin-text);
+}
+
+.admin-container .rolf-campo .modal-control:-webkit-autofill:focus {
+  -webkit-box-shadow:
+    0 0 0 1000px var(--modal-campo-bg) inset,
+    0 0 0 3px var(--modal-anillo);
+  box-shadow:
+    0 0 0 1000px var(--modal-campo-bg) inset,
+    0 0 0 3px var(--modal-anillo);
+  -webkit-text-fill-color: var(--admin-text);
+}
+
+.admin-container .rolf-datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  align-items: start;
+}
+
+.admin-container .rolf-campo {
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-container .rolf-campo .modal-control {
+  height: 48px;
+  max-width: 460px;
+  border-radius: 12px;
+}
+
+.admin-container .rolf-campo .modal-control.rolf-control-error {
+  border-color: var(--rolf-rojo-borde);
+  box-shadow: 0 0 0 3px var(--rolf-rojo-bg);
+}
+
+/* Espacio reservado para el mensaje: no empuja el diseño */
+.admin-container .rolf-campo-error {
+  min-height: 14px;
+  margin-top: -2px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--rolf-rojo);
+}
+
+.admin-container .rolf-admin-nota {
+  grid-column: span 2;
+  margin: 26px 0 0;
+  padding: 10px 14px;
+  align-items: center;
+}
+
+/* ---------- Permisos por módulo ---------- */
+
+/* Sin caja: el borde (transparente) solo se ve en error. El margen
+   negativo mantiene el contenido alineado con "Datos del rol". */
+.admin-container .rolf-modal section.rolf-permisos {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: -8px -10px 0;
+  padding: 8px 10px 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.admin-container .rolf-permisos:focus-visible {
+  border-color: var(--rolf-oro-borde);
+}
+
+/* Error: borde rojo suave y tinte rojo muy leve (el id gana a las
+   reglas globales de <section> en claro y oscuro). */
+.admin-container .rolf-modal section#campo-permisos.rolf-permisos--error {
+  border-color: var(--rolf-rojo-borde);
+  background: var(--rolf-rojo-bg) !important;
+}
+
+.admin-container .rolf-permisos-cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
+
+/* Título dorado con su línea fina hasta el aviso/contador */
+.admin-container .rolf-permisos-titulo {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.admin-container .rolf-contador {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--admin-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-container .rolf-contador--error {
+  color: var(--rolf-rojo);
+}
+
+.admin-container .rolf-todo {
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--rolf-oro-texto);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.admin-container .rolf-todo:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-container .rolf-todo:focus-visible {
+  outline: 2px solid var(--rolf-oro-borde);
+  outline-offset: 2px;
+}
+
+/* Aviso de error en la fila del título (vacío = no ocupa) */
+.admin-container .rolf-aviso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--rolf-rojo);
+}
+
+.admin-container .rolf-aviso:empty {
+  display: none;
+}
+
+.admin-container .rolf-aviso svg {
+  flex: 0 0 auto;
+}
+
+/* Único lugar con scroll; scrollbar discreta */
+.admin-container .rolf-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-right: -6px;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rolf-borde) transparent;
+}
+
+.admin-container .rolf-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-container .rolf-scroll::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: var(--rolf-borde);
+}
+
+/* Por defecto (< 1100px): las dos listas apiladas = 1 columna */
+.admin-container .rolf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 5px 16px;
+}
+
+/* Cada columna fluye con sus propias alturas */
+.admin-container .rolf-columna {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tarjeta de módulo: nombre (columna fija) | chips */
+.admin-container .rolf-modulo {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 50px;
+  padding: 6px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--rolf-fila-borde);
+  border-radius: 10px;
+  background: var(--rolf-fila-bg);
+  transition: border-color 0.2s ease;
+}
+
+.admin-container .rolf-modulo--completo {
+  border-color: var(--rolf-oro-tenue);
+}
+
+.admin-container .rolf-modulo-nombre {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rolf-nombre);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-container .rolf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Inactivo: blanco, borde gris medio, texto gris oscuro (≈ 10:1).
+   Oscuro: translúcido, borde gris claro, texto claro (≈ 13:1). */
+.admin-container .rolf-modal .rolf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border: 1px solid var(--rolf-chip-borde);
+  border-radius: 999px;
+  background: var(--rolf-chip-bg);
+  color: var(--rolf-chip-texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-container .rolf-modal .rolf-chip:hover:not(:disabled) {
+  border-color: var(--admin-cta-gold);
+}
+
+/* Activo: degradado dorado de los botones principales, texto
+   casi negro en negrita (≈ 9:1 sobre #d4af37–#e7c75c). */
+.admin-container .rolf-modal .rolf-chip--activo {
+  border-color: var(--admin-cta-gold);
+  background: linear-gradient(135deg, var(--admin-cta-gold), var(--admin-btn-primary-hover));
+  color: var(--rolf-chip-activo-texto);
+  font-weight: 600;
+  box-shadow: 0 1px 4px var(--rolf-oro-sombra);
+}
+
+.admin-container .rolf-modal .rolf-chip--activo:hover:not(:disabled) {
+  border-color: var(--admin-cta-gold);
+  filter: brightness(1.03);
+}
+
+.admin-container .rolf-modal .rolf-chip:focus-visible {
+  outline: 2px solid var(--admin-cta-gold);
+  outline-offset: 2px;
+}
+
+.admin-container .rolf-modal .rolf-chip:disabled {
+  cursor: not-allowed;
+}
+
+/* ≥ 1100px: dos columnas independientes */
+@media (min-width: 1100px) {
+  .admin-container .rolf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Pantallas de poco alto: filas ≈ 44px, chips 28px, cabecera y
+   pie más bajos para que quepa sin scroll en 1366x768. */
+@media (max-height: 799.98px) {
+  .admin-container .rolf-modal .am-header {
+    min-height: 64px;
+  }
+
+  .admin-container .rolf-modal .am-header h3 {
+    font-size: 23px;
+  }
+
+  .admin-container .rolf-modal .am-footer {
+    min-height: 66px;
+    padding: 10px 32px;
+  }
+
+  .admin-container .rolf-modal .modal-pie .am-btn-ghost,
+  .admin-container .rolf-modal .modal-pie .am-btn-gold {
+    height: 46px;
+  }
+
+  .admin-container .rolf-body {
+    gap: 16px;
+    padding: 14px 32px 12px;
+  }
+
+  .admin-container .rolf-campo > label {
+    font-size: 15px;
+  }
+
+  .admin-container .rolf-campo .modal-control {
+    height: 44px;
+  }
+
+  .admin-container .rolf-permisos-cabecera {
+    margin-bottom: 8px;
+  }
+
+  .admin-container .rolf-modulo {
+    min-height: 44px;
+    padding: 5px 14px;
+  }
+
+  .admin-container .rolf-modal .rolf-chip {
+    height: 28px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 1099.98px) {
+  .admin-container .rolf-datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-container .rolf-admin-nota {
+    grid-column: auto;
+    margin-top: 0;
+  }
+}
+
+/* Móvil: el modal ocupa casi toda la pantalla */
+@media (max-width: 640px) {
+  .admin-container .rolf-overlay {
+    padding: 8px;
+  }
+
+  .admin-container .rolf-modal {
+    width: 100%;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .admin-container .rolf-body {
+    padding: 14px 14px 12px;
+  }
+
+  .admin-container .rolf-modal section.rolf-permisos {
+    margin: -6px -8px 0;
+    padding: 6px 8px;
+  }
+
+  .admin-container .rolf-modulo {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+    padding: 10px 12px;
+  }
+}
+
+/* Pantallas muy bajas: que todo el cuerpo haga scroll para no
+   dejar la lista sin espacio */
+@media (max-height: 520px) {
+  .admin-container .rolf-body {
+    overflow-y: auto;
+  }
+
+  .admin-container .rolf-modal section.rolf-permisos {
+    flex: 0 0 auto;
+  }
+
+  .admin-container .rolf-scroll {
+    overflow: visible;
+  }
+}

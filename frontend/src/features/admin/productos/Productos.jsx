@@ -45,6 +45,7 @@ import {
 
 import { urlImagen } from "../../../shared/utils/imagenes";
 import AgregadorFotos from "./AgregadorFotos";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -1167,29 +1168,26 @@ export default function Productos({ user }) {
                   <div className="producto-estado-control">
 
                     {puedeCambiarEstado && (
-                      <button
-                        type="button"
-                        className={
-                          producto.estado === "Activo"
-                            ? "estado-toggle activo"
-                            : "estado-toggle inactivo"
-                        }
-                        onClick={() =>
-                          cambiarEstado(producto)
-                        }
-                        title={
-                          producto.estado === "Activo"
-                            ? "Desactivar producto"
-                            : "Activar producto"
-                        }
-                        aria-label={
-                          producto.estado === "Activo"
-                            ? "Desactivar producto"
-                            : "Activar producto"
-                        }
-                      >
-                        <span className="estado-toggle-circle"></span>
-                      </button>
+                      <Tooltip texto={producto.estado === "Activo" ? "Desactivar producto" : "Activar producto"}>
+                        <button
+                          type="button"
+                          className={
+                            producto.estado === "Activo"
+                              ? "estado-toggle activo"
+                              : "estado-toggle inactivo"
+                          }
+                          onClick={() =>
+                            cambiarEstado(producto)
+                          }
+                          aria-label={
+                            producto.estado === "Activo"
+                              ? "Desactivar producto"
+                              : "Activar producto"
+                          }
+                        >
+                          <span className="estado-toggle-circle"></span>
+                        </button>
+                      </Tooltip>
                     )}
 
                     <span
@@ -1211,40 +1209,43 @@ export default function Productos({ user }) {
                   <div className="producto-actions">
 
                     {puedeConsultar && (
-                      <button
-                        type="button"
-                        title="Ver producto"
-                        onClick={() =>
-                          verDetalle(producto)
-                        }
-                      >
-                        <Eye size={18} />
-                      </button>
+                      <Tooltip texto="Ver producto">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            verDetalle(producto)
+                          }
+                        >
+                          <Eye size={18} />
+                        </button>
+                      </Tooltip>
                     )}
 
                     {puedeActualizar && (
-                      <button
-                        type="button"
-                        title="Actualizar producto"
-                        disabled={cargandoProducto}
-                        onClick={() =>
-                          abrirEditar(producto)
-                        }
-                      >
-                        <Pencil size={18} />
-                      </button>
+                      <Tooltip texto="Actualizar producto">
+                        <button
+                          type="button"
+                          disabled={cargandoProducto}
+                          onClick={() =>
+                            abrirEditar(producto)
+                          }
+                        >
+                          <Pencil size={18} />
+                        </button>
+                      </Tooltip>
                     )}
 
                     {puedeEliminar && (
-                      <button
-                        type="button"
-                        title="Eliminar producto"
-                        onClick={() =>
-                          eliminarProducto(producto)
-                        }
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      <Tooltip texto="Eliminar producto">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            eliminarProducto(producto)
+                          }
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </Tooltip>
                     )}
 
                   </div>
@@ -1293,14 +1294,16 @@ export default function Productos({ user }) {
                   : "Registrar Producto"}
               </h3>
 
-              <button
-                type="button"
-                className="producto-modal-close"
-                onClick={cerrarModal}
-                disabled={guardando}
-              >
-                <X size={21} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="producto-modal-close"
+                  onClick={cerrarModal}
+                  disabled={guardando}
+                >
+                  <X size={21} />
+                </button>
+              </Tooltip>
 
             </div>
 
@@ -1577,22 +1580,23 @@ export default function Productos({ user }) {
                               {err.stock && <span className="error-text">{err.stock}</span>}
                             </div>
 
-                            <button
-                              type="button"
-                              className="producto-talla-delete"
-                              title="Eliminar fila"
-                              aria-label="Eliminar fila"
-                              disabled={guardando}
-                              onClick={() => {
-                                if (variante.id_variante != null) registrarVariantesEliminar([variante]);
-                                setFormulario((actual) => ({
-                                  ...actual,
-                                  variantes: actual.variantes.filter((v) => v.clave !== variante.clave),
-                                }));
-                              }}
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                            <Tooltip texto="Eliminar fila">
+                              <button
+                                type="button"
+                                className="producto-talla-delete"
+                                aria-label="Eliminar fila"
+                                disabled={guardando}
+                                onClick={() => {
+                                  if (variante.id_variante != null) registrarVariantesEliminar([variante]);
+                                  setFormulario((actual) => ({
+                                    ...actual,
+                                    variantes: actual.variantes.filter((v) => v.clave !== variante.clave),
+                                  }));
+                                }}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </Tooltip>
                           </div>
                         </div>
                       );
@@ -1699,20 +1703,21 @@ export default function Productos({ user }) {
               <>
                 {/* Estado: mismo interruptor de siempre (si hay permiso) */}
                 {puedeCambiarEstado && (
-                  <button
-                    type="button"
-                    className={
-                      productoSeleccionado.estado === "Activo"
-                        ? "estado-toggle activo"
-                        : "estado-toggle inactivo"
-                    }
-                    onClick={() => {
-                      cambiarEstado(productoSeleccionado);
-                    }}
-                    title="Cambiar estado"
-                  >
-                    <span className="estado-toggle-circle"></span>
-                  </button>
+                  <Tooltip texto="Cambiar estado">
+                    <button
+                      type="button"
+                      className={
+                        productoSeleccionado.estado === "Activo"
+                          ? "estado-toggle activo"
+                          : "estado-toggle inactivo"
+                      }
+                      onClick={() => {
+                        cambiarEstado(productoSeleccionado);
+                      }}
+                    >
+                      <span className="estado-toggle-circle"></span>
+                    </button>
+                  </Tooltip>
                 )}
 
                 <span

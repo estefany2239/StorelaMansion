@@ -19,7 +19,8 @@ import {
   Wallet,
   CalendarClock,
   CalendarCheck,
-  ChevronDown
+  ChevronDown,
+  HandCoins
 } from "lucide-react";
 
 import "./Domicilios.css";
@@ -47,6 +48,8 @@ import {
   definirCostoEnvioDomicilio,
   obtenerPedidosTodos
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
+import RegistrarPagoEntregaModal from "./RegistrarPagoEntregaModal";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -118,6 +121,10 @@ const mapearDomicilio = (domicilio) => ({
       : Number(domicilio.costo_envio) || 0,
   costoEnvioPendiente: Boolean(domicilio.costo_envio_pendiente),
   totalPedido: Number(domicilio.total_pedido) || 0,
+  totalAbonado: Number(domicilio.total_abonado) || 0,
+  saldoPendiente: Number(domicilio.saldo_pendiente) || 0,
+  metodoPago: domicilio.metodo_pago || "",
+  estadoPago: domicilio.estado_pago || "",
   fechaProgramada: domicilio.fecha_programada || "",
   fechaEntrega: domicilio.fecha_entrega || "",
   observaciones: domicilio.observaciones || "",
@@ -221,6 +228,10 @@ export default function Domicilios({ user }) {
   const puedeActualizar = tienePermiso(user, "Domicilios", "Actualizar");
   const puedeCambiarEstado = tienePermiso(user, "Domicilios", "Cambiar estado");
   const puedeConsultar = tienePermiso(user, "Domicilios", "Consultar");
+  // Cobro al entregar: quien registra abonos o quien puede marcar
+  // "Entregado" (el backend exige lo mismo en /pagos-entrega).
+  const puedeRegistrarPago =
+    tienePermiso(user, "Abonos", "Crear") || puedeCambiarEstado;
 
   // =====================================================
   // LISTA DE DOMICILIOS (GET /api/domicilios)
@@ -301,6 +312,38 @@ export default function Domicilios({ user }) {
     setBusqueda("");
     setPaginaActual(1);
     cargarDomicilios(1, "");
+  };
+
+  // =====================================================
+  // REGISTRAR PAGO AL ENTREGAR (pago dividido)
+  // =====================================================
+
+  const [pagoEntrega, setPagoEntrega] = useState(null);
+
+  // Motivo por el que no se puede cobrar (o "" si se puede). Mismas
+  // reglas que valida el backend en POST /api/pedidos/:id/pagos-entrega.
+  const motivoSinPago = (domicilio) => {
+    if (domicilio.estado === "Cancelado" || domicilio.estadoPedido === "Cancelado") {
+      return "El pedido está cancelado";
+    }
+    if (!String(domicilio.metodoPago || "").startsWith("Contra entrega")) {
+      return "Solo aplica a pedidos contra entrega";
+    }
+    return "";
+  };
+
+  const alRegistrarPago = async (_respuesta, resumen) => {
+    const domicilio = pagoEntrega;
+    setPagoEntrega(null);
+    mostrarToast(resumen);
+
+    // Refresca solo la fila (saldo y abonado nuevos) sin recargar la página.
+    try {
+      const actualizado = await obtenerDomicilio(domicilio.id);
+      actualizarDomicilioEnLista(actualizado);
+    } catch {
+      cargarDomicilios(paginaActual, busqueda.trim());
+    }
   };
 
   const actualizarDomicilioEnLista = (respuesta) => {
@@ -907,7 +950,7 @@ export default function Domicilios({ user }) {
             <tr>
 
               <th>
-                ID DOMICILIO
+                CÓDIGO
               </th>
 
               <th>
@@ -988,9 +1031,11 @@ export default function Domicilios({ user }) {
 
                     <td>
 
-                      <span className="domicilio-cliente" title={domicilio.cliente}>
-                        {domicilio.cliente}
-                      </span>
+                      <Tooltip texto={domicilio.cliente} soloSiRecortado>
+                        <span className="domicilio-cliente">
+                          {domicilio.cliente}
+                        </span>
+                      </Tooltip>
 
                     </td>
 
@@ -998,26 +1043,24 @@ export default function Domicilios({ user }) {
                     <td>
 
                       <div className="domicilio-entrega">
-                        <span
-                          className="domicilio-direccion"
-                          title={domicilio.direccion}
-                        >
-                          {domicilio.direccion || "—"}
-                        </span>
+                        <Tooltip texto={domicilio.direccion} soloSiRecortado>
+                          <span
+                            className="domicilio-direccion"
+                          >
+                            {domicilio.direccion || "—"}
+                          </span>
+                        </Tooltip>
 
-                        <span
-                          className="domicilio-ciudad"
-                          title={
-                            [domicilio.barrio, domicilio.municipio]
-                              .filter(Boolean)
-                              .join(" — ")
-                          }
-                        >
-                          {[
-                            domicilio.barrio,
-                            domicilio.municipio
-                          ].filter(Boolean).join(" — ") || "—"}
-                        </span>
+                        <Tooltip texto={[domicilio.barrio, domicilio.municipio].filter(Boolean).join(" — ")} soloSiRecortado>
+                          <span
+                            className="domicilio-ciudad"
+                          >
+                            {[
+                              domicilio.barrio,
+                              domicilio.municipio
+                            ].filter(Boolean).join(" — ") || "—"}
+                          </span>
+                        </Tooltip>
                       </div>
 
                     </td>
@@ -1083,35 +1126,31 @@ export default function Domicilios({ user }) {
 
                         {puedeCambiarEstado && siguienteEstado && (
 
-                          <button
-                            type="button"
-                            className="domicilio-estado-toggle"
-                            title={
-                              siguienteEstado === "En camino" &&
-                              !domicilio.responsable
-                                ? "Asigna un responsable con el lápiz primero"
-                                : `Cambiar a ${siguienteEstado}`
-                            }
-                            disabled={
-                              estadoEnProcesoId === domicilio.id ||
-                              (siguienteEstado === "En camino" &&
-                                !domicilio.responsable)
-                            }
-                            onClick={() =>
-                              avanzarEstado(domicilio)
-                            }
-                          >
+                          <Tooltip texto={siguienteEstado === "En camino" && !domicilio.responsable ? "Asigna un responsable con el lápiz primero" : `Cambiar a ${siguienteEstado}`}>
+                            <button
+                              type="button"
+                              className="domicilio-estado-toggle"
+                              disabled={
+                                estadoEnProcesoId === domicilio.id ||
+                                (siguienteEstado === "En camino" &&
+                                  !domicilio.responsable)
+                              }
+                              onClick={() =>
+                                avanzarEstado(domicilio)
+                              }
+                            >
 
-                            {estadoEnProcesoId === domicilio.id ? (
-                              <Loader2
-                                size={14}
-                                className="domicilio-spinner"
-                              />
-                            ) : (
-                              <ChevronRight size={16} />
-                            )}
+                              {estadoEnProcesoId === domicilio.id ? (
+                                <Loader2
+                                  size={14}
+                                  className="domicilio-spinner"
+                                />
+                              ) : (
+                                <ChevronRight size={16} />
+                              )}
 
-                          </button>
+                            </button>
+                          </Tooltip>
 
                         )}
 
@@ -1126,47 +1165,63 @@ export default function Domicilios({ user }) {
 
 
                         {puedeConsultar && (
-                          <button
-                            type="button"
-                            title="Ver detalle"
-                            onClick={() =>
-                              verDetalle(
-                                domicilio
-                              )
-                            }
-                          >
+                          <Tooltip texto="Ver detalle">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                verDetalle(
+                                  domicilio
+                                )
+                              }
+                            >
 
-                            <Eye size={18} />
+                              <Eye size={18} />
 
-                          </button>
+                            </button>
+                          </Tooltip>
                         )}
 
 
                         {puedeActualizar && (
-                          <button
-                            type="button"
-                            title={
-                              cerrado
-                                ? "No se puede modificar"
-                                : "Editar entrega"
-                            }
-                            className={
-                              cerrado
-                                ? "disabled"
-                                : ""
-                            }
-                            disabled={cerrado}
-                            onClick={() =>
-                              abrirEditar(
-                                domicilio
-                              )
-                            }
-                          >
+                          <Tooltip texto={cerrado ? "No se puede modificar" : "Editar entrega"}>
+                            <button
+                              type="button"
+                              className={
+                                cerrado
+                                  ? "disabled"
+                                  : ""
+                              }
+                              disabled={cerrado}
+                              onClick={() =>
+                                abrirEditar(
+                                  domicilio
+                                )
+                              }
+                            >
 
-                            <Pencil size={18} />
+                              <Pencil size={18} />
 
-                          </button>
+                            </button>
+                          </Tooltip>
                         )}
+
+
+                        {puedeRegistrarPago && domicilio.saldoPendiente > 0 && (() => {
+                          const motivo = motivoSinPago(domicilio);
+                          return (
+                            <Tooltip texto={motivo || "Registrar pago"}>
+                              <button
+                                type="button"
+                                className={motivo ? "disabled" : ""}
+                                aria-label="Registrar pago"
+                                disabled={Boolean(motivo)}
+                                onClick={() => setPagoEntrega(domicilio)}
+                              >
+                                <HandCoins size={18} />
+                              </button>
+                            </Tooltip>
+                          );
+                        })()}
 
                       </div>
 
@@ -1236,16 +1291,18 @@ export default function Domicilios({ user }) {
               </h3>
 
 
-              <button
-                type="button"
-                className="am-close"
-                aria-label="Cerrar"
-                onClick={cerrarModal}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="am-close"
+                  aria-label="Cerrar"
+                  onClick={cerrarModal}
+                >
 
-                <X size={21} />
+                  <X size={21} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 
@@ -1830,7 +1887,7 @@ export default function Domicilios({ user }) {
               </div>
 
               <div className="detalle-modal-grid">
-                <DetalleDato icono={Hash} etiqueta="ID domicilio">
+                <DetalleDato icono={Hash} etiqueta="Código">
                   {domicilioSeleccionado.codigo}
                 </DetalleDato>
                 <DetalleDato icono={BadgeCheck} etiqueta="Estado">
@@ -1965,6 +2022,14 @@ export default function Domicilios({ user }) {
         onConfirmar={confirmarEdicionDomicilio}
         onCancelar={() => setConfirmarEdicion(false)}
       />
+
+      {pagoEntrega && (
+        <RegistrarPagoEntregaModal
+          domicilio={pagoEntrega}
+          onCerrar={() => setPagoEntrega(null)}
+          onRegistrado={alRegistrarPago}
+        />
+      )}
 
       <Toast toast={toast} />
 

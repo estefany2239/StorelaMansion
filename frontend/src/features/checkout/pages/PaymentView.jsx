@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,6 +21,8 @@ import {
   Home,
   Lock,
   Check,
+  Info,
+  X,
 } from "lucide-react";
 
 import { obtenerPrecio } from "../../store/data/pedidosCliente";
@@ -27,6 +30,8 @@ import {
   esAgotado,
   excedeStock,
 } from "../../../shared/components/cart/cantidad";
+import { agruparLineasCarrito } from "../../../shared/components/cart/agruparCarrito";
+import GrupoCarrito from "../../../shared/components/cart/GrupoCarrito";
 import {
   crearPedido,
   obtenerPerfil,
@@ -43,6 +48,7 @@ import NavbarCategoria from "../../categories/NavbarCategoria";
 import Footer from "../../../shared/components/footer/Footer";
 
 import "./PaymentView.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 // El abono libre (monto a elegir) todavía no es una opción del checkout: el
 // único abono es el 50 % fijo de "Contra entrega", que calcula y persiste el
@@ -174,6 +180,14 @@ export default function PaymentView({
   // actual, la tarifa se considera "cargando".
   const [tarifaEnvio, setTarifaEnvio] = useState({ clave: "", estado: "", datos: null });
   const [reintentoTarifa, setReintentoTarifa] = useState(0);
+
+  // Ubicación ("depto|municipio") cuyo aviso de zona cerró el cliente con
+  // la X. Al cambiar la ubicación la clave deja de coincidir y reaparece.
+  const [avisoZonaCerrado, setAvisoZonaCerrado] = useState("");
+  const [avisoZonaSaliendoClave, setAvisoZonaSaliendoClave] = useState("");
+  const salidaAvisoZonaRef = useRef(0);
+
+  useEffect(() => () => window.clearTimeout(salidaAvisoZonaRef.current), []);
 
   const entregaActual = useRef({});
   const camposTocados = useRef({});
@@ -411,6 +425,38 @@ export default function PaymentView({
                 ? `${precioCorto(costoEnvio)} · Domicilio ${municipioVisible}`
                 : "Por confirmar";
 
+  /* ---------------------------------------------------------
+     AVISO FLOTANTE DE ZONA (solo presentación)
+     Se deriva del municipio en el render (sin efecto, así que no
+     se dispara dos veces). Un solo aviso a la vez: cambiar la
+     ubicación lo reemplaza y lo vuelve a mostrar; la X lo oculta
+     hasta el siguiente cambio. Se desmonta con el checkout.
+  --------------------------------------------------------- */
+
+  const claveAvisoZona = ubicacionSeleccionada
+    ? `${departamentoCodigo}|${municipioCodigo}`
+    : "";
+  const textoAvisoZona = !ubicacionSeleccionada
+    ? ""
+    : esValleAburra(municipioCodigo)
+      ? "El municipio está dentro del Valle de Aburrá: elige Domicilio o Recoger en tienda."
+      : "El municipio está fuera del Valle de Aburrá: el pedido se enviará por transportadora.";
+  const avisoZonaVisible =
+    Boolean(claveAvisoZona) && avisoZonaCerrado !== claveAvisoZona;
+  const avisoZonaSaliendo =
+    avisoZonaVisible && avisoZonaSaliendoClave === claveAvisoZona;
+
+  const cerrarAvisoZona = () => {
+    const clave = claveAvisoZona;
+    setAvisoZonaSaliendoClave(clave);
+    window.clearTimeout(salidaAvisoZonaRef.current);
+    // Solo espera la animación de salida; no hay cierre automático.
+    salidaAvisoZonaRef.current = window.setTimeout(() => {
+      setAvisoZonaCerrado(clave);
+      setAvisoZonaSaliendoClave("");
+    }, 200);
+  };
+
   /* =========================================================
      ESTADO VÁLIDO DE LOS CAMPOS (solo presentación)
      Misma regla que validarPago; decide si se muestra el
@@ -475,18 +521,12 @@ export default function PaymentView({
 
     if (!codigo) return;
 
+    // El mensaje de zona lo muestra el aviso flotante persistente
+    // (textoAvisoZona), no un toast.
     if (!esValleAburra(codigo) && metodoEnvio !== "transportadora") {
       setMetodoEnvio("transportadora");
-      notify(
-        "El municipio está fuera del Valle de Aburrá: el pedido se enviará por transportadora.",
-        "info"
-      );
     } else if (esValleAburra(codigo) && metodoEnvio === "transportadora") {
       setMetodoEnvio("domicilio");
-      notify(
-        "El municipio está dentro del Valle de Aburrá: elige Domicilio o Recoger en tienda.",
-        "info"
-      );
     }
   };
 
@@ -844,7 +884,7 @@ export default function PaymentView({
         onCartClick={onCartClick}
       />
 
-      <div className={`payment-page ${themeClass}`} style={{ paddingTop: "calc(clamp(170px, 14vw, 230px) + 24px)" }}>
+      <div className={`payment-page ${themeClass}`}>
 
       {/* =====================================================
           VOLVER
@@ -1830,65 +1870,15 @@ export default function PaymentView({
 
           <div className="summary-products">
 
-            {cart.map((item) => {
-
-              const precio =
-                obtenerPrecio(item.price);
-
-              const cantidad =
-                Number(item.quantity) || 1;
-
-              const subtotal =
-                precio * cantidad;
-
-              return (
-
-                <div
-                  className="summary-product"
-                  key={item.id}
-                >
-
-                  <div className="summary-product-image">
-
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                    />
-
-                    <span>
-                      {cantidad}
-                    </span>
-
-                  </div>
-
-
-                  <div className="summary-product-info">
-
-                    <h4>
-                      {item.name}
-                    </h4>
-
-                    <p>
-                      Cantidad: {cantidad}
-                    </p>
-
-                    {esAgotado(item.stock) && (
-                      <p className="summary-product-agotado" role="status">
-                        Agotado · no hay unidades disponibles
-                      </p>
-                    )}
-
-                  </div>
-
-
-                  <strong>
-                    {formatoPrecio(subtotal)}
-                  </strong>
-
-                </div>
-
-              );
-            })}
+            {/* Misma tarjeta agrupada del carrito, en solo lectura */}
+            {agruparLineasCarrito(cart).map((grupo) => (
+              <GrupoCarrito
+                key={grupo.clave}
+                grupo={grupo}
+                formatoPrecio={formatoPrecio}
+                soloLectura
+              />
+            ))}
 
           </div>
 
@@ -2065,6 +2055,32 @@ export default function PaymentView({
       </div>
 
       <Footer tema={tema} onNavigateSection={onNavigateSection} onVerCategoria={onVerCategoria} />
+
+      {/* Aviso flotante de zona: persistente, solo se cierra con la X */}
+      {avisoZonaVisible &&
+        createPortal(
+          <div
+            key={claveAvisoZona}
+            className={`aviso-zona${avisoZonaSaliendo ? " is-saliendo" : ""}`}
+            data-tema={tema}
+            role="status"
+            aria-live="polite"
+          >
+            <Info className="aviso-zona__icono" size={20} aria-hidden="true" />
+            <p className="aviso-zona__texto">{textoAvisoZona}</p>
+            <Tooltip texto="Cerrar aviso">
+              <button
+                type="button"
+                className="aviso-zona__cerrar"
+                aria-label="Cerrar aviso"
+                onClick={cerrarAvisoZona}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </div>,
+          document.body
+        )}
 
     </div>
   );

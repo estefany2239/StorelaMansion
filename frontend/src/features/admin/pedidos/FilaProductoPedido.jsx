@@ -6,6 +6,7 @@ import { urlImagen } from "../../../shared/utils/imagenes";
 import { optimizarUrlCloudinary } from "../../../shared/services/cloudinary";
 
 import "./FilaProductoPedido.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const MONEDA = new Intl.NumberFormat("es-CO", {
   style: "currency",
@@ -454,9 +455,11 @@ export default function FilaProductoPedido({
         </div>
 
         <div className="pedido-registro-quitar-wrap">
-          <button type="button" className="pedido-registro-quitar" title="Quitar producto" aria-label="Quitar producto" onClick={onRemove}>
-            <Trash2 size={17} />
-          </button>
+          <Tooltip texto="Quitar producto">
+            <button type="button" className="pedido-registro-quitar" aria-label="Quitar producto" onClick={onRemove}>
+              <Trash2 size={17} />
+            </button>
+          </Tooltip>
         </div>
       </div>
 

@@ -655,6 +655,366 @@
   }
 }
 
+/* =========================================================
+   TARJETA DIVIDIDA ("Crear cuenta")
+   Marca a la izquierda | formulario a la derecha. Reutiliza la tarjeta
+   de vidrio, el borde dorado tenue, los campos y el botón del login;
+   todo va bajo .auth-ui__tarjeta--dividida para no alterar las demás
+   vistas.
+   ========================================================= */
+
+.auth-ui__panel--dividida {
+  padding-inline: 24px;
+}
+
+.auth-ui__tarjeta.auth-ui__tarjeta--dividida {
+  --au-borde: rgba(255, 255, 255, 0.12);
+
+  display: grid;
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  max-width: 1080px;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ---------- Panel izquierdo: marca ---------- */
+
+.auth-ui__lateral {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 48px 36px;
+  border-right: 1px solid rgba(212, 175, 55, 0.5);
+  text-align: center;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__marca {
+  margin-bottom: 28px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__corona {
+  width: 52px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__encabezado {
+  margin-bottom: 28px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__encabezado h1 {
+  margin-bottom: 10px;
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__encabezado p {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.auth-ui__lateral-linea {
+  width: 72%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0), rgba(212, 175, 55, 0.8), rgba(212, 175, 55, 0));
+}
+
+/* ---------- Panel derecho: formulario ---------- */
+
+.auth-ui__principal {
+  min-width: 0;
+  padding: 40px 44px 36px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__form {
+  gap: 24px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__seccion {
+  gap: 16px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__seccion-titulo {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__seccion-titulo::after {
+  background: rgba(212, 175, 55, 0.35);
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__fila {
+  gap: 18px 20px;
+  align-items: start;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__campo label {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__input input,
+.auth-ui__tarjeta--dividida .auth-ui__input select {
+  height: 50px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__input input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Select: flecha propia (ChevronDown) y texto completo */
+.auth-ui__tarjeta--dividida .auth-ui__input--select select {
+  padding: 0 38px 0 44px;
+  background-image: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__input--select .auth-ui__icono {
+  left: 14px;
+}
+
+.auth-ui__flecha {
+  position: absolute;
+  right: 14px;
+  color: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+
+.auth-ui__input:focus-within .auth-ui__flecha {
+  color: var(--au-oro);
+}
+
+/* Fecha: icono de calendario a la derecha; el indicador nativo queda
+   invisible encima del icono para seguir abriendo el selector. */
+.auth-ui__tarjeta--dividida .auth-ui__input--fecha input {
+  padding: 0 46px 0 16px;
+  color-scheme: dark;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__input--fecha .auth-ui__icono {
+  left: auto;
+  right: 16px;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__input--fecha input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Turnstile contenido, alineado a la izquierda */
+.auth-ui__tarjeta--dividida .auth-ui__captcha {
+  max-width: 100%;
+  align-items: flex-start;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__captcha-widget {
+  max-width: 100%;
+}
+
+.auth-ui__tarjeta--dividida .auth-ui__pie {
+  margin-top: 22px;
+}
+
+/* Pantallas medianas: un poco más de espacio para el formulario */
+@media (max-width: 1079.98px) {
+  .auth-ui__tarjeta.auth-ui__tarjeta--dividida {
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  }
+
+  .auth-ui__lateral {
+    padding: 40px 28px;
+  }
+
+  .auth-ui__principal {
+    padding: 36px 32px 32px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__encabezado h1 {
+    font-size: 2.1rem;
+  }
+}
+
+/* Tablet: una columna, marca compacta arriba */
+@media (max-width: 899.98px) {
+  .auth-ui__tarjeta.auth-ui__tarjeta--dividida {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 640px;
+  }
+
+  .auth-ui__lateral {
+    padding: 32px 24px 22px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+  }
+
+  .auth-ui__lateral-linea {
+    display: none;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__marca {
+    margin-bottom: 18px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__corona {
+    width: 42px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__encabezado {
+    margin-bottom: 0;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__encabezado h1 {
+    font-size: 1.9rem;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__encabezado p {
+    font-size: 1.05rem;
+  }
+
+  .auth-ui__principal {
+    padding: 28px 28px 28px;
+  }
+}
+
+/* Móvil: campos en 1 columna (regla general de .auth-ui__fila) */
+@media (max-width: 639.98px) {
+  .auth-ui__panel--dividida {
+    padding-inline: 16px;
+  }
+
+  .auth-ui__lateral {
+    padding: 26px 18px 18px;
+  }
+
+  .auth-ui__principal {
+    padding: 24px 18px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__encabezado h1 {
+    font-size: 1.65rem;
+  }
+}
+
+/* Turnstile mide 300px: en pantallas muy angostas se escala */
+@media (max-width: 360px) {
+  .auth-ui__tarjeta--dividida .auth-ui__captcha-widget {
+    transform: scale(0.86);
+    transform-origin: left top;
+    margin-bottom: -10px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__marca {
+    letter-spacing: 0.22em;
+  }
+}
+
+/* ---------- Registro compacto en escritorio (≥ 900px de ancho) ----------
+   Alto estimado del formulario: 24 + 3 secciones (≈ 372) + Turnstile 65
+   + botón 48 + huecos ≈ 70 + pie ≈ 30 + 24 ≈ 625px. */
+
+@media (min-width: 900px) {
+  .auth-ui__lateral {
+    padding: 32px 28px;
+  }
+
+  .auth-ui__principal {
+    padding: 24px 32px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__form {
+    gap: 14px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__seccion {
+    gap: 12px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__seccion-titulo {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__fila {
+    gap: 13px 20px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__campo {
+    gap: 6px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__campo label {
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__input input,
+  .auth-ui__tarjeta--dividida .auth-ui__input select {
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__ojo {
+    width: 34px;
+    height: 34px;
+    right: 5px;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__captcha {
+    margin: 0;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__enviar {
+    height: 48px;
+    margin-top: 0;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__pie {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+}
+
+/* Con alto suficiente: la tarjeta cabe entera sin scroll de página. Si
+   aun así no cupiera, hace scroll dentro de la tarjeta sin cortar nada. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .auth-ui__panel.auth-ui__panel--dividida {
+    align-items: center;
+    padding-block: 24px;
+  }
+
+  .auth-ui__tarjeta.auth-ui__tarjeta--dividida {
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+    margin-block: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .auth-ui__tarjeta--dividida .auth-ui__lateral {
+    align-self: stretch;
+  }
+
+  /* "Volver al inicio" se sube un poco para no tapar la tarjeta. */
+  .auth-ui:has(.auth-ui__panel--dividida) .auth-ui__volver {
+    top: 12px;
+    left: 14px;
+  }
+}
+
 /* ---------- Movimiento reducido ---------- */
 
 @media (prefers-reduced-motion: reduce) {

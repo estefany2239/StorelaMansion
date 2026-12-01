@@ -16,6 +16,7 @@ import {
 } from "../../../shared/services/api";
 import TurnstileWidget from "../../../shared/components/TurnstileWidget";
 import AuthLayout from "../../../shared/components/auth/AuthLayout";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const SUBTITULOS = {
   correo: "Te enviaremos un código de verificación a tu correo",
@@ -295,15 +296,17 @@ export default function ForgotPassword({ onBackToLogin }) {
                 onChange={(e) => setContrasena(e.target.value)}
                 required
               />
-              <button
-                type="button"
-                className="auth-ui__ojo"
-                onClick={() => setVerContrasenas((visible) => !visible)}
-                aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
-                aria-pressed={verContrasenas}
-              >
-                {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <Tooltip texto={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}>
+                <button
+                  type="button"
+                  className="auth-ui__ojo"
+                  onClick={() => setVerContrasenas((visible) => !visible)}
+                  aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+                  aria-pressed={verContrasenas}
+                >
+                  {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </Tooltip>
             </div>
           </div>
 
@@ -321,15 +324,17 @@ export default function ForgotPassword({ onBackToLogin }) {
                 onChange={(e) => setConfirmar(e.target.value)}
                 required
               />
-              <button
-                type="button"
-                className="auth-ui__ojo"
-                onClick={() => setVerContrasenas((visible) => !visible)}
-                aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
-                aria-pressed={verContrasenas}
-              >
-                {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <Tooltip texto={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}>
+                <button
+                  type="button"
+                  className="auth-ui__ojo"
+                  onClick={() => setVerContrasenas((visible) => !visible)}
+                  aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+                  aria-pressed={verContrasenas}
+                >
+                  {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </Tooltip>
             </div>
           </div>
 

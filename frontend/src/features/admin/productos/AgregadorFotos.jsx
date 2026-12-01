@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Plus, Upload, X } from 'lucide-react'
 import { subirImagenCloudinary } from '../../../shared/services/cloudinary'
 import { urlImagen } from '../../../shared/utils/imagenes'
+import Tooltip from '../../../shared/components/tooltip/Tooltip'
 
 const normalizarFotos = (fotos) => [...new Set((Array.isArray(fotos) ? fotos : [])
   .filter((foto) => typeof foto === 'string')
@@ -230,7 +231,7 @@ export default function AgregadorFotos({
             {subida.error && (
               <div className="producto-foto-upload-error">
                 <span>{subida.error}</span>
-                <button type="button" aria-label={`Quitar ${subida.nombre}`} onClick={() => quitarSubida(subida)}><X size={13} /></button>
+                <Tooltip texto="Quitar archivo"><button type="button" aria-label={`Quitar ${subida.nombre}`} onClick={() => quitarSubida(subida)}><X size={13} /></button></Tooltip>
               </div>
             )}
           </div>
@@ -246,10 +247,10 @@ export default function AgregadorFotos({
               {indice === 0 ? <span className="producto-foto-principal">Principal</span> : (
                 <button type="button" className="producto-foto-hacer-principal" disabled={disabled} onClick={() => moverFoto(indice, -indice)}>Hacer principal</button>
               )}
-              <button type="button" className="producto-foto-quitar" title="Quitar foto" aria-label={`Quitar foto ${indice + 1}`} disabled={disabled} onClick={() => publicarFotos(fotos.filter((_, i) => i !== indice))}><X size={14} /></button>
+              <Tooltip texto="Quitar foto"><button type="button" className="producto-foto-quitar" aria-label={`Quitar foto ${indice + 1}`} disabled={disabled} onClick={() => publicarFotos(fotos.filter((_, i) => i !== indice))}><X size={14} /></button></Tooltip>
               <div className="producto-foto-mover">
-                <button type="button" title="Mover a la izquierda" aria-label="Mover a la izquierda" disabled={disabled || indice === 0} onClick={() => moverFoto(indice, -1)}>◀</button>
-                <button type="button" title="Mover a la derecha" aria-label="Mover a la derecha" disabled={disabled || indice === fotos.length - 1} onClick={() => moverFoto(indice, 1)}>▶</button>
+                <Tooltip texto="Mover a la izquierda"><button type="button" aria-label="Mover a la izquierda" disabled={disabled || indice === 0} onClick={() => moverFoto(indice, -1)}>◀</button></Tooltip>
+                <Tooltip texto="Mover a la derecha"><button type="button" aria-label="Mover a la derecha" disabled={disabled || indice === fotos.length - 1} onClick={() => moverFoto(indice, 1)}>▶</button></Tooltip>
               </div>
             </div>
           )

@@ -25,6 +25,7 @@ import {
 import { esAgotado } from "../../shared/components/cart/cantidad";
 import BotonFavorito from "../../shared/components/favoritos/BotonFavorito";
 import { urlImagen } from "../../shared/utils/imagenes";
+import Tooltip from "../../shared/components/tooltip/Tooltip";
 
 const normalizarTalla = (t) => String(t).trim().toUpperCase();
 
@@ -122,14 +123,16 @@ export default function TarjetaProductoCatalogo({
         {/* SELECCIÓN DE TALLA (solo si el grupo tiene más de una talla real) */}
         {tallaUnica ? null : (
           <div className={`product__size-overlay${overlayAbierto ? ' is-open' : ''}`}>
-            <button
-              type="button"
-              className="product__size-overlay-close"
-              onClick={(e) => { e.stopPropagation(); setOverlayAbierto(false); }}
-              aria-label="Cerrar selector de talla"
-            >
-              <X size={13} />
-            </button>
+            <Tooltip texto="Cerrar selector de talla">
+              <button
+                type="button"
+                className="product__size-overlay-close"
+                onClick={(e) => { e.stopPropagation(); setOverlayAbierto(false); }}
+                aria-label="Cerrar selector de talla"
+              >
+                <X size={13} />
+              </button>
+            </Tooltip>
             <span className="product__size-overlay-title">Elige una talla</span>
             <div className="product__size-overlay-sizes">
               {tallasVisiblesPara(tallas).map((s) => {
@@ -142,22 +145,16 @@ export default function TarjetaProductoCatalogo({
                 const activa = disponible && tallaPropia && normalizarTalla(product.size) === normalizarTalla(s);
                 const puedeAgregar = disponible && !sinStock;
                 return (
-                  <button
-                    key={s}
-                    type="button"
-                    className={`product__size-btn${activa ? ' active' : ''}${puedeAgregar ? '' : ' disabled'}`}
-                    disabled={!puedeAgregar}
-                    title={
-                      !disponible
-                        ? `Talla ${s} no disponible`
-                        : sinStock
-                          ? `Talla ${s} agotada`
-                          : `Agregar en talla ${s}`
-                    }
-                    onClick={(e) => { e.stopPropagation(); if (puedeAgregar) agregarTallaAlCarrito(s); }}
-                  >
-                    {s}
-                  </button>
+                  <Tooltip key={s} texto={!disponible ? `Talla ${s} no disponible` : sinStock ? `Talla ${s} agotada` : `Agregar en talla ${s}`}>
+                    <button
+                      type="button"
+                      className={`product__size-btn${activa ? ' active' : ''}${puedeAgregar ? '' : ' disabled'}`}
+                      disabled={!puedeAgregar}
+                      onClick={(e) => { e.stopPropagation(); if (puedeAgregar) agregarTallaAlCarrito(s); }}
+                    >
+                      {s}
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -187,7 +184,7 @@ export default function TarjetaProductoCatalogo({
           return (
             <div className="product__color-dots">
               {colores.map(c => (
-                <button key={c} type="button" className={`product__color-dot${normalizarColorNombre(c) === normalizarColorNombre(colorSeleccionado) ? ' is-active' : ''}`} style={getColorStyle(c)} title={c} aria-label={`Seleccionar color ${c}`} aria-pressed={normalizarColorNombre(c) === normalizarColorNombre(colorSeleccionado)} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setColorSeleccionado(c); setOverlayAbierto(false); }} />
+                <Tooltip key={c} texto={c}><button type="button" className={`product__color-dot${normalizarColorNombre(c) === normalizarColorNombre(colorSeleccionado) ? ' is-active' : ''}`} style={getColorStyle(c)} aria-label={`Seleccionar color ${c}`} aria-pressed={normalizarColorNombre(c) === normalizarColorNombre(colorSeleccionado)} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setColorSeleccionado(c); setOverlayAbierto(false); }} /></Tooltip>
               ))}
             </div>
           );
@@ -197,31 +194,27 @@ export default function TarjetaProductoCatalogo({
         <div className="product__footer">
           <div className="product__btn-pair">
             {/* BOTÓN VER DETALLE */}
-            <button
-              type="button"
-              className="product__view-btn"
-              onClick={() => onVerDetalle?.()}
-              title="Ver detalle"
-            >
-              <Eye size={15} /> Ver
-            </button>
+            <Tooltip texto="Ver detalle">
+              <button
+                type="button"
+                className="product__view-btn"
+                onClick={() => onVerDetalle?.()}
+              >
+                <Eye size={15} /> Ver
+              </button>
+            </Tooltip>
 
             {/* BOTÓN COMPRAR / CARRITO */}
-            <button
-              type="button"
-              className={`product__add-btn${agotado ? " is-agotado" : ""}`}
-              onClick={manejarComprar}
-              disabled={agotado}
-              title={
-                agotado
-                  ? "Producto agotado: no hay unidades disponibles"
-                  : tallaUnica
-                    ? (tallas.length > 0 ? `Agregar en talla ${tallas[0]}` : "Agregar al carrito")
-                    : "Elegir talla"
-              }
-            >
-              <ShoppingBag size={16} /> {agotado ? "Agotado" : tallaUnica ? "Comprar" : "Elige talla"}
-            </button>
+            <Tooltip texto={agotado ? "Producto agotado: no hay unidades disponibles" : tallaUnica ? (tallas.length > 0 ? `Agregar en talla ${tallas[0]}` : "Agregar al carrito") : "Elegir talla"}>
+              <button
+                type="button"
+                className={`product__add-btn${agotado ? " is-agotado" : ""}`}
+                onClick={manejarComprar}
+                disabled={agotado}
+              >
+                <ShoppingBag size={16} /> {agotado ? "Agotado" : tallaUnica ? "Comprar" : "Elige talla"}
+              </button>
+            </Tooltip>
           </div>
         </div>
       </div>

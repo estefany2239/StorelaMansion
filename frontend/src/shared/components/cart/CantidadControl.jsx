@@ -9,6 +9,7 @@ import {
   topeDe,
 } from "./cantidad";
 import "./CantidadControl.css";
+import Tooltip from "../tooltip/Tooltip";
 
 // =========================================================
 // CONTROL DE CANTIDAD EDITABLE - STORE LA MANSIÓN
@@ -26,7 +27,11 @@ export default function CantidadControl({
   onChange,
   className = "",
   disabled = false,
+  // Texto opcional para los aria-label (p. ej. "talla 37.5"). Solo
+  // accesibilidad: no cambia el comportamiento.
+  etiqueta = "",
 }) {
+  const sufijo = etiqueta ? ` ${etiqueta}` : "";
   const cantidadValida = Math.max(1, Number(cantidad) || 1);
   const tope = topeDe(stock);
   // Variante sin unidades y cantidad ya en el tope superior.
@@ -116,14 +121,16 @@ export default function CantidadControl({
   return (
     <div className="cantidad-control">
       <div className={`cantidad-control-box ${className}`.trim()}>
-        <button
-          type="button"
-          onClick={bajar}
-          disabled={disabled || cantidadValida <= 1}
-          aria-label="Disminuir cantidad"
-        >
-          <Minus size={14} />
-        </button>
+        <Tooltip texto="Disminuir cantidad">
+          <button
+            type="button"
+            onClick={bajar}
+            disabled={disabled || cantidadValida <= 1}
+            aria-label={`Disminuir cantidad${sufijo}`}
+          >
+            <Minus size={14} />
+          </button>
+        </Tooltip>
 
         <input
           type="text"
@@ -132,7 +139,7 @@ export default function CantidadControl({
           autoComplete="off"
           value={texto}
           disabled={disabled}
-          aria-label="Cantidad"
+          aria-label={`Cantidad${sufijo}`}
           onChange={(evento) => {
             setTexto(soloDigitos(evento.target.value));
             if (avisoExceso) setAvisoExceso(false);
@@ -146,14 +153,16 @@ export default function CantidadControl({
           }}
         />
 
-        <button
-          type="button"
-          onClick={subir}
-          disabled={disabled || agotado || enTope}
-          aria-label="Aumentar cantidad"
-        >
-          <Plus size={14} />
-        </button>
+        <Tooltip texto={agotado ? mensajeAgotado() : enTope && !disabled ? mensajeStock(tope) : "Aumentar cantidad"}>
+          <button
+            type="button"
+            onClick={subir}
+            disabled={disabled || agotado || enTope}
+            aria-label={`Aumentar cantidad${sufijo}`}
+          >
+            <Plus size={14} />
+          </button>
+        </Tooltip>
       </div>
 
       {mensajeVisible && (

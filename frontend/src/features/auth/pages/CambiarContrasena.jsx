@@ -9,6 +9,7 @@ import {
 
 import { cambiarContrasena } from "../../../shared/services/api";
 import AuthLayout from "../../../shared/components/auth/AuthLayout";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 // Pantalla "Establecer nueva contraseña". Se muestra después de iniciar
 // sesión con la contraseña temporal de una invitación (el backend marca
@@ -55,15 +56,17 @@ export default function CambiarContrasena({
   };
 
   const botonOjo = (
-    <button
-      type="button"
-      className="auth-ui__ojo"
-      onClick={() => setVerContrasenas(!verContrasenas)}
-      aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
-      aria-pressed={verContrasenas}
-    >
-      {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
-    </button>
+    <Tooltip texto={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}>
+      <button
+        type="button"
+        className="auth-ui__ojo"
+        onClick={() => setVerContrasenas(!verContrasenas)}
+        aria-label={verContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+        aria-pressed={verContrasenas}
+      >
+        {verContrasenas ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </Tooltip>
   );
 
   return (

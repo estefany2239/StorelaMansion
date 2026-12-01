@@ -37,6 +37,7 @@ import {
   eliminarCliente as eliminarClienteApi,
   reenviarInvitacionUsuarioAdmin
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -910,7 +911,7 @@ if (modoEdicion) {
             <tr>
 
               <th>
-                ID CLIENTE
+                CÓDIGO
               </th>
 
               <th>
@@ -982,9 +983,11 @@ if (modoEdicion) {
 
                   <td>
 
-                    <span className="cliente-correo" title={cliente.correo}>
-                      {cliente.correo}
-                    </span>
+                    <Tooltip texto={cliente.correo} soloSiRecortado>
+                      <span className="cliente-correo">
+                        {cliente.correo}
+                      </span>
+                    </Tooltip>
 
                   </td>
 
@@ -997,47 +1000,44 @@ if (modoEdicion) {
 
                     {puedeCambiarEstado ? (
 
-                      <button
-                        type="button"
-                        className="cliente-estado-control"
-                        onClick={() =>
-                          cambiarEstadoCliente(cliente)
-                        }
-                        title={
-                          cliente.estado === "Activo"
-                            ? "Cambiar a Inactivo"
-                            : "Cambiar a Activo"
-                        }
-                      >
-
-                        <span
-                          className={
-                            cliente.estado === "Activo"
-                              ? "cliente-estado-toggle activo"
-                              : "cliente-estado-toggle inactivo"
+                      <Tooltip texto={cliente.estado === "Activo" ? "Cambiar a Inactivo" : "Cambiar a Activo"}>
+                        <button
+                          type="button"
+                          className="cliente-estado-control"
+                          onClick={() =>
+                            cambiarEstadoCliente(cliente)
                           }
                         >
 
-                          <span className="cliente-estado-toggle-circle"></span>
+                          <span
+                            className={
+                              cliente.estado === "Activo"
+                                ? "cliente-estado-toggle activo"
+                                : "cliente-estado-toggle inactivo"
+                            }
+                          >
 
-                        </span>
+                            <span className="cliente-estado-toggle-circle"></span>
+
+                          </span>
 
 
-                        <span
-                          className={
-                            cliente.estado === "Activo"
-                              ? "cliente-estado-label activo"
-                              : "cliente-estado-label inactivo"
-                          }
-                        >
+                          <span
+                            className={
+                              cliente.estado === "Activo"
+                                ? "cliente-estado-label activo"
+                                : "cliente-estado-label inactivo"
+                            }
+                          >
 
-                          {cliente.estado === "Activo"
-                            ? "ACTIVO"
-                            : "INACTIVO"}
+                            {cliente.estado === "Activo"
+                              ? "ACTIVO"
+                              : "INACTIVO"}
 
-                        </span>
+                          </span>
 
-                      </button>
+                        </button>
+                      </Tooltip>
 
                     ) : (
 
@@ -1083,78 +1083,78 @@ if (modoEdicion) {
 
 
                       {puedeConsultar && (
-                        <button
-                          type="button"
-                          title="Ver cliente"
-                          onClick={() =>
-                            verDetalle(
-                              cliente
-                            )
-                          }
-                        >
+                        <Tooltip texto="Ver cliente">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              verDetalle(
+                                cliente
+                              )
+                            }
+                          >
 
-                          <Eye size={18} />
+                            <Eye size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
 
                       {puedeActualizar && (
-                        <button
-                          type="button"
-                          title="Actualizar cliente"
-                          onClick={() =>
-                            abrirEditar(
-                              cliente
-                            )
-                          }
-                        >
+                        <Tooltip texto="Actualizar cliente">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              abrirEditar(
+                                cliente
+                              )
+                            }
+                          >
 
-                          <Pencil size={18} />
+                            <Pencil size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
 
                       {puedeInvitar && puedeInvitarCliente(cliente) && (
-                        <button
-                          type="button"
-                          className={
-                            enviandoInvitacion === cliente.id
-                              ? "cliente-invitar enviando"
-                              : "cliente-invitar"
-                          }
-                          title={
-                            cliente.accesoWeb
-                              ? "Reenviar invitación por correo"
-                              : "Enviar invitación por correo"
-                          }
-                          disabled={enviandoInvitacion === cliente.id}
-                          onClick={() =>
-                            setClienteInvitar(cliente)
-                          }
-                        >
+                        <Tooltip texto={cliente.accesoWeb ? "Reenviar invitación por correo" : "Enviar invitación por correo"}>
+                          <button
+                            type="button"
+                            className={
+                              enviandoInvitacion === cliente.id
+                                ? "cliente-invitar enviando"
+                                : "cliente-invitar"
+                            }
+                            disabled={enviandoInvitacion === cliente.id}
+                            onClick={() =>
+                              setClienteInvitar(cliente)
+                            }
+                          >
 
-                          <MailPlus size={18} />
+                            <MailPlus size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
 
                       {puedeEliminar && (
-                        <button
-                          type="button"
-                          title="Eliminar cliente"
-                          onClick={() =>
-                            eliminarCliente(
-                              cliente
-                            )
-                          }
-                        >
+                        <Tooltip texto="Eliminar cliente">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              eliminarCliente(
+                                cliente
+                              )
+                            }
+                          >
 
-                          <Trash2 size={18} />
+                            <Trash2 size={18} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
 
@@ -1256,16 +1256,18 @@ if (modoEdicion) {
               </h3>
 
 
-              <button
-                type="button"
-                className="am-close"
-                aria-label="Cerrar"
-                onClick={cerrarModal}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="am-close"
+                  aria-label="Cerrar"
+                  onClick={cerrarModal}
+                >
 
-                <X size={21} />
+                  <X size={21} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 
@@ -1453,6 +1455,8 @@ if (modoEdicion) {
                       Fecha de nacimiento
                     </label>
 
+                    <div className="modal-select modal-fecha">
+
                     <input
                       type="date"
                       id="campo-fechaNacimiento"
@@ -1474,6 +1478,14 @@ if (modoEdicion) {
                         )
                       }
                     />
+
+                      <CalendarDays
+                        size={18}
+                        className="modal-select-icono"
+                        aria-hidden="true"
+                      />
+
+                    </div>
 
                     {errores.fechaNacimiento && (
                       <span className="error-text am-error">
@@ -1628,7 +1640,11 @@ if (modoEdicion) {
                   {/* INVITACIÓN POR CORREO (solo al crear) */}
 
                   {!modoEdicion && (
-                    <div className="modal-nota modal-nota--columna modal-campo--completo">
+                    <div className="modal-nota modal-campo--completo">
+
+                      <Mail size={18} aria-hidden="true" />
+
+                      <div className="modal-nota-cuerpo">
 
                       <label
                         className="modal-check"
@@ -1658,6 +1674,8 @@ if (modoEdicion) {
                         temporal para entrar a la tienda y deberá crear la
                         suya propia al iniciar sesión.
                       </p>
+
+                      </div>
 
                     </div>
                   )}
@@ -1794,7 +1812,7 @@ if (modoEdicion) {
             <DetalleDato icono={Mail} etiqueta="Correo electrónico">
               {clienteSeleccionado.correo}
             </DetalleDato>
-            <DetalleDato icono={Hash} etiqueta="ID Cliente">
+            <DetalleDato icono={Hash} etiqueta="Código">
               {clienteSeleccionado.id}
             </DetalleDato>
             <DetalleDato icono={Phone} etiqueta="Teléfono">

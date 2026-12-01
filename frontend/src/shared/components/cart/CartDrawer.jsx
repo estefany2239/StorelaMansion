@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { X, Trash2, ShoppingBag, Image as ImageIcon } from "lucide-react";
-import CantidadControl from "./CantidadControl";
-import { esAgotado, excedeStock, mensajeStock } from "./cantidad";
-import { estiloColorLinea, tallaVisible } from "../../utils/catalogo";
+import { X, Trash2, ShoppingBag } from "lucide-react";
+import GrupoCarrito from "./GrupoCarrito";
+import { agruparLineasCarrito } from "./agruparCarrito";
+import { esAgotado, excedeStock } from "./cantidad";
 import "./CartDrawer.css";
+import Tooltip from "../tooltip/Tooltip";
 
 const leerTemaOscuroSeguro = () => {
   try {
@@ -41,8 +42,6 @@ export default function CartDrawer({
 }) {
   const [temaOscuroDoc, setTemaOscuroDoc] = useState(leerTemaOscuroSeguro);
   const [confirmClear, setConfirmClear] = useState(false);
-  // Fotos que no cargaron: se muestra el recuadro neutro en su lugar.
-  const [imagenesFallidas, setImagenesFallidas] = useState({});
 
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
@@ -180,14 +179,15 @@ export default function CartDrawer({
             </span>
           </div>
 
-          <button
-            className="close-cart-btn"
-            onClick={onClose}
-            aria-label="Cerrar carrito"
-            title="Cerrar carrito"
-          >
-            <X size={18} />
-          </button>
+          <Tooltip texto="Cerrar carrito" lado="left">
+            <button
+              className="close-cart-btn"
+              onClick={onClose}
+              aria-label="Cerrar carrito"
+            >
+              <X size={18} />
+            </button>
+          </Tooltip>
         </div>
 
         {cart.length > 0 && (
@@ -254,124 +254,19 @@ export default function CartDrawer({
 
           ) : (
 
-            cart.map((item) => {
-
-              const precio = obtenerPrecio(item.price);
-
-              const cantidad =
-                Number(item.quantity) || 1;
-
-              const talla = tallaVisible(item.size);
-
-              return (
-                <div
-                  key={`${item.id_variante ?? item.id}-${talla}-${item.color || ""}`}
-                  className="cart-item"
-                >
-
-                  {/* IMAGEN */}
-                  <div className="cart-item-media">
-                    {item.image && !imagenesFallidas[item.image] ? (
-                      <img
-                        src={item.image}
-                        alt={item.color ? `${item.name} – ${item.color}` : item.name}
-                        className="cart-item-img"
-                        loading="lazy"
-                        onError={() =>
-                          setImagenesFallidas((actuales) => ({
-                            ...actuales,
-                            [item.image]: true,
-                          }))
-                        }
-                      />
-                    ) : (
-                      <span className="cart-item-img-vacia" aria-hidden="true">
-                        <ImageIcon size={28} strokeWidth={1.6} />
-                      </span>
-                    )}
-                  </div>
-
-                  {/* INFORMACIÓN */}
-                  <div className="cart-item-details">
-
-                    <div className="cart-item-top">
-                      <h4 className="cart-item-name">
-                        {item.name}
-                      </h4>
-
-                      <button
-                        type="button"
-                        className="remove-item-btn"
-                        onClick={() =>
-                          removeFromCart(item.id)
-                        }
-                        title="Eliminar producto"
-                        aria-label="Eliminar producto"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-
-                    {(item.color || talla) && (
-                      <p className="cart-item-specs">
-                        {item.color ? (
-                          <span className="cart-item-spec">
-                            <span
-                              className="cart-item-color-dot"
-                              style={estiloColorLinea(item)}
-                              aria-hidden="true"
-                            />
-                            {item.color}
-                          </span>
-                        ) : null}
-                        {item.color && talla ? (
-                          <span className="cart-item-spec-sep" aria-hidden="true">·</span>
-                        ) : null}
-                        {talla ? (
-                          <span className="cart-item-spec">Talla {talla}</span>
-                        ) : null}
-                      </p>
-                    )}
-
-                    {esAgotado(item.stock) && (
-                      <p className="cart-item-agotado" role="status">
-                        Agotado · no hay unidades disponibles
-                      </p>
-                    )}
-
-                    {excedeStock(cantidad, item.stock) && (
-                      <p className="cart-item-agotado" role="alert">
-                        {mensajeStock(Number(item.stock))}
-                      </p>
-                    )}
-
-                    <p className="cart-item-price">
-                      {formatoPrecio(precio)}
-                      {cantidad > 1 && (
-                        <span className="cart-item-line-total">
-                          {" · Subtotal "}
-                          {formatoPrecio(precio * cantidad)}
-                        </span>
-                      )}
-                    </p>
-
-                    <div className="cart-item-controls">
-                      <CantidadControl
-                        className="cart-qty"
-                        cantidad={cantidad}
-                        stock={item.stock}
-                        onChange={(valor) =>
-                          updateQuantity &&
-                          updateQuantity(item.id, valor)
-                        }
-                      />
-                    </div>
-
-                  </div>
-
-                </div>
-              );
-            })
+            // Una tarjeta por producto + color; cada talla es una fila que
+            // usa las mismas funciones de siempre sobre su propia línea.
+            agruparLineasCarrito(cart).map((grupo) => (
+              <GrupoCarrito
+                key={grupo.clave}
+                grupo={grupo}
+                formatoPrecio={formatoPrecio}
+                onQuitar={(id) => removeFromCart(id)}
+                onCambiarCantidad={(id, valor) =>
+                  updateQuantity && updateQuantity(id, valor)
+                }
+              />
+            ))
 
           )}
 

@@ -61,6 +61,7 @@ import {
   obtenerConfiguracionNegocio,
   crearVenta
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 
 const METODOS_PAGO = ["Efectivo", "Transferencia"];
@@ -1085,24 +1086,24 @@ export default function Ventas({ user }) {
                     </td>
 
                     <td>
-                      <span
-                        className="venta-cliente"
-                        title={venta.cliente}
-                      >
-                        {venta.cliente}
-                      </span>
+                      <Tooltip texto={venta.cliente} soloSiRecortado>
+                        <span
+                          className="venta-cliente"
+                        >
+                          {venta.cliente}
+                        </span>
+                      </Tooltip>
                     </td>
 
                     <td>
                       <div className="venta-productos-celda">
-                        <span
-                          className="venta-productos-resumen"
-                          title={venta.productos
-                            .map((producto) => producto.nombre)
-                            .join(", ")}
-                        >
-                          {resumirProductos(venta.productos)}
-                        </span>
+                        <Tooltip texto={venta.productos.map((producto) => producto.nombre).join(", ")}>
+                          <span
+                            className="venta-productos-resumen"
+                          >
+                            {resumirProductos(venta.productos)}
+                          </span>
+                        </Tooltip>
                         <span className="venta-productos-cantidad">
                           {venta.cantidadProductos}{" "}
                           {venta.cantidadProductos === 1
@@ -1149,51 +1150,50 @@ export default function Ventas({ user }) {
                     <td>
                       <div className="venta-actions">
                         {puedeConsultar && (
-                          <button
-                            type="button"
-                            className="venta-detail-button"
-                            onClick={() => verDetalle(venta)}
-                            title="Ver detalle"
-                            disabled={cargandoDetalle}
-                          >
-                            <Eye size={18} />
-                          </button>
+                          <Tooltip texto="Ver detalle">
+                            <button
+                              type="button"
+                              className="venta-detail-button"
+                              onClick={() => verDetalle(venta)}
+                              disabled={cargandoDetalle}
+                            >
+                              <Eye size={18} />
+                            </button>
+                          </Tooltip>
                         )}
 
                         {puedeConsultar && (
-                          <button
-                            type="button"
-                            className="venta-comprobante-button"
-                            onClick={() => descargarComprobante(venta)}
-                            title="Descargar comprobante PDF"
-                            disabled={
-                              comprobanteEnProceso === venta.idVenta
-                            }
-                          >
-                            <FileText size={18} />
-                          </button>
+                          <Tooltip texto="Descargar comprobante PDF">
+                            <button
+                              type="button"
+                              className="venta-comprobante-button"
+                              onClick={() => descargarComprobante(venta)}
+                              disabled={
+                                comprobanteEnProceso === venta.idVenta
+                              }
+                            >
+                              <FileText size={18} />
+                            </button>
+                          </Tooltip>
                         )}
 
                         {puedeCambiarEstado &&
                           venta.origen === "Mostrador" &&
                           !venta.idPedido && (
-                            <button
-                              type="button"
-                              className={
-                                venta.estado === "Anulada"
-                                  ? "venta-anular-button disabled"
-                                  : "venta-anular-button"
-                              }
-                              title={
-                                venta.estado === "Anulada"
-                                  ? "Esta venta ya está anulada"
-                                  : "Anular venta"
-                              }
-                              onClick={() => anularVenta(venta)}
-                              disabled={venta.estado === "Anulada"}
-                            >
-                              <X size={18} />
-                            </button>
+                            <Tooltip texto={venta.estado === "Anulada" ? "Esta venta ya está anulada" : "Anular venta"}>
+                              <button
+                                type="button"
+                                className={
+                                  venta.estado === "Anulada"
+                                    ? "venta-anular-button disabled"
+                                    : "venta-anular-button"
+                                }
+                                onClick={() => anularVenta(venta)}
+                                disabled={venta.estado === "Anulada"}
+                              >
+                                <X size={18} />
+                              </button>
+                            </Tooltip>
                           )}
                       </div>
                     </td>
@@ -1237,13 +1237,15 @@ export default function Ventas({ user }) {
                 <h3>Registrar venta</h3>
               </div>
 
-              <button
-                type="button"
-                className="venta-modal-close"
-                onClick={cerrarModal}
-              >
-                <X size={19} />
-              </button>
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="venta-modal-close"
+                  onClick={cerrarModal}
+                >
+                  <X size={19} />
+                </button>
+              </Tooltip>
             </div>
 
             <div className="venta-modal-body venta-registro-body">
@@ -1746,14 +1748,15 @@ export default function Ventas({ user }) {
                             .join(" · ")}
                         </span>
 
-                        <button
-                          type="button"
-                          className="venta-product-delete"
-                          title="Eliminar producto"
-                          onClick={() => eliminarProducto(index)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        <Tooltip texto="Eliminar producto">
+                          <button
+                            type="button"
+                            className="venta-product-delete"
+                            onClick={() => eliminarProducto(index)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </Tooltip>
                       </div>
 
                       <div className="venta-product-item-fields">
@@ -1884,19 +1887,16 @@ export default function Ventas({ user }) {
                 Cancelar
               </button>
 
-              <button
-                type="button"
-                className="venta-create-button"
-                onClick={registrarVenta}
-                disabled={creandoVenta || formulario.items.length === 0}
-                title={
-                  formulario.items.length === 0
-                    ? "Agrega al menos un producto"
-                    : undefined
-                }
-              >
-                {creandoVenta ? "Creando..." : "Crear venta"}
-              </button>
+              <Tooltip texto={formulario.items.length === 0 ? "Agrega al menos un producto" : undefined}>
+                <button
+                  type="button"
+                  className="venta-create-button"
+                  onClick={registrarVenta}
+                  disabled={creandoVenta || formulario.items.length === 0}
+                >
+                  {creandoVenta ? "Creando..." : "Crear venta"}
+                </button>
+              </Tooltip>
             </div>
           </div>
         </div>

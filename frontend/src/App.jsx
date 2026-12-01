@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { ArrowLeft, ArrowRight, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 
 import SplashScreen from "./shared/components/splash/SplashScreen";
 import { debeMostrarSplash } from "./shared/components/splash/splashSesion";
@@ -18,7 +18,8 @@ import CambiarContrasena from "./features/auth/pages/CambiarContrasena";
 
 import CartDrawer from "./shared/components/cart/CartDrawer";
 import ErrorBoundaryCartDrawer from "./shared/components/cart/ErrorBoundaryCartDrawer";
-import CantidadControl from "./shared/components/cart/CantidadControl";
+import GrupoCarrito from "./shared/components/cart/GrupoCarrito";
+import { agruparLineasCarrito } from "./shared/components/cart/agruparCarrito";
 import {
   cantidadParaCarrito,
   esAgotado,
@@ -48,7 +49,8 @@ import {
 } from "./features/store/data/pedidosCliente";
 import {
   cargarPerfilCliente,
-  cargarDireccionesCliente,
+  cargarDireccionesPorUsuario,
+  guardarDireccionesPorUsuario,
   cargarPreferenciasCliente
 } from "./features/store/data/configuracionCliente";
 
@@ -234,9 +236,31 @@ export default function App() {
     cargarPerfilCliente(user)
   );
 
-  const [direccionesCliente, setDireccionesCliente] = useState(() =>
-    cargarDireccionesCliente()
+  // Direcciones guardadas POR USUARIO (sin datos de ejemplo): cada
+  // cliente solo ve las que él mismo agregó en este navegador.
+  const [direccionesPorUsuario, setDireccionesPorUsuario] = useState(() =>
+    cargarDireccionesPorUsuario(user)
   );
+
+  const claveDirecciones = user?.id != null ? String(user.id) : "";
+
+  const direccionesCliente = claveDirecciones
+    ? direccionesPorUsuario[claveDirecciones] || []
+    : [];
+
+  // Misma firma que un setState (valor o función) para no cambiar
+  // Configuracion.jsx; sin sesión no guarda nada.
+  const setDireccionesCliente = (valor) => {
+    if (!claveDirecciones) return;
+
+    setDireccionesPorUsuario((prev) => {
+      const actuales = prev[claveDirecciones] || [];
+      const siguientes =
+        typeof valor === "function" ? valor(actuales) : valor;
+
+      return { ...prev, [claveDirecciones]: siguientes };
+    });
+  };
 
   const [preferenciasCliente, setPreferenciasCliente] = useState(() =>
     cargarPreferenciasCliente()
@@ -247,8 +271,8 @@ export default function App() {
   }, [perfilCliente]);
 
   useEffect(() => {
-    localStorage.setItem("direccionesCliente", JSON.stringify(direccionesCliente));
-  }, [direccionesCliente]);
+    guardarDireccionesPorUsuario(direccionesPorUsuario);
+  }, [direccionesPorUsuario]);
 
   useEffect(() => {
     localStorage.setItem("preferenciasCliente", JSON.stringify(preferenciasCliente));
@@ -1531,75 +1555,19 @@ export default function App() {
                 {/* PRODUCTOS DEL CARRITO */}
                 <div className="checkout-login-card checkout-login-items">
 
-                  {cart.map((item) => {
-
-                    const cantidad = Number(item.quantity) || 1;
-                    const talla = tallaVisible(item.size);
-
-                    return (
-                      <div
-                        key={`${item.id}-${talla || "sin-talla"}`}
-                        className="checkout-login-item"
-                      >
-
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="checkout-login-item-img"
-                        />
-
-                        <div className="checkout-login-item-info">
-                          <span className="checkout-login-item-name">
-                            {item.name}
-                          </span>
-
-                          {(item.color || talla) && (
-                            <span className="checkout-login-item-specs">
-                              {item.color ? `Color: ${item.color}` : ""}
-                              {item.color && talla ? " | " : ""}
-                              {talla ? `Talla: ${talla}` : ""}
-                            </span>
-                          )}
-
-                          {esAgotado(item.stock) && (
-                            <span className="checkout-login-item-agotado" role="status">
-                              Agotado · no hay unidades disponibles
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="checkout-login-item-controls">
-
-                          <CantidadControl
-                            className="checkout-login-qty"
-                            cantidad={cantidad}
-                            stock={item.stock}
-                            onChange={(valor) =>
-                              updateQuantity &&
-                              updateQuantity(item.id, valor)
-                            }
-                          />
-
-                          <span className="checkout-login-item-price">
-                            {formatoPrecio(obtenerPrecio(item.price))}
-                          </span>
-
-                          <button
-                            type="button"
-                            className="checkout-login-remove"
-                            title="Eliminar producto"
-                            aria-label={`Eliminar ${item.name}`}
-                            onClick={() => removeFromCart(item.id)}
-                          >
-                            <Trash2 size={17} />
-                          </button>
-
-                        </div>
-
-                      </div>
-                    );
-
-                  })}
+                  {/* Una tarjeta por producto + color (cada talla en su fila) */}
+                  {agruparLineasCarrito(cart).map((grupo) => (
+                    <div key={grupo.clave} className="checkout-login-grupo">
+                      <GrupoCarrito
+                        grupo={grupo}
+                        formatoPrecio={formatoPrecio}
+                        onQuitar={(id) => removeFromCart(id)}
+                        onCambiarCantidad={(id, valor) =>
+                          updateQuantity && updateQuantity(id, valor)
+                        }
+                      />
+                    </div>
+                  ))}
 
                 </div>
 

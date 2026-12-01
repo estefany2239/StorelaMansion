@@ -13,7 +13,8 @@ import {
   Eye,
   EyeOff,
   CheckCircle,
-  AlertTriangle
+  AlertTriangle,
+  Save
 } from "lucide-react";
 
 import { useNotify } from "../../../shared/components/notifications/useNotify.js";
@@ -24,6 +25,7 @@ import NavbarCategoria from "../../categories/NavbarCategoria";
 import Footer from "../../../shared/components/footer/Footer";
 
 import "./Configuracion.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 export default function Configuracion({
   theme,
@@ -80,6 +82,10 @@ export default function Configuracion({
     etiqueta: "Casa",
     direccion: ""
   });
+
+  // Dirección registrada en la cuenta (la que agrega el administrador
+  // desde el panel, usuario.direccion). Solo se muestra si existe.
+  const [direccionCuenta, setDireccionCuenta] = useState("");
 
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
 
@@ -163,6 +169,7 @@ export default function Configuracion({
           documento: perfil.documento || ""
         });
         setTipoDocumento(perfil.tipoDocumento || "");
+        setDireccionCuenta(String(perfil.direccion || "").trim());
       })
       .catch(() => {
         // Sin conexión o sesión inválida: se muestran los datos guardados.
@@ -440,12 +447,14 @@ export default function Configuracion({
 
             <button
               type="button"
-              className="cfg-btn cfg-btn-primary"
+              className="cfg-btn cfg-btn-primary cfg-btn-guardar"
               onClick={guardarPerfil}
               disabled={
                 guardandoPerfil || Object.keys(errores).length > 0
               }
+              aria-busy={guardandoPerfil}
             >
+              <Save size={17} aria-hidden="true" />
               {guardandoPerfil ? "Guardando..." : "Guardar cambios"}
             </button>
           </div>
@@ -463,20 +472,24 @@ export default function Configuracion({
                 <input
                   type={mostrarContrasenas ? "text" : "password"}
                   className="cfg-input"
+                  name="contrasena-actual"
+                  autoComplete="current-password"
                   value={passwordForm.actual}
                   onChange={(e) =>
                     setPasswordForm({ ...passwordForm, actual: e.target.value })
                   }
                 />
-                <button
-                  type="button"
-                  className="cfg-eye-btn"
-                  onClick={() => setMostrarContrasenas((v) => !v)}
-                  tabIndex="-1"
-                  aria-label="Mostrar u ocultar contraseñas"
-                >
-                  {mostrarContrasenas ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
+                <Tooltip texto={mostrarContrasenas ? "Ocultar contraseñas" : "Mostrar contraseñas"}>
+                  <button
+                    type="button"
+                    className="cfg-eye-btn"
+                    onClick={() => setMostrarContrasenas((v) => !v)}
+                    tabIndex="-1"
+                    aria-label="Mostrar u ocultar contraseñas"
+                  >
+                    {mostrarContrasenas ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </Tooltip>
               </div>
             </div>
 
@@ -486,6 +499,8 @@ export default function Configuracion({
                 <input
                   type={mostrarContrasenas ? "text" : "password"}
                   className="cfg-input"
+                  name="contrasena-nueva"
+                  autoComplete="new-password"
                   value={passwordForm.nueva}
                   onChange={(e) =>
                     setPasswordForm({ ...passwordForm, nueva: e.target.value })
@@ -498,6 +513,8 @@ export default function Configuracion({
                 <input
                   type={mostrarContrasenas ? "text" : "password"}
                   className="cfg-input"
+                  name="contrasena-confirmar"
+                  autoComplete="new-password"
                   value={passwordForm.confirmar}
                   onChange={(e) =>
                     setPasswordForm({
@@ -515,9 +532,10 @@ export default function Configuracion({
 
             <button
               type="button"
-              className="cfg-btn cfg-btn-primary"
+              className="cfg-btn cfg-btn-primary cfg-btn-guardar"
               onClick={guardarPassword}
             >
+              <Save size={17} aria-hidden="true" />
               Actualizar contraseña
             </button>
           </div>
@@ -528,6 +546,19 @@ export default function Configuracion({
               <MapPin size={18} />
               <h3>Direcciones guardadas</h3>
             </div>
+
+            {direccionCuenta && (
+              <div className="cfg-direcciones cfg-direcciones--cuenta">
+                <div className="cfg-direccion">
+                  <div className="cfg-direccion-info">
+                    <div className="cfg-direccion-etiqueta">
+                      <strong>Dirección de tu cuenta</strong>
+                    </div>
+                    <p>{direccionCuenta}</p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {direccionesCliente.length > 0 ? (
               <div className="cfg-direcciones">
@@ -550,34 +581,45 @@ export default function Configuracion({
 
                     <div className="cfg-direccion-actions">
                       {!direccion.predeterminada && (
+                        <Tooltip texto="Marcar como predeterminada">
+                          <button
+                            type="button"
+                            className="cfg-addr-btn"
+                            aria-label={`Marcar ${direccion.etiqueta} como predeterminada`}
+                            onClick={() => marcarPredeterminada(direccion.id)}
+                          >
+                            <Star size={16} />
+                          </button>
+                        </Tooltip>
+                      )}
+                      <Tooltip texto="Eliminar dirección">
                         <button
                           type="button"
-                          className="cfg-addr-btn"
-                          title="Marcar como predeterminada"
-                          onClick={() => marcarPredeterminada(direccion.id)}
+                          className="cfg-addr-btn danger"
+                          aria-label={`Eliminar dirección ${direccion.etiqueta}`}
+                          onClick={() => eliminarDireccion(direccion.id)}
                         >
-                          <Star size={16} />
+                          <Trash2 size={16} />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="cfg-addr-btn danger"
-                        title="Eliminar dirección"
-                        onClick={() => eliminarDireccion(direccion.id)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      </Tooltip>
                     </div>
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : !direccionCuenta && !mostrarFormDireccion ? (
               <div className="cfg-empty">
                 <MapPin size={30} />
-                <p>Aún no tienes direcciones guardadas.</p>
+                <p>Aún no tienes direcciones guardadas</p>
                 <span>Agrega tu primera dirección para agilizar tus envíos.</span>
+                <button
+                  type="button"
+                  className="cfg-btn cfg-btn-primary cfg-empty-btn"
+                  onClick={() => setMostrarFormDireccion(true)}
+                >
+                  <Plus size={16} /> Agregar dirección
+                </button>
               </div>
-            )}
+            ) : null}
 
             {mostrarFormDireccion ? (
               <div className="cfg-direccion-form">
@@ -642,7 +684,7 @@ export default function Configuracion({
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : (direccionesCliente.length > 0 || direccionCuenta) ? (
               <button
                 type="button"
                 className="cfg-btn cfg-btn-outline cfg-add-address"
@@ -650,7 +692,7 @@ export default function Configuracion({
               >
                 <Plus size={16} /> Agregar nueva dirección
               </button>
-            )}
+            ) : null}
           </div>
 
           {/* ============ 4. PREFERENCIAS ============ */}
@@ -714,7 +756,7 @@ export default function Configuracion({
                 className="cfg-btn cfg-btn-outline"
                 onClick={onLogout}
               >
-                <LogOut size={16} /> Cerrar sesión
+                <LogOut size={16} aria-hidden="true" /> Cerrar sesión
               </button>
 
               <button
@@ -722,7 +764,7 @@ export default function Configuracion({
                 className="cfg-btn cfg-btn-danger-outline"
                 onClick={() => setConfirmarEliminar(true)}
               >
-                <UserX size={16} /> Eliminar mi cuenta
+                <UserX size={16} aria-hidden="true" /> Eliminar mi cuenta
               </button>
             </div>
           </div>

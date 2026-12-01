@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { User, Mail, Lock, ArrowRight, IdCard, Calendar, Phone, Eye, EyeOff } from 'lucide-react';
+import { User, Mail, Lock, ArrowRight, IdCard, Calendar, Phone, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import { registrarUsuario } from '../../../shared/services/api';
 import TurnstileWidget from '../../../shared/components/TurnstileWidget';
 import AuthLayout from '../../../shared/components/auth/AuthLayout';
@@ -12,17 +12,18 @@ import {
   CAMPOS_BACKEND,
   maxFechaNacimiento
 } from '../../../shared/utils/validacionesRegistro';
+import Tooltip from '../../../shared/components/tooltip/Tooltip';
 
 const MENSAJE_DEMASIADOS_INTENTOS =
   'Demasiados intentos, intenta de nuevo en unos minutos.';
 
 // Campo del registro con el estilo compartido de autenticación. Solo
 // presentación: el error llega de useValidacionFormulario.
-function CampoRegistro({ nombre, etiqueta, icono: Icono, error, pw = false, children }) {
+function CampoRegistro({ nombre, etiqueta, icono: Icono, error, pw = false, variante = '', children }) {
   return (
     <div className="auth-ui__campo">
       <label htmlFor={`campo-${nombre}`}>{etiqueta}</label>
-      <div className={`auth-ui__input${pw ? ' auth-ui__input--pw' : ''}${error ? ' auth-ui__input--error' : ''}`}>
+      <div className={`auth-ui__input${pw ? ' auth-ui__input--pw' : ''}${variante ? ` auth-ui__input--${variante}` : ''}${error ? ' auth-ui__input--error' : ''}`}>
         <Icono size={18} className="auth-ui__icono" aria-hidden="true" />
         {children}
       </div>
@@ -179,7 +180,7 @@ export default function Register({ onBackToLogin }) {
       titulo="Crear cuenta"
       subtitulo="Únete a Store La Mansión"
       onVolver={onBackToLogin}
-      amplia
+      dividida
       pie={
         <>
           ¿Ya tienes una cuenta?{' '}
@@ -210,7 +211,7 @@ export default function Register({ onBackToLogin }) {
           <h2 className="auth-ui__seccion-titulo">Datos personales</h2>
 
           <div className="auth-ui__fila">
-            <CampoRegistro nombre="tipoDocumento" etiqueta="Tipo de documento" icono={IdCard} error={errores.tipoDocumento}>
+            <CampoRegistro nombre="tipoDocumento" etiqueta="Tipo de documento" icono={IdCard} error={errores.tipoDocumento} variante="select">
               <select
                 name="tipoDocumento"
                 id="campo-tipoDocumento"
@@ -227,6 +228,7 @@ export default function Register({ onBackToLogin }) {
                 <option value="NIT">NIT</option>
                 <option value="Pasaporte">Pasaporte</option>
               </select>
+              <ChevronDown size={18} className="auth-ui__flecha" aria-hidden="true" />
             </CampoRegistro>
 
             <CampoRegistro nombre="documento" etiqueta="Número de documento" icono={IdCard} error={errores.documento}>
@@ -265,7 +267,7 @@ export default function Register({ onBackToLogin }) {
               />
             </CampoRegistro>
 
-            <CampoRegistro nombre="fechaNacimiento" etiqueta="Fecha de nacimiento" icono={Calendar} error={errores.fechaNacimiento}>
+            <CampoRegistro nombre="fechaNacimiento" etiqueta="Fecha de nacimiento" icono={Calendar} error={errores.fechaNacimiento} variante="fecha">
               <input
                 type="date"
                 name="fechaNacimiento"
@@ -340,15 +342,17 @@ export default function Register({ onBackToLogin }) {
                 onBlur={() => manejarBlur('password', formData.password, formData)}
                 {...ariaError('password', errores.password)}
               />
-              <button
-                type="button"
-                className="auth-ui__ojo"
-                aria-label={mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                aria-pressed={mostrarPassword}
-                onClick={() => setMostrarPassword((visible) => !visible)}
-              >
-                {mostrarPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <Tooltip texto={mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                <button
+                  type="button"
+                  className="auth-ui__ojo"
+                  aria-label={mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={mostrarPassword}
+                  onClick={() => setMostrarPassword((visible) => !visible)}
+                >
+                  {mostrarPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </Tooltip>
             </CampoRegistro>
 
             <CampoRegistro nombre="confirmPassword" etiqueta="Confirmar contraseña" icono={Lock} error={errores.confirmPassword} pw>
@@ -365,15 +369,17 @@ export default function Register({ onBackToLogin }) {
                 }
                 {...ariaError('confirmPassword', errores.confirmPassword)}
               />
-              <button
-                type="button"
-                className="auth-ui__ojo"
-                aria-label={mostrarConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                aria-pressed={mostrarConfirmPassword}
-                onClick={() => setMostrarConfirmPassword((visible) => !visible)}
-              >
-                {mostrarConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <Tooltip texto={mostrarConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                <button
+                  type="button"
+                  className="auth-ui__ojo"
+                  aria-label={mostrarConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={mostrarConfirmPassword}
+                  onClick={() => setMostrarConfirmPassword((visible) => !visible)}
+                >
+                  {mostrarConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </Tooltip>
             </CampoRegistro>
           </div>
         </section>

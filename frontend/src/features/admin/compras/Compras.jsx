@@ -100,6 +100,7 @@ import './Compras.css'
 
 import ProductoRapidoModal from './ProductoRapidoModal'
 import ConfirmarModal from '../../../shared/components/ConfirmarModal'
+import Tooltip from '../../../shared/components/tooltip/Tooltip'
 
 
 
@@ -835,21 +836,23 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
           <h3>{editando ? 'Editar compra' : 'Registrar Compra'}</h3>
 
-          <button
+          <Tooltip texto="Cerrar">
+            <button
 
-            type="button"
+              type="button"
 
-            className="compras-modal-close"
+              className="compras-modal-close"
 
-            onClick={onCerrar}
+              onClick={onCerrar}
 
-            aria-label="Cerrar"
+              aria-label="Cerrar"
 
-          >
+            >
 
-            <X size={18} />
+              <X size={18} />
 
-          </button>
+            </button>
+          </Tooltip>
 
         </header>
 
@@ -1365,27 +1368,29 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
                             <div className="compras-cantidad-control">
 
-                              <button
+                              <Tooltip texto="Disminuir cantidad">
+                                <button
 
-                                type="button"
+                                  type="button"
 
-                                className="compras-cantidad-btn"
+                                  className="compras-cantidad-btn"
 
-                                aria-label="Disminuir cantidad"
+                                  aria-label="Disminuir cantidad"
 
-                                onClick={() =>
+                                  onClick={() =>
 
-                                  actualizarLinea(l.key, 'cantidad', String(Math.max(1, (Number(l.cantidad) || 1) - 1)))
+                                    actualizarLinea(l.key, 'cantidad', String(Math.max(1, (Number(l.cantidad) || 1) - 1)))
 
-                                }
+                                  }
 
-                                disabled={guardando}
+                                  disabled={guardando}
 
-                              >
+                                >
 
-                                <Minus size={14} />
+                                  <Minus size={14} />
 
-                              </button>
+                                </button>
+                              </Tooltip>
 
                               <input
 
@@ -1405,27 +1410,29 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
                               />
 
-                              <button
+                              <Tooltip texto="Aumentar cantidad">
+                                <button
 
-                                type="button"
+                                  type="button"
 
-                                onClick={() =>
+                                  onClick={() =>
 
-                                  actualizarLinea(l.key, 'cantidad', String((Number(l.cantidad) || 0) + 1))
+                                    actualizarLinea(l.key, 'cantidad', String((Number(l.cantidad) || 0) + 1))
 
-                                }
+                                  }
 
-                                disabled={guardando}
+                                  disabled={guardando}
 
-                                className="compras-cantidad-btn"
+                                  className="compras-cantidad-btn"
 
-                                aria-label="Aumentar cantidad"
+                                  aria-label="Aumentar cantidad"
 
-                              >
+                                >
 
-                                <Plus size={14} />
+                                  <Plus size={14} />
 
-                              </button>
+                                </button>
+                              </Tooltip>
 
                             </div>
 
@@ -1457,25 +1464,19 @@ function CompraFormulario({ compraInicial, onCerrar, onGuardada, user }) {
 
                           <td>
 
-                            <button
+                            <Tooltip texto="Quitar producto">
+                              <button
+                                type="button"
+                                className="compras-quitar"
+                                onClick={() => quitarLinea(l.key)}
+                                disabled={guardando}
+                                aria-label="Quitar producto"
+                              >
 
-                              type="button"
+                                <Trash2 size={16} />
 
-                              className="compras-quitar"
-
-                              onClick={() => quitarLinea(l.key)}
-
-                              disabled={guardando}
-
-                              aria-label="Quitar producto"
-
-                              title="Quitar producto"
-
-                            >
-
-                              <Trash2 size={16} />
-
-                            </button>
+                              </button>
+                            </Tooltip>
 
                           </td>
 
@@ -2070,60 +2071,59 @@ const aplicarSaldo = (compra) => {
 
                     <div className="compras-acciones">
 
-                      <button type="button" className="compras-accion" onClick={() => abrirDetalle(compra.id)} title="Ver" aria-label="Ver">
+                      <Tooltip texto="Ver detalle">
+                        <button type="button" className="compras-accion" onClick={() => abrirDetalle(compra.id)} aria-label="Ver">
 
-                        <Eye size={16} />
+                          <Eye size={16} />
 
-                      </button>
+                        </button>
+                      </Tooltip>
 
                       {puedeActualizar && compra.estado === 'Borrador' && (
 
-                        <button type="button" className="compras-accion" onClick={() => abrirEdicion(compra.id)} title="Editar" aria-label="Editar">
+                        <Tooltip texto="Editar">
+                          <button type="button" className="compras-accion" onClick={() => abrirEdicion(compra.id)} aria-label="Editar">
 
-                          <Pencil size={16} />
+                            <Pencil size={16} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
 
                       )}
 
                       {compra.estado === 'Borrador' && (
 
-                        <button type="button" className="compras-accion" onClick={() => confirmar(compra)} title="Confirmar" aria-label="Confirmar">
+                        <Tooltip texto="Confirmar">
+                          <button type="button" className="compras-accion" onClick={() => confirmar(compra)} aria-label="Confirmar">
 
-                          <Check size={16} />
+                            <Check size={16} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
 
                       )}
 
                       {(compra.estado === 'Confirmada' || compra.estado === 'Parcialmente recibida') && (
 
-                        <button type="button" className="compras-accion" onClick={() => {
+                        <Tooltip texto="Registrar recepción">
+                          <button type="button" className="compras-accion" onClick={() => {
+                            setAccionError('')
+                            obtenerCompraAdmin(compra.id)
+                              .then((datos) => setModalRecepcion({
+                                compra: datos,
+                                cantidades: Object.fromEntries((datos.detalles || []).map((d) => [
+                                  d.id_detalle,
+                                  Math.max(0, (Number(d.cantidad_solicitada) || 0) - (Number(d.cantidad_recibida) || 0))
+                                ])),
+                                clave: crypto.randomUUID()
+                              }))
+                              .catch((err) => setAccionError(err.message || 'No se pudo cargar la compra'))
+                          }} aria-label="Registrar recepción">
 
-                          setAccionError('')
+                            <Package size={16} />
 
-                          obtenerCompraAdmin(compra.id)
-
-                            .then((datos) => setModalRecepcion({
-
-                              compra: datos,
-
-                              cantidades: Object.fromEntries((datos.detalles || []).map((d) => [
-                                d.id_detalle,
-                                Math.max(0, (Number(d.cantidad_solicitada) || 0) - (Number(d.cantidad_recibida) || 0))
-                              ])),
-
-                              clave: crypto.randomUUID()
-
-                            }))
-
-                            .catch((err) => setAccionError(err.message || 'No se pudo cargar la compra'))
-
-                        }} title="Registrar recepción" aria-label="Registrar recepción">
-
-                          <Package size={16} />
-
-                        </button>
+                          </button>
+                        </Tooltip>
 
                       )}
 
@@ -2131,25 +2131,31 @@ const aplicarSaldo = (compra) => {
 
                         <>
 
-                          <button type="button" className="compras-accion" onClick={() => { setAccionError(''); setModalPago({ compra, monto: '' }) }} title="Registrar pago" aria-label="Registrar pago">
+                          <Tooltip texto="Registrar pago">
+                            <button type="button" className="compras-accion" onClick={() => { setAccionError(''); setModalPago({ compra, monto: '' }) }} aria-label="Registrar pago">
 
-                            <DollarSign size={16} />
+                              <DollarSign size={16} />
 
-                          </button>
+                            </button>
+                          </Tooltip>
 
-                          <button type="button" className="compras-accion" onClick={() => aplicarSaldo(compra)} title="Aplicar saldo" aria-label="Aplicar saldo">
+                          <Tooltip texto="Aplicar saldo">
+                            <button type="button" className="compras-accion" onClick={() => aplicarSaldo(compra)} aria-label="Aplicar saldo">
 
-                            <Wallet size={16} />
+                              <Wallet size={16} />
 
-                          </button>
+                            </button>
+                          </Tooltip>
 
                           {(compra.estado === 'Parcialmente recibida' || Number(compra.saldo_pendiente) <= 0) && (
 
-                            <button type="button" className="compras-accion" onClick={() => cerrar(compra)} title="Cerrar" aria-label="Cerrar">
+                            <Tooltip texto="Cerrar">
+                              <button type="button" className="compras-accion" onClick={() => cerrar(compra)} aria-label="Cerrar">
 
-                              <Lock size={16} />
+                                <Lock size={16} />
 
-                            </button>
+                              </button>
+                            </Tooltip>
 
                           )}
 
@@ -2159,11 +2165,13 @@ const aplicarSaldo = (compra) => {
 
                       {puedeAnular && (compra.estado === 'Borrador' || compra.estado === 'Confirmada' || compra.estado === 'Parcialmente recibida' || compra.estado === 'Recibida') && (
 
-                        <button type="button" className="compras-accion compras-accion--peligro" onClick={() => anular(compra)} title="Anular" aria-label="Anular">
+                        <Tooltip texto="Anular">
+                          <button type="button" className="compras-accion compras-accion--peligro" onClick={() => anular(compra)} aria-label="Anular">
 
-                          <Ban size={16} />
+                            <Ban size={16} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
 
                       )}
 
@@ -2490,11 +2498,13 @@ const aplicarSaldo = (compra) => {
 
             <h3>Registrar recepción</h3>
 
-            <button type="button" className="compras-modal-close" onClick={() => setModalRecepcion(null)} aria-label="Cerrar">
+            <Tooltip texto="Cerrar">
+              <button type="button" className="compras-modal-close" onClick={() => setModalRecepcion(null)} aria-label="Cerrar">
 
-              <X size={18} />
+                <X size={18} />
 
-            </button>
+              </button>
+            </Tooltip>
 
           </header>
 
@@ -2604,11 +2614,13 @@ const aplicarSaldo = (compra) => {
 
             <h3>Registrar pago</h3>
 
-            <button type="button" className="compras-modal-close" onClick={() => setModalPago(null)} aria-label="Cerrar">
+            <Tooltip texto="Cerrar">
+              <button type="button" className="compras-modal-close" onClick={() => setModalPago(null)} aria-label="Cerrar">
 
-              <X size={18} />
+                <X size={18} />
 
-            </button>
+              </button>
+            </Tooltip>
 
           </header>
 
@@ -2670,11 +2682,13 @@ const aplicarSaldo = (compra) => {
 
             <h3>Aplicar saldo</h3>
 
-            <button type="button" className="compras-modal-close" onClick={() => setModalAplicarSaldo(null)} aria-label="Cerrar">
+            <Tooltip texto="Cerrar">
+              <button type="button" className="compras-modal-close" onClick={() => setModalAplicarSaldo(null)} aria-label="Cerrar">
 
-              <X size={18} />
+                <X size={18} />
 
-            </button>
+              </button>
+            </Tooltip>
 
           </header>
 

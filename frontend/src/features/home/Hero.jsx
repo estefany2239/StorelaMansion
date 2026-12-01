@@ -4,6 +4,7 @@ import webImg from "../../assets/img/web.png";
 import imaImg from "../../assets/img/ima.png";
 import imgImg from "../../assets/img/img.png";
 import "./Hero.css";
+import Tooltip from "../../shared/components/tooltip/Tooltip";
 
 const heroImages = [webImg, imaImg, imgImg];
 
@@ -60,13 +61,14 @@ export default function Hero() {
 
       <div className="hero__dots">
         {heroImages.map((_, i) => (
-          <button
-            key={i}
-            type="button"
-            className={`hero__dot ${i === indice ? "hero__dot--active" : ""}`}
-            onClick={() => setIndice(i)}
-            aria-label={`Ir a la imagen ${i + 1}`}
-          />
+          <Tooltip key={i} texto={`Ir a la imagen ${i + 1}`}>
+            <button
+              type="button"
+              className={`hero__dot ${i === indice ? "hero__dot--active" : ""}`}
+              onClick={() => setIndice(i)}
+              aria-label={`Ir a la imagen ${i + 1}`}
+            />
+          </Tooltip>
         ))}
       </div>
     </section>

@@ -24,6 +24,7 @@ import {
   cambiarEstadoTallaAdmin,
   eliminarTallaAdmin
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -362,7 +363,7 @@ export default function Tallas({ user }) {
             <tr>
 
               <th>
-                ID TALLA
+                CÓDIGO
               </th>
 
               <th>
@@ -402,36 +403,31 @@ export default function Tallas({ user }) {
 
                   <td>
 
-                    <label
-                      className="switch-talla-estado"
-                      title={
-                        puedeCambiarEstado
-                          ? (talla.estado === "Activo"
-                            ? "Hacer Inactiva"
-                            : "Hacer Activa")
-                          : undefined
-                      }
-                    >
+                    <Tooltip texto={puedeCambiarEstado ? (talla.estado === "Activo" ? "Hacer Inactiva" : "Hacer Activa") : undefined}>
+                      <label
+                        className="switch-talla-estado"
+                      >
 
-                      {puedeCambiarEstado && (
-                        <input
-                          type="checkbox"
-                          checked={talla.estado === "Activo"}
-                          onChange={() =>
-                            cambiarEstado(talla)
-                          }
-                        />
-                      )}
+                        {puedeCambiarEstado && (
+                          <input
+                            type="checkbox"
+                            checked={talla.estado === "Activo"}
+                            onChange={() =>
+                              cambiarEstado(talla)
+                            }
+                          />
+                        )}
 
-                      {puedeCambiarEstado && (
-                        <span className="slider-talla"></span>
-                      )}
+                        {puedeCambiarEstado && (
+                          <span className="slider-talla"></span>
+                        )}
 
-                      <span className={`estado-talla-texto ${talla.estado === "Activo" ? "activo" : "inactivo"}`}>
-                        {talla.estado.toUpperCase()}
-                      </span>
+                        <span className={`estado-talla-texto ${talla.estado === "Activo" ? "activo" : "inactivo"}`}>
+                          {talla.estado.toUpperCase()}
+                        </span>
 
-                    </label>
+                      </label>
+                    </Tooltip>
 
                   </td>
 
@@ -440,31 +436,33 @@ export default function Tallas({ user }) {
                     <div className="talla-actions">
 
                       {puedeActualizar && (
-                        <button
-                          type="button"
-                          title="Actualizar talla"
-                          onClick={() =>
-                            abrirEditar(talla)
-                          }
-                        >
+                        <Tooltip texto="Actualizar talla">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              abrirEditar(talla)
+                            }
+                          >
 
-                          <Pencil size={15} />
+                            <Pencil size={15} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                       {puedeEliminar && (
-                        <button
-                          type="button"
-                          title="Eliminar"
-                          onClick={() =>
-                            eliminarTalla(talla)
-                          }
-                        >
+                        <Tooltip texto="Eliminar">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              eliminarTalla(talla)
+                            }
+                          >
 
-                          <Trash2 size={15} />
+                            <Trash2 size={15} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                     </div>
@@ -524,15 +522,17 @@ export default function Tallas({ user }) {
                   : "Registrar Talla"}
               </h3>
 
-              <button
-                type="button"
-                className="talla-modal-close am-close"
-                onClick={cerrarModal}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="talla-modal-close am-close"
+                  onClick={cerrarModal}
+                >
 
-                <X size={19} />
+                  <X size={19} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 

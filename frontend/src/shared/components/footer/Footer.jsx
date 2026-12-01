@@ -12,6 +12,7 @@
 import { Mail, MapPin, Truck } from "lucide-react";
 
 import "./Footer.css";
+import Tooltip from "../tooltip/Tooltip";
 
 /* =========================================================
    ICONOS (copia de los del landing para el mismo aspecto)
@@ -210,9 +211,11 @@ export default function Footer({
           </p>
           <div className="sitio-footer-redes">
             {REDES.map(({ nombre, url, Icono }) => (
-              <a key={nombre} href={url} aria-label={nombre} title={nombre}>
-                <Icono />
-              </a>
+              <Tooltip key={nombre} texto={nombre}>
+                <a href={url} aria-label={nombre}>
+                  <Icono />
+                </a>
+              </Tooltip>
             ))}
           </div>
         </div>

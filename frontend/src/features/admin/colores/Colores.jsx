@@ -24,6 +24,7 @@ import {
   cambiarEstadoColorAdmin,
   eliminarColorAdmin
 } from "../../../shared/services/api";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -384,7 +385,7 @@ export default function Colores({ user }) {
             <tr>
 
               <th>
-                ID COLOR
+                CÓDIGO
               </th>
 
               <th>
@@ -431,36 +432,31 @@ export default function Colores({ user }) {
 
                   <td>
 
-                    <label
-                      className="switch-color-estado"
-                      title={
-                        puedeCambiarEstado
-                          ? (color.estado === "Activo"
-                            ? "Hacer Inactivo"
-                            : "Hacer Activo")
-                          : undefined
-                      }
-                    >
+                    <Tooltip texto={puedeCambiarEstado ? (color.estado === "Activo" ? "Hacer Inactivo" : "Hacer Activo") : undefined}>
+                      <label
+                        className="switch-color-estado"
+                      >
 
-                      {puedeCambiarEstado && (
-                        <input
-                          type="checkbox"
-                          checked={color.estado === "Activo"}
-                          onChange={() =>
-                            cambiarEstado(color)
-                          }
-                        />
-                      )}
+                        {puedeCambiarEstado && (
+                          <input
+                            type="checkbox"
+                            checked={color.estado === "Activo"}
+                            onChange={() =>
+                              cambiarEstado(color)
+                            }
+                          />
+                        )}
 
-                      {puedeCambiarEstado && (
-                        <span className="slider-color"></span>
-                      )}
+                        {puedeCambiarEstado && (
+                          <span className="slider-color"></span>
+                        )}
 
-                      <span className={`estado-color-texto ${color.estado === "Activo" ? "activo" : "inactivo"}`}>
-                        {color.estado.toUpperCase()}
-                      </span>
+                        <span className={`estado-color-texto ${color.estado === "Activo" ? "activo" : "inactivo"}`}>
+                          {color.estado.toUpperCase()}
+                        </span>
 
-                    </label>
+                      </label>
+                    </Tooltip>
 
                   </td>
 
@@ -469,31 +465,33 @@ export default function Colores({ user }) {
                     <div className="color-actions">
 
                       {puedeActualizar && (
-                        <button
-                          type="button"
-                          title="Actualizar color"
-                          onClick={() =>
-                            abrirEditar(color)
-                          }
-                        >
+                        <Tooltip texto="Actualizar color">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              abrirEditar(color)
+                            }
+                          >
 
-                          <Pencil size={15} />
+                            <Pencil size={15} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                       {puedeEliminar && (
-                        <button
-                          type="button"
-                          title="Eliminar"
-                          onClick={() =>
-                            eliminarColor(color)
-                          }
-                        >
+                        <Tooltip texto="Eliminar">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              eliminarColor(color)
+                            }
+                          >
 
-                          <Trash2 size={15} />
+                            <Trash2 size={15} />
 
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
 
                     </div>
@@ -553,15 +551,17 @@ export default function Colores({ user }) {
                   : "Registrar Color"}
               </h3>
 
-              <button
-                type="button"
-                className="color-modal-close am-close"
-                onClick={cerrarModal}
-              >
+              <Tooltip texto="Cerrar">
+                <button
+                  type="button"
+                  className="color-modal-close am-close"
+                  onClick={cerrarModal}
+                >
 
-                <X size={19} />
+                  <X size={19} />
 
-              </button>
+                </button>
+              </Tooltip>
 
             </div>
 

@@ -14,6 +14,7 @@ import { Menu, X } from "lucide-react";
 import { Corona } from "../../public/Landing";
 import HeaderActions from "../../shared/components/layout/HeaderActions";
 import "./CategoriaPagina.css";
+import Tooltip from "../../shared/components/tooltip/Tooltip";
 
 const CATEGORIAS_TIENDA = [
   "Tenis",
@@ -118,15 +119,17 @@ export default function NavbarCategoria({
           loginClassName="landing-btn landing-btn-dorado landing-nav-sesion"
         />
 
-        <button
-          type="button"
-          className="landing-icono-boton landing-menu-boton"
-          onClick={() => setMenuAbierto((abierto) => !abierto)}
-          aria-expanded={menuAbierto}
-          aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
-        >
-          {menuAbierto ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <Tooltip texto={menuAbierto ? "Cerrar menú" : "Abrir menú"} lado="bottom">
+          <button
+            type="button"
+            className="landing-icono-boton landing-menu-boton"
+            onClick={() => setMenuAbierto((abierto) => !abierto)}
+            aria-expanded={menuAbierto}
+            aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
+          >
+            {menuAbierto ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </Tooltip>
       </div>
 
       <ul className={`landing-nav-links ${menuAbierto ? "abierto" : ""}`}>

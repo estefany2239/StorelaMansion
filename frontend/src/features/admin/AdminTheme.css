@@ -35,7 +35,6 @@
 }
 
 
-
 /* ---------- ESTRUCTURA ---------- */
 
 .admin-container.admin-dark .admin-sidebar,
@@ -546,7 +545,6 @@
 .admin-container.admin-dark .producto-form-alert,
 .admin-container.admin-dark .producto-detail-warning,
 .admin-container.admin-dark .venta-closed-info,
-.admin-container.admin-dark .pedido-delivered-info,
 .admin-container.admin-dark .domicilio-delivered-info {
   color: #ff6b6b !important;
   background: rgba(229,57,53,.10) !important;

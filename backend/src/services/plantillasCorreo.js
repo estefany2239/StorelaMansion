@@ -192,11 +192,11 @@ export const plantillaInvitacion = ({
     respaldoNombre: 'usuario',
     contenido: [
       parrafo(
-        'Se creó tu cuenta en La Mansión Store. Usa la contraseña temporal que aparece más abajo para iniciar sesión; al entrar deberás establecer una contraseña propia.'
+        'Se creó tu cuenta en La Mansión Store. Usa esta contraseña temporal para confirmar tu cuenta y crear tu propia contraseña.'
       ),
       bloqueCodigo('CONTRASEÑA TEMPORAL', claveEscapada),
       vencimientoTexto ? nota(`Vence: ${escaparHtml(vencimientoTexto)}`) : '',
-      boton('Ir a iniciar sesión', enlaceEscapado),
+      boton('Confirmar cuenta', enlaceEscapado),
     ].join('\n'),
   })
 
@@ -204,13 +204,13 @@ export const plantillaInvitacion = ({
     nombre,
     respaldoNombre: 'usuario',
     lineas: [
-      'Se creó tu cuenta en La Mansión Store. Inicia sesión con esta contraseña',
-      'temporal y, al entrar, deberás establecer una contraseña propia:',
+      'Se creó tu cuenta en La Mansión Store. Usa esta contraseña temporal',
+      'para confirmar tu cuenta y crear tu propia contraseña:',
       '',
       `Contraseña temporal: ${contrasenaTemporal}`,
       ...(vencimientoTexto ? [`Vence: ${vencimientoTexto}`] : []),
       '',
-      `Inicia sesión aquí: ${enlaceLogin}`,
+      `Confirma tu cuenta aquí: ${enlaceLogin}`,
     ],
   })
 
@@ -240,14 +240,14 @@ export const plantillaInvitacionCliente = ({
     respaldoNombre: 'cliente',
     contenido: [
       parrafo(
-        '¡Bienvenido a Store La Mansión! Tu cuenta ya está lista. Usa el correo de acceso y la contraseña temporal que aparecen más abajo para iniciar sesión; al entrar deberás crear tu propia contraseña.'
+        '¡Bienvenido a Store La Mansión! Tu cuenta ya está lista. Usa el correo de acceso y la contraseña temporal que aparecen más abajo para confirmar tu cuenta y crear tu propia contraseña.'
       ),
       bloqueDatos([['Correo de acceso:', correoEscapado]]),
       bloqueCodigo('CONTRASEÑA TEMPORAL', claveEscapada),
       nota(
-        `Esta contraseña es temporal${vencimientoTexto ? ` y vence: ${escaparHtml(vencimientoTexto)}` : ''}. Solo la verás una vez: guárdala para entrar.`
+        `Esta contraseña es temporal${vencimientoTexto ? ` y vence: ${escaparHtml(vencimientoTexto)}` : ''}. Solo la verás una vez: úsala para confirmar tu cuenta.`
       ),
-      boton('Entrar a la tienda', enlaceEscapado),
+      boton('Confirmar cuenta', enlaceEscapado),
     ].join('\n'),
   })
 
@@ -256,13 +256,13 @@ export const plantillaInvitacionCliente = ({
     respaldoNombre: 'cliente',
     lineas: [
       'Tu cuenta ya está lista. Usa este correo y la contraseña temporal para',
-      'entrar a la tienda; al entrar deberás crear tu propia contraseña:',
+      'confirmar tu cuenta y crear tu propia contraseña:',
       '',
       `Correo de acceso: ${correo}`,
       `Contraseña temporal: ${contrasenaTemporal}`,
       vencimientoTexto ? `Es temporal. Vence: ${vencimientoTexto}` : 'Es temporal.',
       '',
-      `Entra aquí: ${enlaceLogin}`,
+      `Confirma tu cuenta aquí: ${enlaceLogin}`,
     ],
   })
 

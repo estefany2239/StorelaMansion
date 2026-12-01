@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./Pagination.css";
+import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 function Pagination({
   currentPage,
@@ -44,15 +45,17 @@ function Pagination({
 
       <div className="pagination-controls">
 
-        <button
-          type="button"
-          className="pagination-button"
-          aria-label="Página anterior"
-          disabled={currentPage <= 1}
-          onClick={() => onPageChange(currentPage - 1)}
-        >
-          <ChevronLeft size={18} />
-        </button>
+        <Tooltip texto="Página anterior">
+          <button
+            type="button"
+            className="pagination-button"
+            aria-label="Página anterior"
+            disabled={currentPage <= 1}
+            onClick={() => onPageChange(currentPage - 1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+        </Tooltip>
 
         <div className="pagination-pages">
 
@@ -83,15 +86,17 @@ function Pagination({
 
         </div>
 
-        <button
-          type="button"
-          className="pagination-button"
-          aria-label="Página siguiente"
-          disabled={currentPage >= totalPages}
-          onClick={() => onPageChange(currentPage + 1)}
-        >
-          <ChevronRight size={18} />
-        </button>
+        <Tooltip texto="Página siguiente">
+          <button
+            type="button"
+            className="pagination-button"
+            aria-label="Página siguiente"
+            disabled={currentPage >= totalPages}
+            onClick={() => onPageChange(currentPage + 1)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </Tooltip>
 
       </div>
 
