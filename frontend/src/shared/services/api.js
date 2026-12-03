@@ -377,6 +377,19 @@ export async function obtenerTarifaEnvio({ departamento, ciudad, subtotal }, { s
   return procesarRespuesta(respuesta, 'No se pudo calcular el costo de envío')
 }
 
+// Porcentaje de IVA vigente (público). Solo para MOSTRAR el desglose: el
+// backend recalcula el IVA al crear el pedido o la venta.
+export async function obtenerIvaVigente() {
+  let respuesta
+  try {
+    respuesta = await fetch(`${API_URL}/api/envio/iva`)
+  } catch (error) {
+    throw new Error('No se pudo conectar con el servidor', { cause: error })
+  }
+  const datos = await procesarRespuesta(respuesta, 'No se pudo consultar el IVA')
+  return datos?.iva_porcentaje
+}
+
 export async function obtenerMisPedidos() {
   const respuesta = await fetch(`${API_URL}/api/pedidos/mis`, {
     headers: authHeaders()

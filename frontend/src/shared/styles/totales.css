@@ -1,0 +1,145 @@
+/* =========================================================
+   Desglose de totales (Subtotal / IVA / Envío / Total)
+   Filas neutras, IVA en gris y Total en negrita dorado oscuro.
+   Modo oscuro: clase .dark/.payment-dark/.admin-dark en un ancestro,
+   data-theme="dark" o preferencia del sistema.
+========================================================= */
+
+.desglose-totales {
+  --desglose-texto: #1a1407;
+  --desglose-gris: #77706a;
+  --desglose-borde: rgba(212, 175, 55, 0.22);
+  --desglose-dorado: #8a6a12;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  color: var(--desglose-texto);
+}
+
+.desglose-totales__fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+
+.desglose-totales__fila dt,
+.desglose-totales__fila dd {
+  margin: 0;
+}
+
+.desglose-totales__fila dd {
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.desglose-totales__fila--iva {
+  color: var(--desglose-gris);
+}
+
+.desglose-totales__fila--iva dd {
+  font-weight: 500;
+}
+
+.desglose-totales__fila--total {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--desglose-borde);
+  font-weight: 800;
+}
+
+.desglose-totales__fila--total dd {
+  color: var(--desglose-dorado);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.desglose-totales__fila--secundaria {
+  color: var(--desglose-gris);
+  font-size: 13px;
+}
+
+/* Clases sueltas para filas de resúmenes que ya tienen su propio layout. */
+.fila-total-iva,
+.fila-total-iva span,
+.fila-total-iva strong {
+  color: #77706a !important;
+  font-weight: 500;
+}
+
+.valor-total-dorado {
+  color: #8a6a12 !important;
+  font-weight: 800 !important;
+}
+
+/* --------- Modo oscuro --------- */
+.dark .desglose-totales,
+.payment-dark .desglose-totales,
+.admin-dark .desglose-totales,
+[data-theme="dark"] .desglose-totales,
+.desglose-totales.desglose-totales--oscuro {
+  --desglose-texto: #f3efe6;
+  --desglose-gris: #a9a39a;
+  --desglose-borde: rgba(212, 175, 55, 0.3);
+  --desglose-dorado: #e8c35a;
+}
+
+.dark .fila-total-iva,
+.dark .fila-total-iva span,
+.dark .fila-total-iva strong,
+.payment-dark .fila-total-iva,
+.payment-dark .fila-total-iva span,
+.payment-dark .fila-total-iva strong,
+.admin-dark .fila-total-iva,
+.admin-dark .fila-total-iva span,
+.admin-dark .fila-total-iva strong,
+[data-theme="dark"] .fila-total-iva,
+[data-theme="dark"] .fila-total-iva span,
+[data-theme="dark"] .fila-total-iva strong {
+  color: #a9a39a !important;
+}
+
+.dark .valor-total-dorado,
+.payment-dark .valor-total-dorado,
+.admin-dark .valor-total-dorado,
+[data-theme="dark"] .valor-total-dorado {
+  color: #e8c35a !important;
+}
+
+/* El panel tiene su propio tema (.admin-dark), independiente del
+   data-theme de la tienda: en el panel claro se fuerzan los colores claros. */
+.admin-container:not(.admin-dark) .desglose-totales {
+  --desglose-texto: #1a1407;
+  --desglose-gris: #77706a;
+  --desglose-borde: rgba(212, 175, 55, 0.22);
+  --desglose-dorado: #8a6a12;
+}
+
+.admin-container:not(.admin-dark) .fila-total-iva,
+.admin-container:not(.admin-dark) .fila-total-iva span,
+.admin-container:not(.admin-dark) .fila-total-iva strong {
+  color: #77706a !important;
+}
+
+.admin-container:not(.admin-dark) .valor-total-dorado {
+  color: #8a6a12 !important;
+}
+
+/* Tienda: tema por atributo data-tema del contenedor de la página. */
+[data-tema="oscuro"] .desglose-totales {
+  --desglose-texto: #f3efe6;
+  --desglose-gris: #a9a39a;
+  --desglose-borde: rgba(212, 175, 55, 0.3);
+  --desglose-dorado: #e8c35a;
+}
+
+[data-tema="claro"] .desglose-totales {
+  --desglose-texto: #1a1407;
+  --desglose-gris: #77706a;
+  --desglose-borde: rgba(212, 175, 55, 0.22);
+  --desglose-dorado: #8a6a12;
+}

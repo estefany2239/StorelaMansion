@@ -516,6 +516,14 @@
   background: var(--admin-card);
 }
 
+.admin-container .pdv-aviso--bloqueo {
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 12px;
+  font-weight: 600;
+  margin: 12px 20px 0;
+  flex-shrink: 0;
+}
+
 .admin-container .pdv-vacio {
   margin: 0;
   padding: 12px 0;
@@ -671,4 +679,10 @@
   .admin-container .pdv-kpi strong {
     font-size: 18px;
   }
+}
+
+/* Desglose de una venta adicional (Subtotal / IVA / Total) */
+.pdv-venta-desglose {
+  padding: 8px 12px 4px;
+  box-sizing: border-box;
 }

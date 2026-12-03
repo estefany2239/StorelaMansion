@@ -636,132 +636,6 @@
   background: rgba(212, 175, 55, 0.1);
 }
 
-/* Aviso flotante de zona (Valle de Aburrá / transportadora).
-   Persistente: solo se cierra con la X. Se monta en <body> por portal,
-   por eso las reglas no dependen de .payment-page. z-index por encima
-   del navbar del checkout (70) y por debajo de los toasts (3000) y modales. */
-.aviso-zona {
-  position: fixed;
-  top: 96px;
-  right: 24px;
-  z-index: 1000;
-  width: min(360px, calc(100vw - 48px));
-  box-sizing: border-box;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 12px 14px 16px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-left: 3px solid #d4af37;
-  border-radius: 14px;
-  background: #ffffff;
-  color: #1a1407;
-  box-shadow: 0 12px 30px rgba(70, 45, 10, 0.14);
-  font-family: var(--font-body, "Inter", sans-serif);
-  animation: aviso-zona-entrada 0.28s ease;
-}
-
-.aviso-zona.is-saliendo {
-  animation: aviso-zona-salida 0.2s ease forwards;
-  pointer-events: none;
-}
-
-.aviso-zona__icono {
-  flex-shrink: 0;
-  margin-top: 1px;
-  color: #b8860b;
-}
-
-.aviso-zona__texto {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.aviso-zona__cerrar {
-  flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: #5c564d;
-  cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease;
-}
-
-.aviso-zona__cerrar:hover {
-  color: #1a1407;
-  background: rgba(0, 0, 0, 0.06);
-}
-
-.aviso-zona__cerrar:focus-visible {
-  outline: 2px solid #d4af37;
-  outline-offset: 2px;
-}
-
-.aviso-zona[data-tema='oscuro'] {
-  background: #1e1e1e;
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.08);
-  border-left-color: #d4af37;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-}
-
-.aviso-zona[data-tema='oscuro'] .aviso-zona__icono {
-  color: #d4af37;
-}
-
-.aviso-zona[data-tema='oscuro'] .aviso-zona__cerrar {
-  color: #b8b2a7;
-}
-
-.aviso-zona[data-tema='oscuro'] .aviso-zona__cerrar:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-@keyframes aviso-zona-entrada {
-  from {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes aviso-zona-salida {
-  to {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.98);
-  }
-}
-
-@media (max-width: 639px) {
-  .aviso-zona {
-    top: 76px;
-    left: 16px;
-    right: 16px;
-    width: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aviso-zona,
-  .aviso-zona.is-saliendo {
-    animation: none;
-  }
-}
-
 .payment-method {
   position: relative;
 
@@ -2609,5 +2483,73 @@
 @media (max-width: 480px) {
   .payment-terminos-label {
     font-size: 0.88rem;
+  }
+}
+
+
+/* =========================================================
+   AVISO DESTACADO DE ENVÍO (bajo la opción seleccionada)
+   Domicilio: costo calculado. Transportadora: lo paga el cliente.
+========================================================= */
+
+.envio-destacado {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  border-left: 4px solid #d4af37;
+  border-radius: 12px;
+  background: #fafafa;
+  color: #111;
+}
+
+.envio-destacado p {
+  margin: 0;
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: #111;
+  overflow-wrap: anywhere;
+}
+
+.envio-destacado-icono {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #9a7b1c;
+}
+
+.payment-page.payment-dark .envio-destacado,
+.payment-dark .envio-destacado,
+[data-tema='oscuro'] .envio-destacado {
+  background: #1b1b1b;
+  border-color: rgba(255, 255, 255, 0.16);
+  border-left-color: #d4af37;
+  color: #fff;
+}
+
+.payment-page.payment-dark .envio-destacado p,
+.payment-dark .envio-destacado p,
+[data-tema='oscuro'] .envio-destacado p {
+  color: #fff;
+}
+
+.payment-dark .envio-destacado-icono,
+[data-tema='oscuro'] .envio-destacado-icono {
+  color: #d4af37;
+}
+
+@media (max-width: 600px) {
+  .envio-destacado {
+    padding: 12px 13px;
+    gap: 10px;
+  }
+
+  .envio-destacado p {
+    font-size: 15px;
   }
 }

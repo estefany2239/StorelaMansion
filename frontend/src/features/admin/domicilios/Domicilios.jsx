@@ -50,6 +50,9 @@ import {
 } from "../../../shared/services/api";
 import Tooltip from "../../../shared/components/tooltip/Tooltip";
 import RegistrarPagoEntregaModal from "./RegistrarPagoEntregaModal";
+import DesgloseTotales from "../../../shared/components/totales/DesgloseTotales";
+import { calcularTotales } from "../../../shared/utils/totales";
+import { puedeAvanzarEstado } from "../../../shared/utils/reglaComprobantePedido";
 
 const REGISTROS_POR_PAGINA = 6;
 
@@ -121,10 +124,23 @@ const mapearDomicilio = (domicilio) => ({
       : Number(domicilio.costo_envio) || 0,
   costoEnvioPendiente: Boolean(domicilio.costo_envio_pendiente),
   totalPedido: Number(domicilio.total_pedido) || 0,
+  subtotal: Number(domicilio.subtotal) || 0,
+  valorIva: Number(domicilio.valor_iva) || 0,
+  ivaPorcentaje: Number(domicilio.iva_porcentaje) || 0,
   totalAbonado: Number(domicilio.total_abonado) || 0,
   saldoPendiente: Number(domicilio.saldo_pendiente) || 0,
   metodoPago: domicilio.metodo_pago || "",
   estadoPago: domicilio.estado_pago || "",
+  // Regla del comprobante aprobado (misma que el backend): si el pedido
+  // sigue "Registrado" sin comprobante aprobado, no se puede despachar.
+  reglaComprobante: puedeAvanzarEstado(
+    {
+      estado: domicilio.estado_pedido,
+      estado_pago: domicilio.estado_pago,
+      metodo_pago: domicilio.metodo_pago,
+    },
+    domicilio.estados_comprobante || []
+  ),
   fechaProgramada: domicilio.fecha_programada || "",
   fechaEntrega: domicilio.fecha_entrega || "",
   observaciones: domicilio.observaciones || "",
@@ -550,7 +566,9 @@ export default function Domicilios({ user }) {
       costoEnvio: "",
       costoEnvioPendiente: domicilio.costoEnvioPendiente,
       costoEnvioActual: domicilio.costoEnvio,
-      totalPedido: domicilio.totalPedido
+      totalPedido: domicilio.totalPedido,
+      subtotal: domicilio.subtotal,
+      valorIva: domicilio.valorIva
     });
 
     limpiarValidacion();
@@ -1005,6 +1023,18 @@ export default function Domicilios({ user }) {
                 const cerrado =
                   ESTADO_CERRADO(domicilio.estado);
 
+                // Pedido "Registrado" sin comprobante aprobado: el
+                // domicilio no puede avanzar (el backend responde 409).
+                const sinComprobante =
+                  siguienteEstado === "En camino" &&
+                  domicilio.reglaComprobante &&
+                  !domicilio.reglaComprobante.permitido;
+
+                const textoSinComprobante =
+                  domicilio.reglaComprobante?.hayPendiente
+                    ? "Aprueba primero el comprobante de pago. Hay un comprobante pendiente de revisión."
+                    : "Aprueba primero el comprobante de pago";
+
                 return (
 
                   <tr
@@ -1126,12 +1156,13 @@ export default function Domicilios({ user }) {
 
                         {puedeCambiarEstado && siguienteEstado && (
 
-                          <Tooltip texto={siguienteEstado === "En camino" && !domicilio.responsable ? "Asigna un responsable con el lápiz primero" : `Cambiar a ${siguienteEstado}`}>
+                          <Tooltip texto={sinComprobante ? textoSinComprobante : siguienteEstado === "En camino" && !domicilio.responsable ? "Asigna un responsable con el lápiz primero" : `Cambiar a ${siguienteEstado}`}>
                             <button
                               type="button"
                               className="domicilio-estado-toggle"
                               disabled={
                                 estadoEnProcesoId === domicilio.id ||
+                                sinComprobante ||
                                 (siguienteEstado === "En camino" &&
                                   !domicilio.responsable)
                               }
@@ -1473,8 +1504,13 @@ export default function Domicilios({ user }) {
                           cambiará de {formatearPrecio(formulario.totalPedido)}{" "}
                           a{" "}
                           {formatearPrecio(
-                            formulario.totalPedido +
-                              (Number(formulario.costoEnvio) || 0)
+                            // Misma fórmula que PATCH /costo-envio: el IVA
+                            // guardado no cambia y el envío no lleva IVA.
+                            calcularTotales({
+                              subtotal: formulario.subtotal,
+                              valorIva: formulario.valorIva,
+                              costoEnvio: Number(formulario.costoEnvio) || 0
+                            }).total
                           )}
                           . Deja el campo vacío para no definirlo ahora.
 
@@ -1967,6 +2003,20 @@ export default function Domicilios({ user }) {
                   </div>
                 )}
               </DetalleSeccion>
+
+              <DesgloseTotales
+                className="domicilio-detalle-desglose"
+                totales={{
+                  subtotal: domicilioSeleccionado.subtotal,
+                  ivaPorcentaje: domicilioSeleccionado.ivaPorcentaje,
+                  valorIva: domicilioSeleccionado.valorIva,
+                  costoEnvio: domicilioSeleccionado.costoEnvio,
+                  envioPendiente: domicilioSeleccionado.costoEnvioPendiente,
+                  total: domicilioSeleccionado.totalPedido,
+                }}
+                textoEnvioPendiente="Por definir"
+                formatear={formatearPrecio}
+              />
 
               <div className="detalle-modal-grid">
                 <DetalleDato icono={Truck} etiqueta="Costo de envío" grande>

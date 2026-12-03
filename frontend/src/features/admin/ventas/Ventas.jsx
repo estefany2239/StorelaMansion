@@ -28,6 +28,14 @@ import {
 } from "lucide-react";
 
 import "./Ventas.css";
+import "../../../shared/styles/totales.css";
+import DesgloseTotales from "../../../shared/components/totales/DesgloseTotales";
+import {
+  calcularTotales,
+  formatearPorcentajeIva,
+  sumarLineas
+} from "../../../shared/utils/totales";
+import { useIvaPorcentaje } from "../../../shared/hooks/useIvaPorcentaje";
 import { construirComprobantePdf } from "./comprobanteVentaPdf";
 
 import Pagination from "../components/Pagination";
@@ -142,8 +150,14 @@ const mapearVentaBackend = (venta) => {
         ? Number(venta.subtotal) || 0
         : subtotalProductos,
     descuento: Number(venta.descuento) || 0,
-    iva: Number(venta.iva) || 0,
+    iva: Number(venta.valor_iva ?? venta.iva) || 0,
+    ivaPorcentaje: Number(venta.iva_porcentaje) || 0,
     costoEnvio: Number(venta.costo_envio) || 0,
+    costoEnvioGuardado:
+      venta.costo_envio === null || venta.costo_envio === undefined
+        ? null
+        : Number(venta.costo_envio) || 0,
+    costoEnvioPendiente: Boolean(venta.costo_envio_pendiente),
     total,
     abonado,
     saldoPendiente:
@@ -214,6 +228,7 @@ export default function Ventas({ user }) {
   const puedeCambiarEstado = tienePermiso(user, "Ventas", "Cambiar estado");
 
   const [ventas, setVentas] = useState([]);
+  const ivaPorcentaje = useIvaPorcentaje();
   const [resumen, setResumen] = useState(null);
   const [cargandoVentas, setCargandoVentas] = useState(true);
   const [cargandoResumen, setCargandoResumen] = useState(true);
@@ -940,10 +955,16 @@ export default function Ventas({ user }) {
     0
   );
 
-  const totalVenta = formulario.items.reduce(
-    (total, item) => total + item.precio * item.cantidad,
-    0
-  );
+  // Venta de mostrador: IVA sobre los productos, sin envío. Misma fórmula que
+  // el servidor (shared/utils/totales.js); POST /api/ventas recalcula.
+  const totalesVentaNueva = calcularTotales({
+    subtotal: sumarLineas(
+      formulario.items.map((item) => ({ precio: item.precio, cantidad: item.cantidad }))
+    ),
+    costoEnvio: 0,
+    ivaPorcentaje,
+  });
+  const totalVenta = totalesVentaNueva.total;
 
   const indicadores = [
     {
@@ -1854,7 +1875,7 @@ export default function Ventas({ user }) {
 
                     <div>
                       <span>Subtotal</span>
-                      <strong>{formatearPrecio(totalVenta)}</strong>
+                      <strong>{formatearPrecio(totalesVentaNueva.subtotal)}</strong>
                     </div>
 
                     <div className="venta-registro-resumen-divider" />
@@ -1864,15 +1885,19 @@ export default function Ventas({ user }) {
                       <strong>-</strong>
                     </div>
 
-                    <div>
-                      <span>Impuestos</span>
-                      <strong>-</strong>
+                    <div className={totalesVentaNueva.valorIva > 0 ? "fila-total-iva" : undefined}>
+                      <span>IVA ({formatearPorcentajeIva(totalesVentaNueva.ivaPorcentaje)}%)</span>
+                      <strong>
+                        {totalesVentaNueva.valorIva > 0
+                          ? formatearPrecio(totalesVentaNueva.valorIva)
+                          : "-"}
+                      </strong>
                     </div>
                   </div>
 
                   <div className="venta-registro-total">
                     <span>MONTO TOTAL</span>
-                    <strong>{formatearPrecio(totalVenta)}</strong>
+                    <strong className="valor-total-dorado">{formatearPrecio(totalVenta)}</strong>
                   </div>
                 </aside>
               </div>
@@ -2010,6 +2035,22 @@ export default function Ventas({ user }) {
               <p className="detalle-modal-vacio">No hay productos registrados.</p>
             )}
           </DetalleSeccion>
+
+          {/* Desglose guardado (ventas antiguas: sin fila de IVA). Las
+              ventas de pedido incluyen el envío; adicionales y mostrador no. */}
+          <DesgloseTotales
+            className="venta-detalle-desglose"
+            totales={{
+              subtotal: ventaSeleccionada.subtotal,
+              ivaPorcentaje: ventaSeleccionada.ivaPorcentaje,
+              valorIva: ventaSeleccionada.iva,
+              costoEnvio: ventaSeleccionada.costoEnvioGuardado,
+              envioPendiente: ventaSeleccionada.costoEnvioPendiente,
+              total: ventaSeleccionada.total,
+            }}
+            mostrarEnvio={Boolean(ventaSeleccionada.idPedido) && !ventaSeleccionada.esAdicional}
+            formatear={formatearPrecio}
+          />
 
           <div className="detalle-modal-grid">
             <DetalleDato icono={Wallet} etiqueta="Monto total" grande ancho destacada>

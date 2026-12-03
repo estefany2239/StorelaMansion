@@ -287,13 +287,15 @@ export default function CartDrawer({
                 <span>{formatoPrecio(subtotal)}</span>
               </div>
 
+              {/* El IVA y el envío se calculan y muestran en el checkout
+                  (servidor + shared/utils/totales.js); aquí solo productos. */}
               <div className="cart-summary-row">
-                <span>Envío</span>
-                <span>Se calcula en el checkout</span>
+                <span>Envío e IVA</span>
+                <span>Se calculan en el checkout</span>
               </div>
 
               <div className="cart-total">
-                <span>Total</span>
+                <span>Total productos</span>
                 <strong>{formatoPrecio(total)}</strong>
               </div>
             </div>

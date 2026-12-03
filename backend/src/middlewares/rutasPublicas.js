@@ -23,6 +23,7 @@ export const RUTAS_PUBLICAS = [
   'GET /api/productos',
   'GET /api/categorias',
   'GET /api/envio/tarifa',
+  'GET /api/envio/iva', // solo el porcentaje de IVA vigente (dato no sensible)
 ]
 
 const exactas = new Set(RUTAS_PUBLICAS.filter((clave) => !clave.endsWith('/*')))

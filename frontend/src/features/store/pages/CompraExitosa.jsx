@@ -1,6 +1,8 @@
 import { ArrowRight, CheckCircle } from "lucide-react";
 import NavbarCategoria from "../../categories/NavbarCategoria";
 import Footer from "../../../shared/components/footer/Footer";
+import DesgloseTotales from "../../../shared/components/totales/DesgloseTotales";
+import { desgloseGuardado } from "../../../shared/utils/totales";
 
 import "./CompraExitosa.css";
 
@@ -74,6 +76,17 @@ export default function CompraExitosa({
                 </span>
               )}
             </div>
+          )}
+
+          {tieneTotal && (
+            <DesgloseTotales
+              className="compra-exitosa-desglose"
+              totales={desgloseGuardado(pedido)}
+              extras={[
+                { etiqueta: "Abonado", valor: formatearPrecio(pedido?.monto_pagado ?? pedido?.total_abonado ?? 0) },
+                { etiqueta: "Saldo", valor: formatearPrecio(pedido?.saldo ?? pedido?.saldo_pendiente ?? totalNumero) },
+              ]}
+            />
           )}
 
           <div className="compra-exitosa-acciones">

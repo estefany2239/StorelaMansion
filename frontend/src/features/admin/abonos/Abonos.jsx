@@ -29,6 +29,8 @@ import {
   registrarAbonoPedido
 } from "../../../shared/services/api";
 import Tooltip from "../../../shared/components/tooltip/Tooltip";
+import { formatearPorcentajeIva } from "../../../shared/utils/totales";
+import "../../../shared/styles/totales.css";
 
 const LIMITE_PAGINA = 20;
 
@@ -931,6 +933,13 @@ export default function Abonos({ user }) {
                 <div className="abonos-detalle-resumen-item">
                   <span>Total del pedido</span>
                   <strong>{formatearPrecio(totalPedido)}</strong>
+                  {Number(totalesDetalle?.valor_iva) > 0 && (
+                    <small className="fila-total-iva">
+                      Subtotal {formatearPrecio(totalesDetalle.subtotal)} · IVA (
+                      {formatearPorcentajeIva(totalesDetalle.iva_porcentaje)}%){" "}
+                      {formatearPrecio(totalesDetalle.valor_iva)}
+                    </small>
+                  )}
                 </div>
 
                 <div className="abonos-detalle-resumen-item abonado">

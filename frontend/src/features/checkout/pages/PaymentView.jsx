@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,8 +20,6 @@ import {
   Home,
   Lock,
   Check,
-  Info,
-  X,
 } from "lucide-react";
 
 import { obtenerPrecio } from "../../store/data/pedidosCliente";
@@ -41,6 +38,13 @@ import {
 import { useNotify } from "../../../shared/components/notifications/useNotify.js";
 import { NOMBRE_COMPLETO_VALIDO } from "../../../shared/utils/validacionesRegistro";
 import { esValleAburra } from "../../../shared/utils/envio";
+import {
+  calcularTotales,
+  formatearPorcentajeIva,
+  sumarLineas,
+} from "../../../shared/utils/totales";
+import { useIvaPorcentaje } from "../../../shared/hooks/useIvaPorcentaje";
+import "../../../shared/styles/totales.css";
 import DIVIPOLA from "../../../shared/data/divipola.json";
 import { combinarDatosEntrega } from "../perfilEntrega";
 import QR_PAGO from "../../../assets/img/QR.jpeg";
@@ -48,7 +52,6 @@ import NavbarCategoria from "../../categories/NavbarCategoria";
 import Footer from "../../../shared/components/footer/Footer";
 
 import "./PaymentView.css";
-import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 // El abono libre (monto a elegir) todavía no es una opción del checkout: el
 // único abono es el 50 % fijo de "Contra entrega", que calcula y persiste el
@@ -179,15 +182,10 @@ export default function PaymentView({
   // subtotal con los que se pidió (clave). Si la clave no coincide con la
   // actual, la tarifa se considera "cargando".
   const [tarifaEnvio, setTarifaEnvio] = useState({ clave: "", estado: "", datos: null });
+  // Porcentaje de IVA vigente (configuración del negocio).
+  const ivaPorcentaje = useIvaPorcentaje();
   const [reintentoTarifa, setReintentoTarifa] = useState(0);
 
-  // Ubicación ("depto|municipio") cuyo aviso de zona cerró el cliente con
-  // la X. Al cambiar la ubicación la clave deja de coincidir y reaparece.
-  const [avisoZonaCerrado, setAvisoZonaCerrado] = useState("");
-  const [avisoZonaSaliendoClave, setAvisoZonaSaliendoClave] = useState("");
-  const salidaAvisoZonaRef = useRef(0);
-
-  useEffect(() => () => window.clearTimeout(salidaAvisoZonaRef.current), []);
 
   const entregaActual = useRef({});
   const camposTocados = useRef({});
@@ -291,12 +289,12 @@ export default function PaymentView({
      TOTAL
   ========================================================= */
 
-  const subtotalProductos = cart.reduce((acumulado, item) => {
-    const precio = obtenerPrecio(item.price);
-    const cantidad = Number(item.quantity) || 1;
-
-    return acumulado + precio * cantidad;
-  }, 0);
+  const subtotalProductos = sumarLineas(
+    cart.map((item) => ({
+      precio: obtenerPrecio(item.price),
+      cantidad: Number(item.quantity) || 1,
+    }))
+  );
 
   /* =========================================================
      DERIVADOS
@@ -385,10 +383,17 @@ export default function PaymentView({
   const envioPendiente =
     esTransportadora || (esDomicilio && Boolean(datosTarifa) && !tarifaDomicilio);
   const envioBloqueaConfirmar = envioCargando || envioConError;
-  const total = subtotalProductos + costoEnvio;
+  // Misma fórmula que el servidor (shared/utils/totales.js): IVA solo sobre
+  // los productos; el envío pendiente o sin calcular no suma.
+  const totales = calcularTotales({
+    subtotal: subtotalProductos,
+    costoEnvio,
+    ivaPorcentaje,
+  });
+  const total = totales.total;
 
   // Abono del 50 % de "Contra entrega" (mismo redondeo que el backend: se
-  // calcula sobre el total del pedido, que incluye el envío a domicilio).
+  // calcula sobre el total del pedido, que incluye IVA y envío a domicilio).
   const abonoContraEntrega = Math.round(total * 0.5);
 
   const precioCorto = (valor) => `$${Number(valor || 0).toLocaleString("es-CO")}`;
@@ -409,6 +414,15 @@ export default function PaymentView({
                 ? `Costo de envío: ${formatoPrecio(costoEnvio)} (${tarifaDomicilio.zona} · Domicilio ${municipioVisible}).`
                 : "Costo de envío por confirmar.";
 
+  // Aviso destacado bajo la opción Domicilio: solo con la tarifa ya
+  // calculada por el sistema (nunca un valor inventado).
+  const textoEnvioDestacado =
+    esDomicilio && tarifaDomicilio && !envioCargando && !envioConError
+      ? envioGratis
+        ? "¡Envío gratis!"
+        : `Domicilio dentro del Valle de Aburrá: ${formatoPrecio(costoEnvio)}, se suma al total de tu pedido.`
+      : "";
+
   const textoEnvioResumen = !ubicacionSeleccionada
     ? "Se calcula al elegir ubicación"
     : esRecoger
@@ -424,38 +438,6 @@ export default function PaymentView({
               : tarifaDomicilio
                 ? `${precioCorto(costoEnvio)} · Domicilio ${municipioVisible}`
                 : "Por confirmar";
-
-  /* ---------------------------------------------------------
-     AVISO FLOTANTE DE ZONA (solo presentación)
-     Se deriva del municipio en el render (sin efecto, así que no
-     se dispara dos veces). Un solo aviso a la vez: cambiar la
-     ubicación lo reemplaza y lo vuelve a mostrar; la X lo oculta
-     hasta el siguiente cambio. Se desmonta con el checkout.
-  --------------------------------------------------------- */
-
-  const claveAvisoZona = ubicacionSeleccionada
-    ? `${departamentoCodigo}|${municipioCodigo}`
-    : "";
-  const textoAvisoZona = !ubicacionSeleccionada
-    ? ""
-    : esValleAburra(municipioCodigo)
-      ? "El municipio está dentro del Valle de Aburrá: elige Domicilio o Recoger en tienda."
-      : "El municipio está fuera del Valle de Aburrá: el pedido se enviará por transportadora.";
-  const avisoZonaVisible =
-    Boolean(claveAvisoZona) && avisoZonaCerrado !== claveAvisoZona;
-  const avisoZonaSaliendo =
-    avisoZonaVisible && avisoZonaSaliendoClave === claveAvisoZona;
-
-  const cerrarAvisoZona = () => {
-    const clave = claveAvisoZona;
-    setAvisoZonaSaliendoClave(clave);
-    window.clearTimeout(salidaAvisoZonaRef.current);
-    // Solo espera la animación de salida; no hay cierre automático.
-    salidaAvisoZonaRef.current = window.setTimeout(() => {
-      setAvisoZonaCerrado(clave);
-      setAvisoZonaSaliendoClave("");
-    }, 200);
-  };
 
   /* =========================================================
      ESTADO VÁLIDO DE LOS CAMPOS (solo presentación)
@@ -521,8 +503,8 @@ export default function PaymentView({
 
     if (!codigo) return;
 
-    // El mensaje de zona lo muestra el aviso flotante persistente
-    // (textoAvisoZona), no un toast.
+    // El mensaje de zona lo muestra el bloque destacado bajo el método
+    // de envío (no hay aviso flotante ni toast).
     if (!esValleAburra(codigo) && metodoEnvio !== "transportadora") {
       setMetodoEnvio("transportadora");
     } else if (esValleAburra(codigo) && metodoEnvio === "transportadora") {
@@ -1577,10 +1559,17 @@ export default function PaymentView({
             )}
 
             {esTransportadora && (
-              <p className="payment-instruction">
-                El pedido se enviará por transportadora porque el municipio
-                está fuera del Valle de Aburrá.
-              </p>
+              <div className="envio-destacado" role="note">
+                <Package
+                  className="envio-destacado-icono"
+                  size={24}
+                  aria-hidden="true"
+                />
+                <p>
+                  El costo del envío por transportadora lo paga el cliente.
+                  Te confirmaremos el valor antes de despachar tu pedido.
+                </p>
+              </div>
             )}
 
             {ubicacionSeleccionada && !esTransportadora && (
@@ -1672,10 +1661,22 @@ export default function PaymentView({
               </div>
             )}
 
-            {ubicacionSeleccionada && (
-              <p className="payment-instruction">
-                {textoCostoEnvio}
-              </p>
+            {textoEnvioDestacado ? (
+              <div className="envio-destacado" role="status">
+                <Truck
+                  className="envio-destacado-icono"
+                  size={24}
+                  aria-hidden="true"
+                />
+                <p>{textoEnvioDestacado}</p>
+              </div>
+            ) : (
+              ubicacionSeleccionada &&
+              !esTransportadora && (
+                <p className="payment-instruction">
+                  {textoCostoEnvio}
+                </p>
+              )
             )}
 
           </section>
@@ -1797,7 +1798,7 @@ export default function PaymentView({
                 </div>
 
                 <p className="payment-instruction">
-                  {envioPendiente ? "Total productos" : "Total del pedido"}:{" "}
+                  {envioPendiente ? "Total productos + IVA" : "Total del pedido"}:{" "}
                   {formatoPrecio(total)}.
                   ¿Cuánto deseas abonar hoy?
                 </p>
@@ -1898,6 +1899,13 @@ export default function PaymentView({
 
           </div>
 
+          {totales.valorIva > 0 && (
+            <div className="summary-line fila-total-iva">
+              <span>IVA ({formatearPorcentajeIva(totales.ivaPorcentaje)}%)</span>
+              <strong>{formatoPrecio(totales.valorIva)}</strong>
+            </div>
+          )}
+
           <div className="summary-line summary-line--envio">
 
             <span>
@@ -1923,11 +1931,13 @@ export default function PaymentView({
 
             <span>
               {!ubicacionSeleccionada || envioPendiente || envioBloqueaConfirmar
-                ? "Total productos"
+                ? totales.valorIva > 0
+                  ? "Total productos + IVA"
+                  : "Total productos"
                 : "Total"}
             </span>
 
-            <strong>
+            <strong className="valor-total-dorado">
               {formatoPrecio(total)}
             </strong>
 
@@ -2055,32 +2065,6 @@ export default function PaymentView({
       </div>
 
       <Footer tema={tema} onNavigateSection={onNavigateSection} onVerCategoria={onVerCategoria} />
-
-      {/* Aviso flotante de zona: persistente, solo se cierra con la X */}
-      {avisoZonaVisible &&
-        createPortal(
-          <div
-            key={claveAvisoZona}
-            className={`aviso-zona${avisoZonaSaliendo ? " is-saliendo" : ""}`}
-            data-tema={tema}
-            role="status"
-            aria-live="polite"
-          >
-            <Info className="aviso-zona__icono" size={20} aria-hidden="true" />
-            <p className="aviso-zona__texto">{textoAvisoZona}</p>
-            <Tooltip texto="Cerrar aviso">
-              <button
-                type="button"
-                className="aviso-zona__cerrar"
-                aria-label="Cerrar aviso"
-                onClick={cerrarAvisoZona}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </Tooltip>
-          </div>,
-          document.body
-        )}
 
     </div>
   );

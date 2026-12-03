@@ -201,3 +201,10 @@
     transform: none;
   }
 }
+
+/* Desglose Subtotal / IVA / Envío / Total / Abonado / Saldo */
+.compra-exitosa-desglose {
+  max-width: 340px;
+  margin: 4px auto 0;
+  text-align: left;
+}

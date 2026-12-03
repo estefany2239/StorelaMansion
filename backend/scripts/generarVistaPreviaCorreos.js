@@ -17,7 +17,7 @@ const ejemplos = [
   ['Recuperación de contraseña', PLANTILLAS.plantillaRecuperacion({ nombre, codigo: '482913', minutos: 15 })],
   ['Pago aprobado', PLANTILLAS.plantillaPagoAprobado({ nombre, numeroPedido: 103 })],
   ['Pago rechazado', PLANTILLAS.plantillaPagoRechazado({ nombre, numeroPedido: 103, motivo: 'El valor del comprobante no coincide con el total del pedido.' })],
-  ['Pago parcial', PLANTILLAS.plantillaPagoParcial({ nombre, numeroPedido: 103, montoRecibido: 80000, falta: 45000, nota: 'El comprobante muestra un valor menor al del pedido.' })],
+  ['Pago parcial', PLANTILLAS.plantillaPagoParcial({ nombre, numeroPedido: 103, montoRecibido: 80000, falta: 148150, nota: 'El comprobante muestra un valor menor al del pedido.', totales: { subtotal: 185000, ivaPorcentaje: 19, valorIva: 35150, costoEnvio: 8000, envioPendiente: false, total: 228150 } })],
   ['Invitación (personal)', PLANTILLAS.plantillaInvitacion({ nombre, contrasenaTemporal: 'Ab3dEf7hJk9m', enlaceLogin: enlace, vencimiento })],
   ['Invitación (cliente creado en el panel)', PLANTILLAS.plantillaInvitacionCliente({ nombre, correo: 'pedro.pablo@ejemplo.com', contrasenaTemporal: 'Ab3dEf7hJk9m', enlaceLogin: enlace, vencimiento })],
   ['Bienvenida (registro público)', PLANTILLAS.plantillaBienvenida({ nombre, enlaceTienda: 'https://storelamansion.example/' })],

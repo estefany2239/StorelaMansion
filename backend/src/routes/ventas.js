@@ -2,6 +2,14 @@ import { Router } from 'express'
 import { pool } from '../config/db.js'
 import { leerParametrosPaginacion, armarRespuestaPaginada } from '../utils/paginacion.js'
 import { verificarToken, bloquearCambioPendiente, requierePrivilegio } from '../middlewares/auth.js'
+import { calcularTotales, sumarLineas } from '../services/calculoTotales.js'
+import {
+  columnasIvaVenta,
+  obtenerIvaPorcentaje,
+  sqlIvaPorcentajePedido,
+  sqlValorIvaVenta,
+  sqlIvaPorcentajeVenta,
+} from '../services/configuracionIva.js'
 
 const router = Router()
 
@@ -19,6 +27,9 @@ class ErrorHttp extends Error {
     this.status = status
   }
 }
+
+// Venta principal de un pedido (la que copia el total del pedido).
+const ES_PRINCIPAL = '(v.id_pedido IS NOT NULL AND v.es_adicional = FALSE)'
 
 const SELECT_VENTA = `
   SELECT v.id_venta AS id,
@@ -48,12 +59,21 @@ const SELECT_VENTA = `
          v.metodo_pago,
          v.estado,
          v.total::float8 AS total,
-         -- Una venta adicional no hereda los montos del pedido enlazado:
-         -- su subtotal es su propio total, sin descuento, IVA ni envío.
-         CASE WHEN v.es_adicional THEN v.total ELSE pe.subtotal END::float8 AS subtotal,
-         CASE WHEN v.es_adicional THEN 0 ELSE pe.descuento END::float8 AS descuento,
-         CASE WHEN v.es_adicional THEN 0 ELSE pe.iva END::float8 AS iva,
-         CASE WHEN v.es_adicional THEN NULL ELSE pe.costo_envio END::float8 AS costo_envio,
+         -- Venta principal de un pedido: desglose guardado en el pedido.
+         -- Venta adicional o de mostrador: sus propios productos + su IVA,
+         -- sin descuento ni envío (subtotal = total - IVA). Las ventas
+         -- antiguas tienen IVA 0, así que su subtotal es su total.
+         CASE WHEN ${ES_PRINCIPAL} THEN pe.subtotal
+              ELSE v.total - ${sqlValorIvaVenta('v')} END::float8 AS subtotal,
+         CASE WHEN ${ES_PRINCIPAL} THEN pe.descuento ELSE 0 END::float8 AS descuento,
+         CASE WHEN ${ES_PRINCIPAL} THEN pe.iva
+              ELSE ${sqlValorIvaVenta('v')} END::float8 AS iva,
+         CASE WHEN ${ES_PRINCIPAL} THEN pe.iva
+              ELSE ${sqlValorIvaVenta('v')} END::float8 AS valor_iva,
+         CASE WHEN ${ES_PRINCIPAL} THEN ${sqlIvaPorcentajePedido('pe')}
+              ELSE ${sqlIvaPorcentajeVenta('v')} END::float8 AS iva_porcentaje,
+         CASE WHEN ${ES_PRINCIPAL} THEN pe.costo_envio ELSE NULL END::float8 AS costo_envio,
+         CASE WHEN ${ES_PRINCIPAL} THEN pe.costo_envio_pendiente ELSE FALSE END AS costo_envio_pendiente,
          v.es_adicional,
          v.id_vendedor,
          TRIM(u.nombres || ' ' || u.apellidos) AS vendedor,
@@ -562,18 +582,32 @@ router.post('/', requierePrivilegio('Ventas', 'Crear'), async (req, res) => {
       }
     }
 
-    const total = ids.reduce(
-      (acumulado, id) => acumulado + mapa.get(id).precio * cantidades.get(id),
-      0
-    )
+    // Fórmula central: IVA sobre los productos, sin envío en mostrador.
+    const totales = calcularTotales({
+      subtotal: sumarLineas(
+        ids.map((id) => ({ precio: mapa.get(id).precio, cantidad: cantidades.get(id) }))
+      ),
+      costoEnvio: 0,
+      ivaPorcentaje: await obtenerIvaPorcentaje(client),
+    })
+    const ivaVenta = await columnasIvaVenta(client, totales, 8)
 
     const { rows: ventaRows } = await client.query(
       `INSERT INTO venta (id_cliente, nombre_cliente, id_vendedor, fecha, metodo_pago,
-                          estado, total, origen, estado_pago, fecha_pago)
+                          estado, total, origen, estado_pago, fecha_pago${ivaVenta.columnasSql})
        VALUES ($1, $2, $3, COALESCE($4::date, CURRENT_DATE), $5, $6, $7,
-               'Mostrador', 'Pagada', CURRENT_DATE)
+               'Mostrador', 'Pagada', CURRENT_DATE${ivaVenta.valoresSql})
        RETURNING id_venta`,
-      [idCliente, nombreCliente, req.usuario.id, fecha, metodo, ESTADO_COMPLETADA, total]
+      [
+        idCliente,
+        nombreCliente,
+        req.usuario.id,
+        fecha,
+        metodo,
+        ESTADO_COMPLETADA,
+        totales.total,
+        ...ivaVenta.parametros,
+      ]
     )
     const idVenta = ventaRows[0].id_venta
 

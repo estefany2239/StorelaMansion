@@ -17,6 +17,9 @@ import {
   tonoEstado
 } from "../shared/DetalleModal";
 import Tooltip from "../../../shared/components/tooltip/Tooltip";
+import DesgloseTotales from "../../../shared/components/totales/DesgloseTotales";
+import { formatearPorcentajeIva } from "../../../shared/utils/totales";
+import "../../../shared/styles/totales.css";
 import "./DetallePedido.css";
 
 /* =========================================================
@@ -122,7 +125,22 @@ function VentaAdicional({ venta, formatearPrecio, abiertaInicial }) {
         <div className="pdv-aviso">Comprobante pendiente de revisión</div>
       )}
       {abierta && (
-        <TablaProductos productos={venta.productos || []} formatearPrecio={formatearPrecio} />
+        <>
+          <TablaProductos productos={venta.productos || []} formatearPrecio={formatearPrecio} />
+          {venta.valorIva > 0 && (
+            <DesgloseTotales
+              className="pdv-venta-desglose"
+              totales={{
+                subtotal: venta.subtotal,
+                ivaPorcentaje: venta.ivaPorcentaje,
+                valorIva: venta.valorIva,
+                total: venta.total,
+              }}
+              mostrarEnvio={false}
+              formatear={formatearPrecio}
+            />
+          )}
+        </>
       )}
     </div>
   );
@@ -237,6 +255,17 @@ export default function DetallePedido({
           {botonRegistrar("am-btn-gold pdv-btn-registrar")}
         </div>
       </header>
+
+      {/* Regla del comprobante: sin uno aprobado no sale de "Registrado". */}
+      {puedeCambiarEstado &&
+        pedido.reglaComprobante &&
+        !pedido.reglaComprobante.permitido && (
+        <div className="pdv-aviso pdv-aviso--bloqueo" role="note">
+          Aprueba primero el comprobante de pago para avanzar el estado del pedido.
+          {pedido.reglaComprobante.hayPendiente &&
+            " Hay un comprobante pendiente de revisión."}
+        </div>
+      )}
 
       <div className="pdv-cuerpo">
         {/* ================= RESUMEN (KPIs) ================= */}
@@ -367,20 +396,30 @@ export default function DetallePedido({
 
               <div className="pdv-totales" role="region" aria-label="Totales">
                 <div>
-                  <span>Valor del pedido</span>
-                  <strong>{formatearPrecio(total)}</strong>
+                  <span>Subtotal</span>
+                  <strong>{formatearPrecio(pedido.subtotal)}</strong>
                 </div>
-                <div>
-                  <span>Ventas adicionales</span>
-                  <strong>{formatearPrecio(totalVentas)}</strong>
-                </div>
+                {pedido.valorIva > 0 && (
+                  <div className="fila-total-iva">
+                    <span>IVA ({formatearPorcentajeIva(pedido.ivaPorcentaje)}%)</span>
+                    <strong>{formatearPrecio(pedido.valorIva)}</strong>
+                  </div>
+                )}
                 <div>
                   <span>Envío <small>(incluido)</small></span>
                   <strong>{textoEnvioPedido(pedido, formatearPrecio)}</strong>
                 </div>
+                <div>
+                  <span>Valor del pedido</span>
+                  <strong>{formatearPrecio(total)}</strong>
+                </div>
+                <div>
+                  <span>Ventas adicionales{totalVentas > 0 && ventas.some((v) => v.valorIva > 0) ? " (con IVA)" : ""}</span>
+                  <strong>{formatearPrecio(totalVentas)}</strong>
+                </div>
                 <div className="pdv-totales-general">
                   <span>Total general</span>
-                  <strong>{formatearPrecio(pedido.totalGeneral ?? total)}</strong>
+                  <strong className="valor-total-dorado">{formatearPrecio(pedido.totalGeneral ?? total)}</strong>
                 </div>
               </div>
             </div>

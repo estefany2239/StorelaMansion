@@ -46,6 +46,15 @@ import {
   validarUbicacionCodigos,
 } from '../utils/envios.js'
 import { costoEnvioPedido } from '../services/tarifasEnvio.js'
+import { calcularTotales, sumarLineas } from '../services/calculoTotales.js'
+import {
+  columnasIva,
+  columnasIvaVenta,
+  obtenerIvaPorcentaje,
+  sqlIvaPorcentajePedido,
+  sqlValorIvaVenta,
+  sqlIvaPorcentajeVenta,
+} from '../services/configuracionIva.js'
 import multer from 'multer'
 import {
   guardar as guardarComprobante,
@@ -105,7 +114,13 @@ const notificarDecisionComprobante = async ({
 }) => {
   const { rows } = await pool.query(
     `SELECT p.id_pedido, u.correo,
-            TRIM(u.nombres || ' ' || u.apellidos) AS nombre
+            TRIM(u.nombres || ' ' || u.apellidos) AS nombre,
+            p.subtotal::float8 AS subtotal,
+            p.iva::float8 AS valor_iva,
+            ${sqlIvaPorcentajePedido('p')} AS iva_porcentaje,
+            p.costo_envio::float8 AS costo_envio,
+            p.costo_envio_pendiente,
+            p.total::float8 AS total
        FROM pedido p
        JOIN usuario u ON u.id_usuario = p.id_usuario
    LEFT JOIN pedido_abonos pa ON pa.id_pedido = p.id_pedido
@@ -114,6 +129,16 @@ const notificarDecisionComprobante = async ({
   )
   const datos = rows[0]
   if (!datos?.correo) return false
+
+  // Desglose guardado del pedido (no se recalcula): Subtotal, IVA, Envío, Total.
+  const totales = {
+    subtotal: datos.subtotal,
+    ivaPorcentaje: datos.iva_porcentaje,
+    valorIva: datos.valor_iva,
+    costoEnvio: datos.costo_envio_pendiente ? null : datos.costo_envio,
+    envioPendiente: Boolean(datos.costo_envio_pendiente),
+    total: datos.total,
+  }
 
   const plantilla =
     tipo === 'pago_aprobado'
@@ -128,6 +153,7 @@ const notificarDecisionComprobante = async ({
             montoRecibido,
             falta,
             nota,
+            totales,
           })
         : tipo === 'pago_correccion'
           ? plantillaPagoCorreccion({
@@ -135,6 +161,7 @@ const notificarDecisionComprobante = async ({
               numeroPedido: datos.id_pedido,
               motivo,
               montoAbonado,
+              totales,
             })
           : plantillaPagoRechazado({
           nombre: datos.nombre,
@@ -312,6 +339,9 @@ const SELECT_PEDIDO = `
          p.subtotal::float8 AS subtotal,
          p.descuento::float8 AS descuento,
          p.iva::float8 AS iva,
+         -- valor_iva = pedido.iva; pedidos antiguos: 0 (sin IVA).
+         p.iva::float8 AS valor_iva,
+         ${sqlIvaPorcentajePedido('p')} AS iva_porcentaje,
          p.total::float8 AS total,
          p.costo_envio::float8 AS costo_envio,
          p.costo_envio_pendiente,
@@ -349,7 +379,13 @@ const SELECT_PEDIDO = `
          COALESCE(pa.saldo_pendiente, 0)::float8 AS saldo_pendiente,
          COALESCE(pa.porcentaje_pagado, 0) AS porcentaje_pagado,
          pa.estado_monto,
-         COALESCE(pa.es_contra_entrega, FALSE) AS es_contra_entrega
+         COALESCE(pa.es_contra_entrega, FALSE) AS es_contra_entrega,
+         -- Estados de los comprobantes del pedido (sin ventas adicionales):
+         -- el panel decide con ellos si puede avanzar de "Registrado"
+         -- (services/reglaComprobantePedido.js).
+         ARRAY(SELECT cpe.estado FROM comprobante_pago cpe
+                WHERE cpe.id_pedido = p.id_pedido AND cpe.id_venta IS NULL
+                ORDER BY cpe.id_comprobante) AS estados_comprobante
   FROM pedido p
   JOIN usuario u ON u.id_usuario = p.id_usuario
   LEFT JOIN pedido_abonos pa ON pa.id_pedido = p.id_pedido
@@ -452,6 +488,10 @@ const adjuntarVentasAdicionales = async (pedidos) => {
             v.id_venta,
             ('V-' || LPAD(v.id_venta::text, 5, '0')) AS codigo,
             v.total::float8 AS total,
+            ${sqlValorIvaVenta('v')}::float8 AS valor_iva,
+            -- La venta adicional no tiene envío: subtotal = total - IVA.
+            (v.total - ${sqlValorIvaVenta('v')})::float8 AS subtotal,
+            ${sqlIvaPorcentajeVenta('v')}::float8 AS iva_porcentaje,
             v.estado,
             v.estado_pago,
             EXISTS (
@@ -503,6 +543,10 @@ const adjuntarVentasAdicionales = async (pedidos) => {
     porPedido.get(venta.id_pedido).push({
       id_venta: venta.id_venta,
       codigo: venta.codigo,
+      subtotal: venta.subtotal,
+      iva_porcentaje: venta.iva_porcentaje,
+      valor_iva: venta.valor_iva,
+      costo_envio: null,
       total: venta.total,
       estado: venta.estado,
       estado_pago: venta.estado_pago,
@@ -750,13 +794,13 @@ const crearPedidoTransaccion = async (client, {
 }) => {
   const { ids, variantes: mapa } = await bloquearVariantesPedido(client, cantidades)
 
-  const subtotal = ids.reduce(
-    (acumulado, id) => acumulado + mapa.get(id).precio * cantidades.get(id),
-    0
+  const subtotal = sumarLineas(
+    ids.map((id) => ({ precio: mapa.get(id).precio, cantidad: cantidades.get(id) }))
   )
   // El envío se recalcula aquí, en la misma transacción, con el subtotal
-  // real; nunca se usa un valor enviado por el cliente. Transportadora
-  // queda pendiente (no suma al total) hasta que el admin la cotice.
+  // real SIN IVA (regla de envío gratis); nunca se usa un valor enviado por
+  // el cliente. Transportadora queda pendiente (no suma al total) hasta que
+  // el admin la cotice.
   const { costo: costoEnvio, pendiente: costoEnvioPendiente } =
     await costoEnvioPedido(client, {
       metodoEnvio,
@@ -764,34 +808,54 @@ const crearPedidoTransaccion = async (client, {
       municipio: entrega.municipio,
       subtotal,
     })
-  const total = subtotal + (costoEnvioPendiente ? 0 : costoEnvio)
+  // IVA solo sobre productos; total = subtotal + IVA + envío (services/calculoTotales.js).
+  const esquemaIva = await columnasIva(client)
+  const totales = calcularTotales({
+    subtotal,
+    costoEnvio: costoEnvioPendiente ? null : costoEnvio,
+    ivaPorcentaje: await obtenerIvaPorcentaje(client),
+  })
 
+  const columnasPedido = esquemaIva.pedidoPorcentaje ? ', iva_porcentaje' : ''
+  const valorPorcentajePedido = esquemaIva.pedidoPorcentaje ? ', $11' : ''
   const { rows: pedidoRows } = await client.query(
     `INSERT INTO pedido (id_usuario, fecha, subtotal, descuento, iva, total,
                           costo_envio, costo_envio_pendiente, estado,
-                          metodo_pago, estado_pago)
-     VALUES ($1, COALESCE($2::date, CURRENT_DATE), $3, 0, 0, $4, $5, $6, $7, $8, $9)
+                          metodo_pago, estado_pago${columnasPedido})
+     VALUES ($1, COALESCE($2::date, CURRENT_DATE), $3, 0, $4, $5, $6, $7, $8, $9, $10${valorPorcentajePedido})
      RETURNING id_pedido`,
     [
       idUsuario,
       fecha,
-      subtotal,
-      total,
-      costoEnvioPendiente ? null : costoEnvio,
+      totales.subtotal,
+      totales.valorIva,
+      totales.total,
+      totales.costoEnvio,
       costoEnvioPendiente,
       estadoInicial,
       metodoGuardado,
       estadoPago,
+      ...(esquemaIva.pedidoPorcentaje ? [totales.ivaPorcentaje] : []),
     ]
   )
   const idPedido = pedidoRows[0].id_pedido
 
   await guardarItemsYDescontarStock(client, idPedido, cantidades, ids, mapa)
 
+  // La venta principal copia el total del pedido (y su IVA si la tabla venta
+  // ya tiene las columnas).
+  const columnasVentaIva = [
+    esquemaIva.ventaValor ? 'valor_iva' : null,
+    esquemaIva.ventaPorcentaje ? 'iva_porcentaje' : null,
+  ].filter(Boolean)
+  const valoresVentaIva = [
+    esquemaIva.ventaValor ? 'p.iva' : null,
+    esquemaIva.ventaPorcentaje ? '$3' : null,
+  ].filter(Boolean)
   const { rows: ventaRows } = await client.query(
     `INSERT INTO venta (id_pedido, id_cliente, nombre_cliente, id_vendedor,
                          fecha, metodo_pago, estado, total, origen,
-                         estado_pago, fecha_pago)
+                         estado_pago, fecha_pago${columnasVentaIva.map((c) => `, ${c}`).join('')})
      SELECT p.id_pedido,
             p.id_usuario,
             TRIM(u.nombres || ' ' || u.apellidos),
@@ -802,13 +866,13 @@ const crearPedidoTransaccion = async (client, {
             p.total,
             $2,
             'Pendiente',
-            NULL
+            NULL${valoresVentaIva.map((v) => `, ${v}`).join('')}
        FROM pedido p
        JOIN usuario u ON u.id_usuario = p.id_usuario
       WHERE p.id_pedido = $1
      ON CONFLICT (id_pedido) WHERE es_adicional = FALSE DO NOTHING
      RETURNING id_venta`,
-    [idPedido, origen]
+    [idPedido, origen, ...(esquemaIva.ventaPorcentaje ? [totales.ivaPorcentaje] : [])]
   )
 
   if (ventaRows.length > 0) {
@@ -870,18 +934,23 @@ const crearVentaAdicionalTransaccion = async (client, {
   const origen = principalRows[0]?.origen || 'Tienda virtual'
   const metodoPago = principalRows[0]?.metodo_pago ?? pedido.metodo_pago
 
-  // El precio sale SIEMPRE de la variante bloqueada, nunca del body.
-  const total = ids.reduce(
-    (acumulado, id) => acumulado + variantes.get(id).precio * cantidades.get(id),
-    0
-  )
+  // El precio sale SIEMPRE de la variante bloqueada, nunca del body. La venta
+  // adicional lleva IVA sobre sus productos y no tiene envío.
+  const totales = calcularTotales({
+    subtotal: sumarLineas(
+      ids.map((id) => ({ precio: variantes.get(id).precio, cantidad: cantidades.get(id) }))
+    ),
+    costoEnvio: 0,
+    ivaPorcentaje: await obtenerIvaPorcentaje(client),
+  })
+  const ivaVenta = await columnasIvaVenta(client, totales, 8)
 
   const { rows: ventaRows } = await client.query(
     `INSERT INTO venta (id_pedido, id_cliente, nombre_cliente, id_vendedor,
                          fecha, metodo_pago, estado, total, origen,
-                         estado_pago, fecha_pago, es_adicional)
+                         estado_pago, fecha_pago, es_adicional${ivaVenta.columnasSql})
      VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'Completada', $6, $7,
-             'Pendiente', NULL, TRUE)
+             'Pendiente', NULL, TRUE${ivaVenta.valoresSql})
      RETURNING id_venta, total::float8 AS total`,
     [
       pedido.id_pedido,
@@ -889,8 +958,9 @@ const crearVentaAdicionalTransaccion = async (client, {
       pedido.nombre_cliente,
       idVendedor,
       metodoPago,
-      total,
+      totales.total,
       origen,
+      ...ivaVenta.parametros,
     ]
   )
   const idVenta = ventaRows[0].id_venta
@@ -918,7 +988,13 @@ const crearVentaAdicionalTransaccion = async (client, {
     }
   }
 
-  return { id_venta: idVenta, total: ventaRows[0].total }
+  return {
+    id_venta: idVenta,
+    subtotal: totales.subtotal,
+    iva_porcentaje: totales.ivaPorcentaje,
+    valor_iva: totales.valorIva,
+    total: ventaRows[0].total,
+  }
 }
 
 
@@ -1017,10 +1093,9 @@ router.post('/:id/pago/confirmar', requierePrivilegio('Pedidos', 'Cambiar estado
       return res.status(409).json({ error: 'El pedido ya tiene pagos registrados' })
     }
 
-    const total = Number(pedido.total)
-    const monto = esContraEntrega(pedido.metodo_pago)
-      ? Math.round(total * 0.5)
-      : total
+    // Misma regla de services/abonos.js: 50 % del total (con IVA en pedidos
+    // nuevos) para Contra entrega; el total para los demás.
+    const monto = montoRequerido(pedido.metodo_pago, pedido.total)
 
     // Toda escritura de abonos pasa por services/abonos.js: inserta el pago y
     // recalcula venta.estado_pago en la misma transacción (pedido ya
@@ -2322,14 +2397,21 @@ router.get('/:id/abonos', autorizarAbonosPedido, async (req, res) => {
     )
 
     const { rows: totalesRows } = await pool.query(
-      `SELECT total::float8 AS total,
-              total_abonado::float8 AS total_abonado,
-              saldo_pendiente::float8 AS saldo_pendiente,
-              porcentaje_pagado,
-              estado_monto,
-              cantidad_pagos
-         FROM pedido_abonos
-        WHERE id_pedido = $1`,
+      `SELECT a.total::float8 AS total,
+              a.total_abonado::float8 AS total_abonado,
+              a.saldo_pendiente::float8 AS saldo_pendiente,
+              a.porcentaje_pagado,
+              a.estado_monto,
+              a.cantidad_pagos,
+              -- Desglose guardado del pedido (el total ya incluye el IVA).
+              p.subtotal::float8 AS subtotal,
+              p.iva::float8 AS valor_iva,
+              ${sqlIvaPorcentajePedido('p')} AS iva_porcentaje,
+              p.costo_envio::float8 AS costo_envio,
+              p.costo_envio_pendiente
+         FROM pedido_abonos a
+         JOIN pedido p ON p.id_pedido = a.id_pedido
+        WHERE a.id_pedido = $1`,
       [id]
     )
     let totales = totalesRows[0]
@@ -2979,6 +3061,10 @@ router.post('/:id/ventas-adicionales', requierePrivilegio('Pedidos', 'Actualizar
       venta: {
         id_venta: venta.id_venta,
         codigo: adicional?.codigo ?? `V-${String(venta.id_venta).padStart(5, '0')}`,
+        subtotal: adicional?.subtotal ?? venta.subtotal,
+        iva_porcentaje: adicional?.iva_porcentaje ?? venta.iva_porcentaje,
+        valor_iva: adicional?.valor_iva ?? venta.valor_iva,
+        costo_envio: null,
         total: adicional?.total ?? venta.total,
         estado_pago: adicional?.estado_pago ?? (modoPago === 'aprobado' ? 'Pagada' : 'Pendiente'),
         items: adicional?.items ?? [],
