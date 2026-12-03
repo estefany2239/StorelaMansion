@@ -30,6 +30,7 @@ import useToast from "../hooks/useToast";
 import usePaginacionBackend from "../hooks/usePaginacionBackend";
 import HistorialAbonos from "../abonos/HistorialAbonos";
 import DetallePedido from "./DetallePedido";
+import { puedeAvanzarEstado } from "../../../shared/utils/reglaComprobantePedido";
 import FormularioAbono from "./FormularioAbono";
 import FilaProductoPedido from "./FilaProductoPedido";
 
@@ -58,6 +59,13 @@ import {
 } from "../../../shared/services/api";
 import DIVIPOLA from "../../../shared/data/divipola.json";
 import { esValleAburra } from "../../../shared/utils/envio";
+import {
+  calcularTotales,
+  formatearPorcentajeIva,
+  sumarLineas
+} from "../../../shared/utils/totales";
+import { useIvaPorcentaje } from "../../../shared/hooks/useIvaPorcentaje";
+import "../../../shared/styles/totales.css";
 import {
   validarComprobante,
   TIPOS_COMPROBANTE_PERMITIDOS,
@@ -97,12 +105,17 @@ const SIGUIENTE_ESTADO = {
   "Despachado": "Entregado"
 };
 
+// Texto del bloqueo por comprobante (tooltip y toast).
+const textoSinComprobante = (pedido) =>
+  pedido?.reglaComprobante?.hayPendiente
+    ? "Aprueba primero el comprobante de pago. Hay un comprobante pendiente de revisión."
+    : "Aprueba primero el comprobante de pago";
+
 // El backend solo persiste el campo `estado` (PATCH /api/pedidos/:id/estado).
 // Mientras esté en false, el modal de edición deja editable SOLO el estado y
 // muestra el resto de campos en solo lectura, para no ofrecer cambios que el
 // servidor ignora. Ponlo en true para reactivar la edición completa.
 const EDICION_COMPLETA_PEDIDO = false;
-const IVA_TASA_INCLUIDO = 0.19;
 
 // Etiqueta visible de la modalidad, igual que el checkout del cliente
 // ("Transferencia" / "Contra entrega"). Solo presentación: el valor que se
@@ -180,9 +193,23 @@ const mapearPedidoBackend = (pedido) => {
     telefono: pedido.telefono || "",
     vendedor_id: undefined,
     fecha: pedido.fecha,
+    // Desglose guardado por el servidor (pedidos antiguos: IVA 0).
+    subtotal: Number(pedido.subtotal) || 0,
+    valorIva: Number(pedido.valor_iva ?? pedido.iva) || 0,
+    ivaPorcentaje: Number(pedido.iva_porcentaje) || 0,
     total,
     estado: pedido.estado,
     estadoPago: pedido.estado_pago || "No aplica",
+    // Regla del comprobante aprobado (misma que el backend): sin un
+    // comprobante Aprobado/Parcial no sale de "Registrado".
+    reglaComprobante: puedeAvanzarEstado(
+      {
+        estado: pedido.estado,
+        estado_pago: pedido.estado_pago,
+        metodo_pago: pedido.metodo_pago,
+      },
+      pedido.estados_comprobante || []
+    ),
     estadoPagoEtiqueta: pedido.estado_pago_etiqueta || (saldo <= 0 ? "Pagado" : totalPagado > 0 ? "Pago parcial" : "Pendiente"),
     modalidad: pedido.modalidad || (pedido.es_contra_entrega ? "Contra entrega" : "Pago anticipado"),
     metodoPago: pedido.metodo_pago || "—",
@@ -221,6 +248,9 @@ const mapearPedidoBackend = (pedido) => {
     ventasAdicionales: (Array.isArray(pedido.ventas_adicionales) ? pedido.ventas_adicionales : []).map((venta) => ({
       idVenta: venta.id_venta,
       codigo: venta.codigo || `V-${String(venta.id_venta).padStart(5, "0")}`,
+      subtotal: Number(venta.subtotal ?? venta.total) || 0,
+      valorIva: Number(venta.valor_iva) || 0,
+      ivaPorcentaje: Number(venta.iva_porcentaje) || 0,
       total: Number(venta.total) || 0,
       estado: venta.estado || "",
       estadoPago: venta.estado_pago || "Pendiente",
@@ -587,6 +617,9 @@ export default function Pedidos({ user }) {
   // =====================================================
 
   const [pedidos, setPedidos] = useState([]);
+  // Porcentaje de IVA vigente para el resumen del Registrar pedido y de la
+  // venta adicional (el backend recalcula al guardar).
+  const ivaPorcentaje = useIvaPorcentaje();
 
   // Los pedidos se cargan desde el backend (GET /api/pedidos). El mapeo a la
   // forma que usa esta pantalla se hace en `mapearPedidoBackend`.
@@ -952,11 +985,12 @@ export default function Pedidos({ user }) {
   const unidadesPedido = (formulario.productos || []).reduce(
     (suma, producto) => suma + (Number(producto.cantidad) || 0), 0
   );
-  const subtotalPedido = (formulario.productos || []).reduce(
-    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
+  const subtotalPedido = sumarLineas(
+    (formulario.productos || []).map((producto) => ({
+      precio: Number(producto.precio) || 0,
+      cantidad: Number(producto.cantidad) || 0,
+    }))
   );
-  // Pedido guarda iva=0; este desglose referencial asume IVA incluido en precio.
-  const ivaIncluidoPedido = Math.round(subtotalPedido * IVA_TASA_INCLUIDO / (1 + IVA_TASA_INCLUIDO));
   // ---------------------------------------------------------
   // Envío del Registrar pedido (mismos catálogo y endpoint que el
   // checkout). Solo informa: el backend lo recalcula en POST /panel.
@@ -1000,7 +1034,14 @@ export default function Pedidos({ user }) {
             : tarifaDomicilioRegistro
               ? `$${costoEnvioRegistro.toLocaleString("es-CO")} · ${tarifaDomicilioRegistro.zona}`
               : "Por confirmar";
-  const montoTotalRegistro = subtotalPedido + costoEnvioRegistro;
+  // Misma fórmula que el servidor (shared/utils/totales.js): IVA solo sobre
+  // productos; el envío pendiente no suma. Informativo: POST /panel recalcula.
+  const totalesRegistro = calcularTotales({
+    subtotal: subtotalPedido,
+    costoEnvio: costoEnvioRegistro,
+    ivaPorcentaje,
+  });
+  const montoTotalRegistro = totalesRegistro.total;
   // Misma regla que montoRequerido() del backend: 50 % redondeado a pesos.
   const abonoRequeridoRegistro = Math.round(montoTotalRegistro * 0.5);
 
@@ -1026,11 +1067,19 @@ export default function Pedidos({ user }) {
     return () => controlador.abort();
   }, [claveTarifaRegistro, departamentoTarifaNombre, municipioTarifaNombre, subtotalPedido]);
 
-  // Venta adicional: Σ precio × cantidad de las filas nuevas (referencial;
-  // el backend recalcula el precio desde la variante).
-  const valorNuevaVenta = (productosNuevos || []).reduce(
-    (suma, producto) => suma + (Number(producto.precio) || 0) * (Number(producto.cantidad) || 0), 0
-  );
+  // Venta adicional: Σ precio × cantidad de las filas nuevas + IVA, sin envío
+  // (referencial; el backend recalcula el precio desde la variante).
+  const totalesNuevaVenta = calcularTotales({
+    subtotal: sumarLineas(
+      (productosNuevos || []).map((producto) => ({
+        precio: Number(producto.precio) || 0,
+        cantidad: Number(producto.cantidad) || 0,
+      }))
+    ),
+    costoEnvio: 0,
+    ivaPorcentaje,
+  });
+  const valorNuevaVenta = totalesNuevaVenta.total;
   // Lo que se paga ahora en la venta adicional (solo para mostrar).
   const abonadoNuevaVenta = pagoNuevaVenta === "aprobado" ? valorNuevaVenta : 0;
   const pedidoAdmiteAgregar = modoEdicion && formulario.estado === "Registrado";
@@ -1988,6 +2037,15 @@ export default function Pedidos({ user }) {
     if (nuevoEstado === "Cancelado") {
 
       cancelarPedido(pedido);
+
+      return;
+
+    }
+
+    // Sin comprobante aprobado no se avanza (el backend también responde 409).
+    if (pedido.reglaComprobante && !pedido.reglaComprobante.permitido) {
+
+      mostrarToast(textoSinComprobante(pedido), "error");
 
       return;
 
@@ -3065,7 +3123,14 @@ export default function Pedidos({ user }) {
                       {puedeCambiarEstado &&
                         SIGUIENTE_ESTADO[pedido.estado] && (
 
-                        <Tooltip texto="Siguiente estado">
+                        <Tooltip
+                          texto={
+                            pedido.reglaComprobante &&
+                            !pedido.reglaComprobante.permitido
+                              ? textoSinComprobante(pedido)
+                              : "Siguiente estado"
+                          }
+                        >
                           <button
                             type="button"
                             className={
@@ -3108,30 +3173,58 @@ export default function Pedidos({ user }) {
                             pedido.estado,
                             SIGUIENTE_ESTADO[pedido.estado]
                           ].map(
-                            (estado) => (
-                              <button
-                                key={estado}
-                                type="button"
-                                className={
-                                  "pedido-estado-option " +
-                                  claseEstado(estado) +
-                                  (estado ===
-                                  pedido.estado
-                                    ? " activo"
-                                    : "")
-                                }
-                                onClick={() =>
-                                  cambiarEstadoPedido(
-                                    pedido,
-                                    estado
-                                  )
-                                }
-                              >
+                            (estado) => {
+                              const bloqueado =
+                                estado !== pedido.estado &&
+                                pedido.reglaComprobante &&
+                                !pedido.reglaComprobante.permitido;
 
-                                {estado}
+                              const boton = (
+                                <button
+                                  key={estado}
+                                  type="button"
+                                  className={
+                                    "pedido-estado-option " +
+                                    claseEstado(estado) +
+                                    (estado ===
+                                    pedido.estado
+                                      ? " activo"
+                                      : "") +
+                                    (bloqueado ? " bloqueado" : "")
+                                  }
+                                  disabled={bloqueado}
+                                  aria-disabled={bloqueado || undefined}
+                                  onClick={() =>
+                                    cambiarEstadoPedido(
+                                      pedido,
+                                      estado
+                                    )
+                                  }
+                                >
 
-                              </button>
-                            )
+                                  {estado}
+
+                                </button>
+                              );
+
+                              return bloqueado ? (
+                                <Tooltip
+                                  key={estado}
+                                  texto={textoSinComprobante(pedido)}
+                                >
+                                  {boton}
+                                </Tooltip>
+                              ) : (
+                                boton
+                              );
+                            }
+                          )}
+
+                          {pedido.reglaComprobante &&
+                            !pedido.reglaComprobante.permitido && (
+                            <p className="pedido-estado-aviso" role="note">
+                              {textoSinComprobante(pedido)}
+                            </p>
                           )}
 
                         </div>
@@ -4073,12 +4166,16 @@ export default function Pedidos({ user }) {
                   <h4>Resumen</h4>
                 </div>
                 <div className="pedido-registro-resumen-rows">
+                  <div><span>Subtotal</span><strong>{formatearPrecio(totalesNuevaVenta.subtotal)}</strong></div>
+                  {totalesNuevaVenta.valorIva > 0 && (
+                    <div className="fila-total-iva">
+                      <span>IVA ({formatearPorcentajeIva(totalesNuevaVenta.ivaPorcentaje)}%)</span>
+                      <strong>{formatearPrecio(totalesNuevaVenta.valorIva)}</strong>
+                    </div>
+                  )}
                   <div>
-                    <span>
-                      Monto total
-                      <small className="pedido-registro-nota pedido-registro-iva-nota">IVA incluido</small>
-                    </span>
-                    <strong>{formatearPrecio(valorNuevaVenta)}</strong>
+                    <span>Monto total</span>
+                    <strong className="valor-total-dorado">{formatearPrecio(valorNuevaVenta)}</strong>
                   </div>
                   <div><span>Abonado</span><strong>{formatearPrecio(abonadoNuevaVenta)}</strong></div>
                 </div>
@@ -4103,7 +4200,12 @@ export default function Pedidos({ user }) {
                       {textoEnvioRegistro}
                     </strong>
                   </div>
-                  <div><span>IVA incluido ({Math.round(IVA_TASA_INCLUIDO * 100)}%)</span><strong>{formatearPrecio(ivaIncluidoPedido)}</strong></div>
+                  {totalesRegistro.valorIva > 0 && (
+                    <div className="fila-total-iva">
+                      <span>IVA ({formatearPorcentajeIva(totalesRegistro.ivaPorcentaje)}%)</span>
+                      <strong>{formatearPrecio(totalesRegistro.valorIva)}</strong>
+                    </div>
+                  )}
                 </div>
                 {envioRegistroError && (
                   <div className="pedido-registro-envio-error" role="alert">
@@ -4115,10 +4217,10 @@ export default function Pedidos({ user }) {
                 )}
                 <div className="pedido-registro-total">
                   <span>MONTO TOTAL</span>
-                  <strong>{formatearPrecio(montoTotalRegistro)}</strong>
+                  <strong className="valor-total-dorado">{formatearPrecio(montoTotalRegistro)}</strong>
                 </div>
                 <small className="pedido-registro-nota">
-                  IVA referencial incluido en el precio; no se suma otra vez al total.
+                  El IVA se suma sobre los productos; el envío no lleva IVA.
                   {metodoEnvioRegistro === "Transportadora" && " El envío por transportadora se cotiza aparte y no está incluido."}
                 </small>
               </aside>
@@ -4245,6 +4347,11 @@ export default function Pedidos({ user }) {
                 <div className="pedido-abonos-tarjeta">
                   <span>Total del pedido</span>
                   <strong>{formatearPrecio(totalModalAbonos)}</strong>
+                  {Number(pedidoAbonos.valorIva) > 0 && (
+                    <small className="fila-total-iva">
+                      Incluye IVA ({formatearPorcentajeIva(pedidoAbonos.ivaPorcentaje)}%): {formatearPrecio(pedidoAbonos.valorIva)}
+                    </small>
+                  )}
                 </div>
                 <div className="pedido-abonos-tarjeta">
                   <span>Total abonado</span>

@@ -9,6 +9,8 @@ import { cambiarEstadoPedido, ErrorHttp } from '../services/estadosPedido.js'
 import { recalcularVenta } from '../services/abonos.js'
 import { validarDireccion } from '../utils/ubicaciones.js'
 import { METODOS_ENVIO } from '../utils/envios.js'
+import { calcularTotales } from '../services/calculoTotales.js'
+import { sqlIvaPorcentajePedido } from '../services/configuracionIva.js'
 
 const router = Router()
 
@@ -41,6 +43,9 @@ const SELECT_DOMICILIO = `
          COALESCE(d.municipio, '') AS municipio,
          COALESCE(d.departamento, '') AS departamento,
          d.responsable,
+         p.subtotal::float8 AS subtotal,
+         p.iva::float8 AS valor_iva,
+         ${sqlIvaPorcentajePedido('p')} AS iva_porcentaje,
          p.costo_envio::float8 AS costo_envio,
          p.costo_envio_pendiente,
          p.total::float8 AS total_pedido,
@@ -63,7 +68,12 @@ const SELECT_DOMICILIO = `
          TO_CHAR(d.fecha_entrega, 'YYYY-MM-DD') AS fecha_entrega,
          d.observaciones,
          d.estado,
-         TO_CHAR(p.fecha, 'YYYY-MM-DD') AS fecha_pedido
+         TO_CHAR(p.fecha, 'YYYY-MM-DD') AS fecha_pedido,
+         -- Estados de los comprobantes del pedido (sin ventas adicionales),
+         -- para la regla de services/reglaComprobantePedido.js.
+         ARRAY(SELECT cpe.estado FROM comprobante_pago cpe
+                WHERE cpe.id_pedido = p.id_pedido AND cpe.id_venta IS NULL
+                ORDER BY cpe.id_comprobante) AS estados_comprobante
 `
 
 // Productos del pedido: mismo criterio que el detalle de Pedidos.
@@ -500,6 +510,7 @@ router.patch('/:id/costo-envio', requierePrivilegio('Domicilios', 'Actualizar'),
     const { rows } = await client.query(
       `SELECT id_pedido, estado, subtotal::float8 AS subtotal,
               descuento::float8 AS descuento, iva::float8 AS iva,
+              ${sqlIvaPorcentajePedido('pedido')} AS iva_porcentaje,
               total::float8 AS total, costo_envio::float8 AS costo_envio,
               costo_envio_pendiente, metodo_pago
          FROM pedido
@@ -522,9 +533,14 @@ router.patch('/:id/costo-envio', requierePrivilegio('Domicilios', 'Actualizar'),
       return res.status(409).json({ error: 'El costo de envío ya está definido y no se puede cambiar' })
     }
 
-    // El total se compone as (pedidos nuevos: descuento=iva=0).
-    const nuevoTotal =
-      Math.round((pedido.subtotal - pedido.descuento + pedido.iva + costo) * 100) / 100
+    // Fórmula central (services/calculoTotales.js). El IVA guardado del
+    // pedido se respeta tal cual (pedidos antiguos: 0) y el envío no lleva IVA.
+    const nuevoTotal = calcularTotales({
+      subtotal: pedido.subtotal,
+      descuento: pedido.descuento,
+      valorIva: pedido.iva,
+      costoEnvio: costo,
+    }).total
 
     const { rows: abonado } = await client.query(
       `SELECT COALESCE(SUM(monto), 0)::float8 AS monto
@@ -568,6 +584,8 @@ router.patch('/:id/costo-envio', requierePrivilegio('Domicilios', 'Actualizar'),
         subtotal: pedido.subtotal,
         descuento: pedido.descuento,
         iva: pedido.iva,
+        valor_iva: pedido.iva,
+        iva_porcentaje: pedido.iva_porcentaje,
         costo_envio: costo,
         costo_envio_pendiente: false,
         total: nuevoTotal,

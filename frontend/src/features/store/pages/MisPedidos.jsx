@@ -35,7 +35,9 @@ import {
 } from "../../../shared/services/api";
 import { useCatalogo } from "../../../shared/hooks/useCatalogo";
 import { buscarVariantePorId, tallaVisible } from "../../../shared/utils/catalogo";
+import { formatearPorcentajeIva } from "../../../shared/utils/totales";
 import "./MisPedidos.css";
+import "../../../shared/styles/totales.css";
 import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 // Estados del backend -> estados visuales del cliente. "Registrado" se
@@ -129,6 +131,10 @@ const mapearPedido = (pedido, catalogo) => {
     nombreDestinatario: pedido.nombre_destinatario || "",
     telefonoDestinatario: pedido.telefono_destinatario || "",
     productos,
+    // Desglose guardado por el servidor (pedidos antiguos: IVA 0).
+    subtotal: Number(pedido.subtotal) || 0,
+    valorIva: Number(pedido.valor_iva ?? pedido.iva) || 0,
+    ivaPorcentaje: Number(pedido.iva_porcentaje) || 0,
     total: Number(pedido.total) || 0,
     abonos: pagos.map((pago) => ({
       fecha: pago.fecha || pedido.fecha,
@@ -140,6 +146,45 @@ const mapearPedido = (pedido, catalogo) => {
 
 const formatearPrecio = (valor) =>
   "$" + Number(valor || 0).toLocaleString("es-CO");
+
+const textoCostoEnvio = (pedido) =>
+  pedido.costoEnvioPendiente
+    ? "Por confirmar"
+    : pedido.costoEnvio === null
+      ? "No registrado"
+      : pedido.costoEnvio === 0
+        ? "Sin costo"
+        : formatearPrecio(pedido.costoEnvio);
+
+const etiquetaTotalPedido = (pedido) =>
+  pedido.costoEnvioPendiente
+    ? pedido.valorIva > 0
+      ? "Total productos + IVA"
+      : "Total productos"
+    : "Total del pedido";
+
+// Subtotal, IVA (solo si el pedido lo tiene) y Envío, con los valores
+// guardados por el servidor. Los pedidos antiguos no muestran IVA.
+function FilasDesglosePedido({ pedido }) {
+  return (
+    <>
+      <div className="mp-finance-row">
+        <span>Subtotal</span>
+        <span className="mp-amount">{formatearPrecio(pedido.subtotal)}</span>
+      </div>
+      {pedido.valorIva > 0 && (
+        <div className="mp-finance-row fila-total-iva">
+          <span>IVA ({formatearPorcentajeIva(pedido.ivaPorcentaje)}%)</span>
+          <span className="mp-amount">{formatearPrecio(pedido.valorIva)}</span>
+        </div>
+      )}
+      <div className="mp-finance-row">
+        <span>Envío</span>
+        <span className="mp-amount">{textoCostoEnvio(pedido)}</span>
+      </div>
+    </>
+  );
+}
 
 const claseEstadoPago = (estadoPago) => {
   const valor = String(estadoPago || "No aplica").toLowerCase();
@@ -847,13 +892,12 @@ export default function MisPedidos({
                       <span>Método de envío</span>
                       <span className="mp-amount">{pedido.metodoEnvio}</span>
                     </div>
+                    <FilasDesglosePedido pedido={pedido} />
                     <div className="mp-finance-row mp-total">
                       <span>
-                        {pedido.costoEnvioPendiente
-                          ? "Total productos"
-                          : "Total del pedido"}
+                        {etiquetaTotalPedido(pedido)}
                       </span>
-                      <span className="mp-amount-total">
+                      <span className="mp-amount-total valor-total-dorado">
                         {formatearPrecio(pedido.total)}
                       </span>
                     </div>
@@ -1037,25 +1081,12 @@ export default function MisPedidos({
                       {modalPedido.metodoEnvio}
                     </span>
                   </div>
-                  <div className="mp-finance-row">
-                    <span>Costo de envío</span>
-                    <span className="mp-amount">
-                      {modalPedido.costoEnvioPendiente
-                        ? "Por confirmar"
-                        : modalPedido.costoEnvio === null
-                          ? "No registrado"
-                          : modalPedido.costoEnvio === 0
-                            ? "Sin costo"
-                            : formatearPrecio(modalPedido.costoEnvio)}
-                    </span>
-                  </div>
+                  <FilasDesglosePedido pedido={modalPedido} />
                   <div className="mp-finance-row mp-total">
                     <span>
-                      {modalPedido.costoEnvioPendiente
-                        ? "Total productos"
-                        : "Total del pedido"}
+                      {etiquetaTotalPedido(modalPedido)}
                     </span>
-                    <span className="mp-amount-total">
+                    <span className="mp-amount-total valor-total-dorado">
                       {formatearPrecio(modalPedido.total)}
                     </span>
                   </div>

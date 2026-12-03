@@ -4896,3 +4896,8 @@ strong {
   background: #d4af37;
   color: #111111;
 }
+/* Desglose Subtotal / IVA / Envío / Total en el detalle de venta */
+.venta-detalle-desglose {
+  max-width: 420px;
+  margin: 12px 0 8px auto;
+}

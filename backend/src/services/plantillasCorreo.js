@@ -55,6 +55,26 @@ export const formatearPesos = (valor) =>
     maximumFractionDigits: 0,
   }).format(Number(valor) || 0)
 
+// Desglose del pedido como pares [etiqueta, valor] sin escapar: Subtotal,
+// IVA (solo si el pedido lo tiene; los antiguos no), Envío y Total. Los
+// valores vienen guardados en el pedido; aquí no se recalcula nada.
+const filasDesglose = (totales) => {
+  if (!totales || totales.total === null || totales.total === undefined) return []
+  const filas = [['Subtotal:', formatearPesos(totales.subtotal)]]
+  if (Number(totales.valorIva) > 0) {
+    filas.push([`IVA (${Number(totales.ivaPorcentaje) || 0}%):`, formatearPesos(totales.valorIva)])
+  }
+  filas.push([
+    'Envío:',
+    totales.envioPendiente ? 'Por confirmar' : formatearPesos(totales.costoEnvio),
+  ])
+  filas.push([
+    totales.envioPendiente ? 'Total productos:' : 'Total del pedido:',
+    formatearPesos(totales.total),
+  ])
+  return filas
+}
+
 // ---------------------------------------------------------------------------
 // Piezas del cuerpo (reciben HTML ya escapado)
 // ---------------------------------------------------------------------------
@@ -443,14 +463,17 @@ export const plantillaPagoParcial = ({
   montoRecibido,
   falta,
   nota: notaRevisor,
+  totales = null,
 }) => {
   const numeroEscapado = escaparHtml(numeroPedido)
   const recibido = formatearPesos(montoRecibido)
   const pendiente = formatearPesos(falta)
+  const desglose = filasDesglose(totales)
 
   const asunto = 'Recibimos un pago parcial de tu pedido – Store La Mansión'
 
   const filas = [
+    ...desglose.map(([etiqueta, valor]) => [etiqueta, escaparHtml(valor)]),
     ['Valor recibido:', escaparHtml(recibido)],
     ['Saldo por completar:', escaparHtml(pendiente)],
   ]
@@ -484,6 +507,7 @@ export const plantillaPagoParcial = ({
     lineas: [
       `Revisamos el comprobante de pago de tu pedido #${numeroPedido}. El pago es válido, pero el valor recibido no cubre el total requerido para confirmar tu pedido.`,
       '',
+      ...desglose.map(([etiqueta, valor]) => `${etiqueta} ${valor}`),
       `Valor recibido: ${recibido}`,
       `Saldo por completar: ${pendiente}`,
       ...(notaRevisor ? [`Nota de la tienda: ${notaRevisor}`] : []),
@@ -507,15 +531,18 @@ export const plantillaPagoCorreccion = ({
   numeroPedido,
   motivo,
   montoAbonado = null,
+  totales = null,
 }) => {
   const numeroEscapado = escaparHtml(numeroPedido)
   const hayAbono = Number(montoAbonado) > 0
   const abonado = hayAbono ? formatearPesos(montoAbonado) : null
+  const desglose = filasDesglose(totales)
 
   const asunto =
     'Necesitamos que corrijas tu comprobante de pago – Store La Mansión'
 
   const filas = [['Qué debes corregir:', escaparHtml(motivo || '')]]
+  filas.push(...desglose.map(([etiqueta, valor]) => [etiqueta, escaparHtml(valor)]))
   if (hayAbono) filas.push(['Valor abonado a tu pedido:', escaparHtml(abonado)])
 
   const pasos = [
@@ -550,6 +577,7 @@ export const plantillaPagoCorreccion = ({
       `Revisamos el comprobante de pago de tu pedido #${numeroPedido} y no pudimos validarlo. Esto no es un rechazo definitivo: solo necesitamos que nos envíes un comprobante corregido.`,
       '',
       `Qué debes corregir: ${motivo}`,
+      ...desglose.map(([etiqueta, valor]) => `${etiqueta} ${valor}`),
       ...(hayAbono ? [`Valor abonado a tu pedido: ${abonado}`] : []),
       '',
       'Para enviarlo:',

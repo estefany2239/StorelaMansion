@@ -5,6 +5,7 @@ import {
   recalcularVenta,
   registrar,
 } from './abonos.js'
+import { puedeAvanzarEstado } from './reglaComprobantePedido.js'
 
 // Estados permitidos para los pedidos (coherentes con el panel admin).
 // `estado` en la tabla pedido es varchar sin CHECK, por eso se valida aquí.
@@ -84,6 +85,21 @@ export async function cambiarEstadoPedido({ db = null, id, estado, registradoPor
             ? `Transición inválida de "${pedido.estado}" a "${estado}". El siguiente estado permitido es "${siguiente}".`
             : `Transición inválida desde "${pedido.estado}".`
         )
+      }
+
+      // Sin comprobante aprobado (Aprobado o Parcial) un pedido que lo
+      // requiere no sale de "Registrado" (services/reglaComprobantePedido.js).
+      if (pedido.estado === ESTADO_INICIAL) {
+        const { rows: comprobantes } = await client.query(
+          `SELECT estado FROM comprobante_pago
+            WHERE id_pedido = $1 AND id_venta IS NULL`,
+          [id]
+        )
+        const regla = puedeAvanzarEstado(pedido, comprobantes, estado)
+        if (!regla.permitido) {
+          await client.query('ROLLBACK')
+          throw new ErrorHttp(409, regla.motivo)
+        }
       }
 
       if (estado === ESTADO_EN_PREPARACION) {

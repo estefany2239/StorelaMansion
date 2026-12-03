@@ -589,6 +589,34 @@
 }
 
 
+/* Estado bloqueado: sin comprobante de pago aprobado. */
+.pedido-estado-option.bloqueado,
+.pedido-estado-option:disabled {
+  opacity: 0.5;
+
+  cursor: not-allowed;
+
+  filter: none;
+}
+
+
+.pedido-estado-aviso {
+  max-width: 200px;
+
+  margin: 4px 2px 2px;
+
+  font-size: 11px;
+
+  font-weight: 600;
+
+  line-height: 1.35;
+
+  white-space: normal;
+
+  color: var(--admin-text);
+}
+
+
 /* =========================================================
    ACCIONES
    ========================================================= */

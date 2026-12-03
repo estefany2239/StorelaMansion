@@ -398,7 +398,13 @@ export const construirComprobantePdf = (venta, configuracion = null) => {
     }
 
     if (iva > 0) {
-      filas.push({ etiqueta: "IVA", valor: formatearPrecio(iva) });
+      const porcentajeIva = Number(venta.ivaPorcentaje) || 0;
+      filas.push({
+        etiqueta: porcentajeIva > 0
+          ? `IVA (${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(porcentajeIva)}%)`
+          : "IVA",
+        valor: formatearPrecio(iva)
+      });
     }
 
     if (costoEnvio > 0) {
