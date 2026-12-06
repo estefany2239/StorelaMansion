@@ -1,5 +1,5 @@
 {
-  "generado": "2026-11-13T12:26:40.979Z",
+  "generado": "2026-12-04T05:15:51.665Z",
   "servicios": [
     {
       "nombre": "React",
@@ -126,6 +126,33 @@
       "urlOficial": "https://github.com/",
       "terminosUrl": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
       "estado": "verificada (términos de servicio)"
+    },
+    {
+      "nombre": "MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3)",
+      "tipo": "biblioteca",
+      "uso": "Detección corporal (Pose Landmarker, 33 puntos) en MI VESTIDOR. El video se procesa en el navegador. JavaScript, WASM y modelo se sirven localmente desde frontend/public/mediapipe (ver PROCEDENCIA.md).",
+      "licencia": "Apache-2.0",
+      "urlOficial": "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker",
+      "terminosUrl": null,
+      "estado": "declarada-sin-texto"
+    },
+    {
+      "nombre": "Modelo MediaPipe Pose Landmarker Lite (BlazePose GHUM 3D, float16, versión 1)",
+      "tipo": "modelo de aprendizaje automático",
+      "uso": "Archivo pose_landmarker_lite.task usado por MI VESTIDOR para detectar los 33 puntos corporales. Copia local en frontend/public/mediapipe/modelos (SHA-256 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a).",
+      "licencia": "Apache-2.0 (PENDIENTE DE VERIFICACIÓN contra el PDF de la ficha del modelo)",
+      "urlOficial": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      "terminosUrl": null,
+      "estado": "pendiente"
+    },
+    {
+      "nombre": "Three.js (three 0.187.0)",
+      "tipo": "biblioteca",
+      "uso": "Renderizado WebGL2 de la camiseta virtual de MI VESTIDOR (malla 2D deformable). Se descarga de forma diferida solo al activar el probador; no se envían datos a terceros.",
+      "licencia": "MIT",
+      "urlOficial": "https://threejs.org/",
+      "terminosUrl": null,
+      "estado": "verificada"
     }
   ]
 }

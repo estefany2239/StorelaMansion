@@ -142,6 +142,38 @@
       "url_oficial": "https://github.com/",
       "terminos_url": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
       "estado_verificacion": "verificada (términos de servicio)"
+    },
+    {
+      "nombre": "MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3)",
+      "tipo": "biblioteca",
+      "uso": "Detección corporal (Pose Landmarker, 33 puntos) en MI VESTIDOR. El video se procesa en el navegador. JavaScript, WASM y modelo se sirven localmente desde frontend/public/mediapipe (ver PROCEDENCIA.md).",
+      "licencia": "Apache-2.0",
+      "licencia_fuente": "Declarada en el package.json del paquete (el paquete no incluye archivo LICENSE).",
+      "url_oficial": "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker",
+      "texto_licencia_local": null,
+      "privacidad": "Según el aviso de privacidad del README del paquete (modificado el 5 de junio de 2026), los datos de entrada se procesan en el dispositivo y no se envían a Google, pero las Tasks envían métricas de rendimiento y uso a Google. Comprobado el 2026-12-02: POST a https://odml.pa.googleapis.com/v1/log (application/x-protobuf, unos 139 bytes). La interfaz de MI VESTIDOR lo informa antes de activar la cámara.",
+      "estado_verificacion": "declarada-sin-texto"
+    },
+    {
+      "nombre": "Modelo MediaPipe Pose Landmarker Lite (BlazePose GHUM 3D, float16, versión 1)",
+      "tipo": "modelo de aprendizaje automático",
+      "uso": "Archivo pose_landmarker_lite.task usado por MI VESTIDOR para detectar los 33 puntos corporales. Copia local en frontend/public/mediapipe/modelos (SHA-256 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a).",
+      "licencia": "Apache-2.0 (PENDIENTE DE VERIFICACIÓN contra el PDF de la ficha del modelo)",
+      "licencia_fuente": "Página de la ficha del modelo enlazada por la documentación oficial (huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite). El texto del PDF \"Model Card BlazePose GHUM 3D\" no pudo extraerse automáticamente.",
+      "url_oficial": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      "ficha_modelo": "https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf",
+      "texto_licencia_local": null,
+      "estado_verificacion": "pendiente"
+    },
+    {
+      "nombre": "Three.js (three 0.187.0)",
+      "tipo": "biblioteca",
+      "uso": "Renderizado WebGL2 de la camiseta virtual de MI VESTIDOR (malla 2D deformable). Se descarga de forma diferida solo al activar el probador; no se envían datos a terceros.",
+      "licencia": "MIT",
+      "licencia_fuente": "Declarada por el propio paquete (node_modules/three/package.json y node_modules/three/LICENSE).",
+      "url_oficial": "https://threejs.org/",
+      "texto_licencia_local": "licenses/frontend/three@0.187.0/LICENSE",
+      "estado_verificacion": "verificada"
     }
   ]
 }
