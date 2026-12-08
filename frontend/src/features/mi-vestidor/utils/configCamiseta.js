@@ -1,79 +1,28 @@
 // Configuración de la camiseta virtual de MI VESTIDOR (etapa 4).
 //
-// Solo datos: el recurso piloto y los factores de calibración. La lógica
+// Solo datos: los factores de calibración de la camiseta. La lógica
 // está en anclajesCamiseta.js, brazosCamiseta.js y mallaCamiseta.js.
 // Todos los factores son valores INICIALES: se ajustan durante la
 // calibración en el dispositivo de referencia (Windows + webcam + Chrome).
 
-// Base del sitio según Vite ('/' por defecto). En Node (pruebas) no existe
-// import.meta.env, por eso el respaldo (igual que configMediapipe.js).
-const BASE = import.meta.env?.BASE_URL ?? "/";
+// Las prendas concretas (camisetas negra y rosada) viven en
+// prendas/prendasVirtuales.js y su tipo en tipos/camiseta/definicion.js
+// (etapa E1). Se reexportan aquí para no cambiar las importaciones
+// existentes.
+export { PRENDAS_VIRTUALES, obtenerPrendaVirtual } from "../prendas/prendasVirtuales.js";
 
-const RUTA_PRENDAS = `${BASE}mi-vestidor/prendas`;
-
-// Cada prenda tiene dos imágenes con las mismas dimensiones:
-// - imagen: la foto ORIGINAL sobre la que se midieron los anclajes («recurso»
-//   del JSON; nunca se modifica). Respaldo si falta imagenFrente.
-// - imagenFrente: la que se dibuja sobre el cuerpo. Es la misma foto con la
-//   tela TRASERA (interior del cuello trasero y bajo trasero) transparente,
-//   generada desde el bloque «frente» del JSON de anclajes con
-//   scripts/mi-vestidor/generar-frente-prendas.py.
-//
-// Prendas con representación virtual. Se identifican por el id_producto
-// REAL que entrega GET /api/productos (no por el nombre: hay nombres
-// repetidos en el catálogo) y por el nombre exacto del color en la tabla
-// `color`. El id_variante NO se usa como identificador del producto.
-export const PRENDAS_VIRTUALES = Object.freeze([
-  Object.freeze({
-    id: "camiseta-negra-clemont",
-    nombre: "Camiseta Negra Clemont",
-    idProducto: 49,
-    color: "Negro",
-    imagen: `${RUTA_PRENDAS}/camiseta-negra-clemont.webp`,
-    imagenFrente: `${RUTA_PRENDAS}/camiseta-negra-clemont-frente.webp`,
-    anclajes: `${RUTA_PRENDAS}/anclajes-camiseta-negra-clemont.json`,
-  }),
-  // Variante rosada del MISMO producto (id_producto 49, id_variante 215,
-  // talla M). Se distingue de la negra solo por el color.
-  // Su «imagen» es la foto FRONTAL de la prenda (clemontrosado-frente.webp,
-  // 1309×1201), sobre la que se midieron los anclajes; la foto de producto
-  // «clemontrosado .webp» es otra toma (otra proporción y silueta) y no se
-  // usa en MI VESTIDOR.
-  Object.freeze({
-    id: "camiseta-rosada-clemont",
-    nombre: "Camiseta Rosada Clemont",
-    idProducto: 49,
-    color: "Rosado",
-    imagen: `${RUTA_PRENDAS}/clemontrosado-frente.webp`,
-    imagenFrente: `${RUTA_PRENDAS}/camiseta-rosada-clemont-frente.webp`,
-    anclajes: `${RUTA_PRENDAS}/anclajes-camiseta-rosada-clemont.json`,
-  }),
+// Forma del abdomen (etapa 2, paso 3). La elige la persona, de forma
+// voluntaria y reversible; no es una medida ni una talla. Solo vive en
+// memoria mientras MI VESTIDOR está abierto (no se guarda ni se envía).
+// valor: escala progresiva 0 (recta) … 1 (curva) que usa la malla.
+export const FORMAS_ABDOMEN = Object.freeze([
+  Object.freeze({ id: "recta", etiqueta: "Recta", valor: 0 }),
+  Object.freeze({ id: "ligeramente-curva", etiqueta: "Ligeramente curva", valor: 0.5 }),
+  Object.freeze({ id: "curva", etiqueta: "Curva", valor: 1 }),
 ]);
-
-// Sin tildes, sin espacios sobrantes y en minúsculas: «Negro» = «negro ».
-const normalizarTexto = (texto) =>
-  String(texto ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .toLowerCase();
-
-/**
- * Prenda virtual del producto y color mostrados, o null si no tiene
- * (en ese caso MI VESTIDOR informa que la prenda aún no tiene
- * representación virtual; nunca se muestra una camiseta equivocada).
- */
-export function obtenerPrendaVirtual(producto, color) {
-  const idProducto = Number(producto?.id_producto);
-  if (!Number.isInteger(idProducto)) return null;
-  const colorBuscado = normalizarTexto(color);
-  if (!colorBuscado) return null;
-  return (
-    PRENDAS_VIRTUALES.find(
-      (prenda) => prenda.idProducto === idProducto && normalizarTexto(prenda.color) === colorBuscado,
-    ) ?? null
-  );
-}
+export const FORMA_ABDOMEN_INICIAL = "recta";
+/** Valor 0 … 1 de una forma; 0 (recta) si el id no existe. */
+export const valorFormaAbdomen = (id) => FORMAS_ABDOMEN.find((forma) => forma.id === id)?.valor ?? 0;
 
 export const CONFIG_CAMISETA = Object.freeze({
   // D3: la vista de cámara es un espejo (CSS scaleX(-1)). Con true, el lado
@@ -103,9 +52,27 @@ export const CONFIG_CAMISETA = Object.freeze({
     anchoCadera: 1.3,
     influenciaCaderas: 0.5,
     limiteCaderas: 0.15,
+    // Caderas anchas (etapa 2, paso 2). r = escala de caderas sin límite /
+    // escala de hombros. Si r supera umbralCaderasAmplias, el límite SUPERIOR
+    // crece en línea recta desde limiteCaderas hasta limiteCaderasAmplias,
+    // que se alcanza en r = relacionCaderasPlena. El límite inferior sigue
+    // en limiteCaderas. La amplitud extra solo se aplica bajo las axilas,
+    // desde inicioAmpliacionCaderas del tramo axilas → dobladillo (0 = desde
+    // las axilas), para no tocar pecho, mangas, escote ni hombros.
+    limiteCaderasAmplias: 0.4,
+    umbralCaderasAmplias: 1.1,
+    relacionCaderasPlena: 1.5,
+    inicioAmpliacionCaderas: 0.25,
     // Proporción vertical/horizontal máxima respecto a la de la imagen
-    // (evita estirar el logo si la persona tiene otras proporciones).
+    // (evita estirar el logo si la persona tiene otras proporciones):
+    // la prenda no puede ser más de 1,2 veces «más alta» que la imagen.
     anisotropiaMax: 1.2,
+    // Compresión vertical máxima (kV ≥ kH / anisotropiaMin). Separada de la
+    // anterior para que unos hombros anchos no alarguen la camiseta: con
+    // 1,2 el largo quedaba atado al ancho desde hombros/torso ≈ 0,85 (la
+    // prenda bajaba al 92–95 % del torso); con 1,6 el largo sigue al torso
+    // hasta hombros/torso ≈ 1,13 y solo protege casos extremos.
+    anisotropiaMin: 1.6,
     // Cambio máximo de escala entre cuadros seguidos (±8 %).
     variacionEscalaMax: 0.08,
     // Desplazamiento vertical de toda la prenda (fracción del largo del torso,
@@ -120,6 +87,30 @@ export const CONFIG_CAMISETA = Object.freeze({
     // y hacia la axila. Calibración razonable: 0,05–0,12.
     elevacionHombro: 0.08,
     elevacionDesdeCentro: 0.35,
+  }),
+
+  // Forma del abdomen (etapa 2, paso 3). Con valor a (0 … 1, FORMAS_ABDOMEN):
+  // - Ensanche: a · ensancheMax · (ancho en hombros) en el tramo axilas →
+  //   dobladillo, con perfil redondeado: nulo hasta `inicio`, máximo en
+  //   `pico` y restoBajo del máximo en el dobladillo (no se abre como una
+  //   falda). Escote, hombros, pecho, mangas y axilas no cambian.
+  // - Tope: el ancho de una fila (caderas + abdomen) no supera
+  //   (1 + ensancheTotalMax) veces el de hombros; si las caderas ya lo
+  //   superan, el abdomen no añade nada (nunca reduce lo de las caderas).
+  // - Elevación del bajo: el centro del bajo sube a · elevacionBajo del largo
+  //   de la prenda (la tela delantera se recoge sobre el abdomen); se
+  //   desvanece hacia las costuras y por encima de inicioElevacion.
+  // - pasoTransicion: cambio máximo del valor por cuadro (≈ 0,2 s a 30 FPS
+  //   de recta a curva) para que el cambio de opción no salte.
+  abdomen: Object.freeze({
+    ensancheMax: 0.1,
+    inicio: 0.15,
+    pico: 0.7,
+    restoBajo: 0.6,
+    ensancheTotalMax: 0.25,
+    elevacionBajo: 0.025,
+    inicioElevacion: 0.5,
+    pasoTransicion: 0.15,
   }),
 
   // Cada manga: 4 columnas × 4 filas (5 × 5 = 25 vértices). Las columnas

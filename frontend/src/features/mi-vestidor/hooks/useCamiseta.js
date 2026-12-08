@@ -20,14 +20,16 @@ import { crearCapaCamiseta, ESTADO_CAPA } from "../render/capaCamiseta.js";
  *
  * @param contenedorRef  ref al <div> de la capa (CapaCamiseta).
  * @param opciones { prenda, activo, suscribirDeteccion, suscribirTorso,
- *                   sinTextura, alambre }
+ *                   sinTextura, alambre, abdomen }
+ *   abdomen: forma del abdomen elegida (0 = recta … 1 = curva). Se aplica en
+ *   vivo, sin recrear la capa, y solo vive en memoria.
  * @returns { estado: 'sin-prenda' | 'inactiva' | 'cargando' | 'lista' | 'error',
  *            error: { codigo, mensaje } | null,
  *            estadisticas (solo desarrollo) }
  */
 export function useCamiseta(
   contenedorRef,
-  { prenda, activo, suscribirDeteccion, suscribirTorso, sinTextura = false, alambre = false },
+  { prenda, activo, suscribirDeteccion, suscribirTorso, sinTextura = false, alambre = false, abdomen = 0 },
 ) {
   // Estado informado por la capa actual; null mientras carga o sin capa.
   const [estadoCapa, setEstadoCapa] = useState(null);
@@ -42,6 +44,14 @@ export function useCamiseta(
     capaRef.current?.establecerModo({ sinTextura, alambre });
   }, [sinTextura, alambre]);
 
+  // Forma del abdomen: igual que los modos, se lee al crear la capa y se
+  // aplica en vivo (cambiarla no recrea la capa ni reinicia la cámara).
+  const abdomenRef = useRef(abdomen);
+  useEffect(() => {
+    abdomenRef.current = abdomen;
+    capaRef.current?.establecerAbdomen(abdomen);
+  }, [abdomen]);
+
   useEffect(() => {
     const contenedor = contenedorRef.current;
     if (!prenda || !activo || !contenedor || !suscribirDeteccion || !suscribirTorso) return undefined;
@@ -53,6 +63,7 @@ export function useCamiseta(
         prenda,
         sinTextura: modoRef.current.sinTextura,
         alambre: modoRef.current.alambre,
+        abdomen: abdomenRef.current,
         alCambiarEstado: (e) => {
           if (e.estado !== ESTADO_CAPA.DESTRUIDA) setEstadoCapa(e);
         },

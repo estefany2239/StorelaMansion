@@ -97,6 +97,7 @@ const montar = async (op = {}) => {
     ...(op.config ? { config: op.config } : {}),
     sinTextura: op.sinTextura,
     alambre: op.alambre,
+    ...(op.abdomen !== undefined ? { abdomen: op.abdomen } : {}),
     fetch: op.fetch ?? crearFetch(),
     cargarRenderizador: op.cargarRenderizador ?? (async () => registro.modulo),
     opcionesRenderizador: { crearLienzo: 'inyectado' },
@@ -256,6 +257,73 @@ console.log('\n--- Modos de desarrollo ---')
   comprobar('sin textura (D11) se transmite y conserva el alambre', r.modo.sinTextura === true && r.modo.alambre === true)
   capa.establecerModo({ alambre: false })
   igual('alambre desactivable', r.modo.alambre, false)
+}
+
+console.log('\n--- Forma del abdomen (etapa 2, paso 3) ---')
+{
+  // Ancho de una fila del cuerpo en un dibujo.
+  const cc = CONFIG_CAMISETA.cuerpo
+  const cols = cc.columnas
+  const fAxila = cc.filasCuello + cc.filasHombroAxila
+  const fAbdomen = fAxila + cc.filasAxilaFondo - 2
+  const anchoFila = (P, f) => {
+    const a = 3 * f * (cols + 1)
+    const b = a + 3 * cols
+    return Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1])
+  }
+  const ultimo = (r) => r.dibujos.at(-1).posiciones
+
+  const recta = await montar()
+  enviar(recta.capa, cuadro())
+  const pRecta = ultimo(recta.registro.renderizadores[0])
+  const conCero = await montar({ abdomen: 0 })
+  enviar(conCero.capa, cuadro())
+  comprobar('sin elección = recta (0): misma malla', ultimo(conCero.registro.renderizadores[0]).every((v, i) => v === pRecta[i]))
+
+  // Elegida antes de terminar la carga: se aplica al primer cuadro sin transición.
+  const antes = await montar({ noEsperar: true })
+  antes.capa.establecerAbdomen(1)
+  await antes.capa.listo
+  enviar(antes.capa, cuadro())
+  const pCurva = ultimo(antes.registro.renderizadores[0])
+  comprobar('curva elegida durante la carga → abdomen más ancho desde el primer cuadro',
+    anchoFila(pCurva, fAbdomen) > anchoFila(pRecta, fAbdomen) * 1.05,
+    `${anchoFila(pRecta, fAbdomen).toFixed(1)} → ${anchoFila(pCurva, fAbdomen).toFixed(1)} px`)
+  comprobar('curva: hasta las axilas la malla no cambia', pCurva.slice(0, 3 * (fAxila + 1) * (cols + 1)).every((v, i) => v === pRecta[i]))
+  const inicial = await montar({ abdomen: 1 })
+  enviar(inicial.capa, cuadro())
+  comprobar('abdomen inicial por opciones = establecerAbdomen', ultimo(inicial.registro.renderizadores[0]).every((v, i) => v === pCurva[i]))
+
+  // Cambio en vivo: transición gradual (sin saltos) y reversible.
+  const vivo = await montar()
+  const r = vivo.registro.renderizadores[0]
+  enviar(vivo.capa, cuadro())
+  vivo.capa.establecerAbdomen(1)
+  const anchos = []
+  for (let i = 0; i < 12; i += 1) {
+    enviar(vivo.capa, cuadro())
+    anchos.push(anchoFila(ultimo(r), fAbdomen))
+  }
+  comprobar('recta → curva: crece de forma gradual', anchos[0] < anchos.at(-1) && anchos.every((a, i) => i === 0 || a >= anchos[i - 1] - 1e-6),
+    anchos.map((a) => a.toFixed(1)).join(' '))
+  comprobar('recta → curva: el primer cuadro no salta al valor final', anchos[0] < anchoFila(pCurva, fAbdomen) - 1)
+  comprobar('recta → curva: termina igual que curva', Math.abs(anchos.at(-1) - anchoFila(pCurva, fAbdomen)) < 1e-3)
+  vivo.capa.establecerAbdomen(0)
+  for (let i = 0; i < 12; i += 1) enviar(vivo.capa, cuadro())
+  comprobar('curva → recta: vuelve a la malla recta', ultimo(r).every((v, i) => Math.abs(v - pRecta[i]) < 1e-4))
+  let lanza = false
+  try {
+    vivo.capa.establecerAbdomen(1)
+    vivo.capa.establecerAbdomen(Number.NaN)
+    for (let i = 0; i < 12; i += 1) enviar(vivo.capa, cuadro())
+  } catch {
+    lanza = true
+  }
+  comprobar('valor no numérico → recta, sin errores', !lanza && ultimo(r).every((v, i) => Math.abs(v - pRecta[i]) < 1e-4))
+  vivo.capa.destruir()
+  lanza = false
+  try { vivo.capa.establecerAbdomen(1) } catch { lanza = true }
+  comprobar('establecerAbdomen tras destruir no lanza', !lanza)
 }
 
 console.log('\n--- Errores: la capa falla sola, sin romper la cámara ---')

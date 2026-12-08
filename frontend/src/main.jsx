@@ -21,6 +21,18 @@ if (rutaLimpia === '/licencias') {
       </StrictMode>,
     )
   })
+} else if (import.meta.env.DEV && rutaLimpia === '/desarrollo/preparar-prenda') {
+  // Etapa E3 de MI VESTIDOR: editor para preparar la foto de una camiseta.
+  // SOLO en desarrollo (npm run dev): en la compilación de producción
+  // import.meta.env.DEV es false y este bloque no existe. Aún no está
+  // conectado a Productos ni al servidor.
+  import('./features/admin/prendas-virtuales/PrepararPrenda.jsx').then((modulo) => {
+    createRoot(document.getElementById('root')).render(
+      <StrictMode>
+        <modulo.default />
+      </StrictMode>,
+    )
+  })
 } else {
   createRoot(document.getElementById('root')).render(
     <StrictMode>

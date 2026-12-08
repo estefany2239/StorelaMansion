@@ -107,7 +107,7 @@ export async function cargarTexturaCamiseta(url, opciones = {}) {
   const { signal, esperado, fetch: descargar = globalThis.fetch, crearBitmap = crearBitmapPorDefecto } = opciones;
   let bitmap;
   try {
-    const respuesta = await descargar(url, { signal, cache: "force-cache" });
+    const respuesta = await descargar(url, { signal, cache: "no-cache" });
     if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
     const blob = await respuesta.blob();
     if (signal?.aborted) throw new DOMException("Cancelado", "AbortError");

@@ -47,6 +47,7 @@ const esCancelado = (error, signal) =>
  *   contenedor,            elemento DOM de la capa (recibe el lienzo).
  *   prenda,                entrada de PRENDAS_VIRTUALES (imagen, anclajes).
  *   sinTextura, alambre,   modos de desarrollo (D6, D11).
+ *   abdomen,               forma del abdomen elegida, 0 (recta) … 1 (curva).
  *   alCambiarEstado({ estado, codigo, mensaje }),
  *   alCambiarVisible(visible),
  *   config, cargarRenderizador, fetch, opcionesRenderizador  (pruebas)
@@ -66,6 +67,8 @@ export function crearCapaCamiseta(opciones) {
 
   const control = new AbortController();
   let modo = { sinTextura: Boolean(opciones.sinTextura), alambre: Boolean(opciones.alambre) };
+  // Forma del abdomen: solo en memoria; se aplica al deformador en cuanto existe.
+  let abdomen = Number.isFinite(opciones.abdomen) ? opciones.abdomen : 0;
   let estado = { estado: ESTADO_CAPA.CARGANDO, codigo: null, mensaje: null };
   let deformador = null;
   let renderizador = null;
@@ -163,6 +166,7 @@ export function crearCapaCamiseta(opciones) {
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
       anclajes = normalizarAnclajes(await respuesta.json(), { invertirTexturaU: config.invertirTexturaU });
       deformador = crearDeformadorCamiseta(anclajes, config);
+      deformador.establecerAbdomen(abdomen);
     } catch (error) {
       if (esCancelado(error, signal)) return;
       const mensaje =
@@ -243,6 +247,12 @@ export function crearCapaCamiseta(opciones) {
     establecerModo(nuevo = {}) {
       modo = { ...modo, ...nuevo };
       renderizador?.establecerModo(modo);
+    },
+
+    /** Forma del abdomen elegida por la persona (0 … 1); cambio gradual. */
+    establecerAbdomen(valor) {
+      abdomen = Number.isFinite(valor) ? valor : 0;
+      deformador?.establecerAbdomen(abdomen);
     },
 
     /** Al detenerse la cámara: oculta y olvida el cuadro pendiente. */

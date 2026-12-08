@@ -5,7 +5,14 @@
 // Se ejecutan con: node tests/test-malla-camiseta.mjs
 
 import { existsSync, readFileSync } from 'node:fs'
-import { CONFIG_CAMISETA, obtenerPrendaVirtual, PRENDAS_VIRTUALES } from '../src/features/mi-vestidor/utils/configCamiseta.js'
+import {
+  CONFIG_CAMISETA,
+  FORMA_ABDOMEN_INICIAL,
+  FORMAS_ABDOMEN,
+  obtenerPrendaVirtual,
+  PRENDAS_VIRTUALES,
+  valorFormaAbdomen,
+} from '../src/features/mi-vestidor/utils/configCamiseta.js'
 import { ErrorAnclajes, normalizarAnclajes } from '../src/features/mi-vestidor/utils/anclajesCamiseta.js'
 import {
   anguloEnMarco,
@@ -20,7 +27,9 @@ import {
   construirTopologia,
   crearDeformadorCamiseta,
   envolverPunto,
+  limiteSuperiorCaderas,
   mapearPunto,
+  perfilAbdomen,
 } from '../src/features/mi-vestidor/utils/mallaCamiseta.js'
 import { PUNTO } from '../src/features/mi-vestidor/utils/puntosCorporales.js'
 
@@ -145,7 +154,7 @@ console.log('--- Producto piloto ---')
   igual('otro producto rosado → null', obtenerPrendaVirtual({ id_producto: 28 }, 'Rosado'), null)
   comprobar(
     'rutas de la rosada en public/mi-vestidor/prendas (foto frontal nueva)',
-    /mi-vestidor\/prendas\/clemontrosado-frente\.webp$/.test(rosada?.imagen) &&
+    /mi-vestidor\/prendas\/camiseta-rosada-clemont\.webp$/.test(rosada?.imagen) &&
       /mi-vestidor\/prendas\/camiseta-rosada-clemont-frente\.webp$/.test(rosada?.imagenFrente) &&
       /anclajes-camiseta-rosada-clemont\.json$/.test(rosada?.anclajes),
   )
@@ -228,12 +237,12 @@ console.log('\n--- Superficie frontal (etapa A) ---')
   lanza('bajo por debajo de limiteInferior', conFrente((fr) => (fr.bajo[0].y = 0.99)), ErrorAnclajes)
   lanza('bajo que no llega a los dobladillos', conFrente((fr) => fr.bajo.forEach((p) => (p.y = Math.min(p.y, 0.9)))), ErrorAnclajes)
 
-  // Camiseta rosada: su propio corte (foto frontal 1309×1201; bajo delantero
-  // curvo, más alto en el centro).
+  // Camiseta rosada: su propio corte (foto frontal neutral 1482×1061; bajo
+  // delantero curvo, más alto en el centro).
   const jsonRosa = JSON.parse(readFileSync(new URL('../public/mi-vestidor/prendas/anclajes-camiseta-rosada-clemont.json', import.meta.url), 'utf8'))
   const rosa = normalizarAnclajes(jsonRosa)
   const topoRosa = construirTopologia(rosa)
-  cerca('rosada: malla termina en su bajo delantero', topoRosa.vFilas[F_BAJO], 0.9051)
+  cerca('rosada: malla termina en su bajo delantero', topoRosa.vFilas[F_BAJO], 0.9161)
   igual(`rosada: misma topología (${TOPO.numVertices} vértices)`, topoRosa.numVertices, TOPO.numVertices)
   comprobar('rosada: UV entre 0 y 1', topoRosa.uvs.every((v) => v >= 0 && v <= 1))
 
@@ -388,19 +397,249 @@ console.log('\n--- Deformación del torso ---')
   comprobar('desplazar el cuerpo desplaza la malla', Math.abs(b.x - a.x - 37) < 1e-3 && Math.abs(b.y - a.y + 12) < 1e-3)
 }
 {
-  // Proporciones extremas: la relación vertical/horizontal se limita (±20 %).
+  // Proporciones extremas (etapa 2, paso 1): límites asimétricos. El largo
+  // sigue al torso aunque los hombros sean anchos; solo se frena una
+  // compresión mayor que 1/anisotropiaMin o un estiramiento mayor que
+  // anisotropiaMax (1,2, sin cambios).
+  const kVLibre = (marco) => (C.cuerpo.largoPrenda * marco.largoTorso) / TOPO.textura.largoHombroDobladillo
+  igual('anisotropiaMin configurada (1,6)', C.cuerpo.anisotropiaMin, 1.6)
+  igual('anisotropiaMax sin cambios (1,2)', C.cuerpo.anisotropiaMax, 1.2)
+  // Hombros anchos (hombros = torso = 200 px): antes se recortaba a 1/1,2 y
+  // la prenda se alargaba; ahora el largo depende solo del torso.
   const ancho = crearMedidas({}, {
     hombroIzq: { x: 420, y: 140 }, hombroDer: { x: 220, y: 140 },
     caderaIzq: { x: 400, y: 340 }, caderaDer: { x: 240, y: 340 },
   })
   const m = calcularMarcoCuerpo(ancho, TOPO)
-  cerca('anisotropía limitada a 1/1,2', m.escalas.kV / m.escalas.kH, 1 / 1.2, 1e-9)
+  cerca('hombros anchos: el largo sigue al torso (sin límite)', m.escalas.kV, kVLibre(m), 1e-12)
+  comprobar('hombros anchos: proporción dentro de 1/1,6 … 1,2', m.escalas.kV / m.escalas.kH > 1 / 1.6 && m.escalas.kV / m.escalas.kH < 1.2,
+    `kV/kH=${(m.escalas.kV / m.escalas.kH).toFixed(4)}`)
+  // Compresión extrema (torso de 100 px con hombros de 200 px).
+  const aplastado = calcularMarcoCuerpo(crearMedidas({}, {
+    hombroIzq: { x: 420, y: 140 }, hombroDer: { x: 220, y: 140 },
+    caderaIzq: { x: 400, y: 240 }, caderaDer: { x: 240, y: 240 },
+  }), TOPO)
+  cerca('compresión extrema limitada a 1/1,6', aplastado.escalas.kV / aplastado.escalas.kH, 1 / 1.6, 1e-9)
+  // Estiramiento extremo (hombros de 60 px, torso de 200 px): límite superior intacto.
+  const estrecho = calcularMarcoCuerpo(crearMedidas({}, {
+    hombroIzq: { x: 350, y: 140 }, hombroDer: { x: 290, y: 140 },
+    caderaIzq: { x: 345, y: 340 }, caderaDer: { x: 295, y: 340 },
+  }), TOPO)
+  cerca('estiramiento extremo sigue limitado a 1,2', estrecho.escalas.kV / estrecho.escalas.kH, 1.2, 1e-9)
+  // Sin anisotropiaMin (configuraciones antiguas): comportamiento anterior.
+  const sinMin = { ...C, cuerpo: { ...C.cuerpo, anisotropiaMin: undefined } }
+  cerca('sin anisotropiaMin → límite simétrico 1/1,2 anterior', calcularMarcoCuerpo(ancho, TOPO, sinMin).escalas.kV / m.escalas.kH, 1 / 1.2, 1e-9)
   igual('medidas sin cuadro → marco null', calcularMarcoCuerpo({ posicion: crearMedidas().posicion }, TOPO), null)
   const conNaN = crearMedidas()
   conNaN.posicion.hombroIzq = { x: Number.NaN, y: 0.3 }
   igual('medidas con NaN → marco null', calcularMarcoCuerpo(conNaN, TOPO), null)
   const sinAncho = crearMedidas({}, { ...CUERPO, hombroDer: CUERPO.hombroIzq })
   igual('hombros superpuestos → marco null', calcularMarcoCuerpo(sinAncho, TOPO), null)
+}
+
+{
+  // Caderas anchas (etapa 2, paso 2): límite superior progresivo 15 % → 40 %
+  // desde r = 1,10; inferior intacto; amplitud extra solo bajo las axilas.
+  const cc = C.cuerpo
+  igual('limiteCaderas sin cambios (15 %)', cc.limiteCaderas, 0.15)
+  igual('limiteCaderasAmplias 40 %', cc.limiteCaderasAmplias, 0.4)
+  igual('umbralCaderasAmplias 1,10', cc.umbralCaderasAmplias, 1.1)
+  igual('relacionCaderasPlena 1,50', cc.relacionCaderasPlena, 1.5)
+  cerca('r 1,00 → límite 15 %', limiteSuperiorCaderas(1.0, cc), 0.15, 1e-12)
+  cerca('r 1,10 → límite 15 % (umbral)', limiteSuperiorCaderas(1.1, cc), 0.15, 1e-12)
+  cerca('r 1,30 → límite 27,5 % (progresivo)', limiteSuperiorCaderas(1.3, cc), 0.275, 1e-12)
+  cerca('r 1,50 → límite 40 %', limiteSuperiorCaderas(1.5, cc), 0.4, 1e-12)
+  cerca('r 3,00 → límite 40 % (tope)', limiteSuperiorCaderas(3, cc), 0.4, 1e-12)
+  cerca('r NaN → límite base', limiteSuperiorCaderas(Number.NaN, cc), 0.15, 1e-12)
+  const rs = Array.from({ length: 61 }, (_, i) => 0.9 + i * 0.01)
+  comprobar('límite creciente con r', rs.every((r, i) => i === 0 || limiteSuperiorCaderas(r, cc) >= limiteSuperiorCaderas(rs[i - 1], cc)))
+  const sinAmplias = { ...C, cuerpo: { ...cc, limiteCaderasAmplias: undefined } }
+  cerca('sin limiteCaderasAmplias → límite base (anterior)', limiteSuperiorCaderas(1.4, sinAmplias.cuerpo), 0.15, 1e-12)
+
+  const caderas = (semiancho) => ({ ...CUERPO, caderaIzq: { x: 320 + semiancho, y: 340 }, caderaDer: { x: 320 - semiancho, y: 340 } })
+  const relacion = (m) => (m.anchoCaderas * cc.anchoCadera) / TOPO.textura.anchoDobladillo / m.escalas.kH
+
+  // Cuerpo habitual y caderas estrechas: nada cambia.
+  for (const [nombre, medidas] of [['cuerpo habitual', crearMedidas()], ['caderas estrechas', crearMedidas({}, caderas(40))]]) {
+    const m = calcularMarcoCuerpo(medidas, TOPO)
+    igual(`${nombre}: kCadAmplio = kCad`, m.escalas.kCadAmplio, m.escalas.kCad)
+    const a = new Float32Array(TOPO.numVertices * 3)
+    const b = new Float32Array(TOPO.numVertices * 3)
+    calcularPosiciones(TOPO, m, m.escalas, null, C, a)
+    calcularPosiciones(TOPO, calcularMarcoCuerpo(medidas, TOPO, sinAmplias), calcularMarcoCuerpo(medidas, TOPO, sinAmplias).escalas, null, sinAmplias, b)
+    comprobar(`${nombre}: malla idéntica a la anterior`, a.every((v, i) => v === b[i]))
+  }
+  const estrechas = calcularMarcoCuerpo(crearMedidas({}, caderas(40)), TOPO)
+  cerca('caderas estrechas: límite inferior intacto (−15 %)', estrechas.escalas.kCadAmplio / estrechas.escalas.kH, 0.85, 1e-9)
+
+  // Caderas anchas (148 px con hombros de 140 px: r ≈ 1,31).
+  const medidasAnchas = crearMedidas({}, caderas(74))
+  const m = calcularMarcoCuerpo(medidasAnchas, TOPO)
+  const r = relacion(m)
+  comprobar('caderas anchas: r entre 1,10 y 1,50', r > 1.1 && r < 1.5, `r=${r.toFixed(3)}`)
+  cerca('caderas anchas: kCad con el límite base (+15 %)', m.escalas.kCad / m.escalas.kH, 1.15, 1e-9)
+  cerca('caderas anchas: kCadAmplio con el límite progresivo', m.escalas.kCadAmplio / m.escalas.kH, Math.min(r, 1 + limiteSuperiorCaderas(r, cc)), 1e-9)
+  const extremas = calcularMarcoCuerpo(crearMedidas({}, caderas(140)), TOPO)
+  cerca('caderas extremas: tope del 40 %', extremas.escalas.kCadAmplio / extremas.escalas.kH, 1.4, 1e-9)
+
+  const nueva = new Float32Array(TOPO.numVertices * 3)
+  const vieja = new Float32Array(TOPO.numVertices * 3)
+  calcularPosiciones(TOPO, m, m.escalas, null, C, nueva)
+  const mv = calcularMarcoCuerpo(medidasAnchas, TOPO, sinAmplias)
+  calcularPosiciones(TOPO, mv, mv.escalas, null, sinAmplias, vieja)
+  const difFila = (f) => Math.max(...Array.from({ length: COLS + 1 }, (_, c) => {
+    const n = indiceCuerpo(f, c)
+    return Math.hypot(nueva[3 * n] - vieja[3 * n], nueva[3 * n + 1] - vieja[3 * n + 1])
+  }))
+  comprobar('caderas anchas: escote, hombros, pecho y axilas sin cambios',
+    Array.from({ length: F_AXILA + 1 }, (_, f) => difFila(f)).every((d) => d === 0))
+  let difMangas = 0
+  for (let n = V_CUERPO; n < TOPO.numVertices; n += 1) {
+    difMangas = Math.max(difMangas, Math.hypot(nueva[3 * n] - vieja[3 * n], nueva[3 * n + 1] - vieja[3 * n + 1]))
+  }
+  comprobar('caderas anchas: mangas sin cambios', difMangas === 0, `${difMangas.toFixed(4)} px`)
+  const anchoFila = (P, f) => {
+    const a = 3 * indiceCuerpo(f, 0)
+    const b = 3 * indiceCuerpo(f, COLS)
+    return Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1])
+  }
+  const ganancia = Array.from({ length: F_BAJO - F_AXILA + 1 }, (_, i) => anchoFila(nueva, F_AXILA + i) - anchoFila(vieja, F_AXILA + i))
+  comprobar('caderas anchas: el ensanche crece hacia el dobladillo', ganancia.every((g, i) => i === 0 || g >= ganancia[i - 1] - 1e-9))
+  const extraEsperado = (m.escalas.kCadAmplio - m.escalas.kCad) * cc.influenciaCaderas
+  const anchoBajoTex = Math.abs(TOPO.uvs[2 * indiceCuerpo(F_BAJO, COLS)] - TOPO.uvs[2 * indiceCuerpo(F_BAJO, 0)]) * TOPO.textura.ancho
+  comprobar('caderas anchas: el dobladillo es más ancho', ganancia.at(-1) > 0.5 * extraEsperado * anchoBajoTex,
+    `+${ganancia.at(-1).toFixed(2)} px`)
+
+  // Camiseta rosada: mismo comportamiento con su propio corte.
+  const topoR = construirTopologia(normalizarAnclajes(JSON.parse(readFileSync(new URL('../public/mi-vestidor/prendas/anclajes-camiseta-rosada-clemont.json', import.meta.url), 'utf8')), { invertirTexturaU: true }))
+  const mr = calcularMarcoCuerpo(medidasAnchas, topoR)
+  const mrv = calcularMarcoCuerpo(medidasAnchas, topoR, sinAmplias)
+  const pr = new Float32Array(topoR.numVertices * 3)
+  const prv = new Float32Array(topoR.numVertices * 3)
+  calcularPosiciones(topoR, mr, mr.escalas, null, C, pr)
+  calcularPosiciones(topoR, mrv, mrv.escalas, null, sinAmplias, prv)
+  comprobar('rosada: hasta las axilas sin cambios', pr.slice(0, 3 * (F_AXILA + 1) * (COLS + 1)).every((v, i) => v === prv[i]))
+  comprobar('rosada: el dobladillo es más ancho', anchoFila(pr, F_BAJO) > anchoFila(prv, F_BAJO) + 1)
+
+  // Deformador (con límite de cambio entre cuadros): kCadAmplio también se limita.
+  const d = crearDeformadorCamiseta(ANCLAJES)
+  comprobar('deformador: caderas habituales → anchas sin errores',
+    d.actualizar(d.marco(crearMedidas()), null) && d.actualizar(d.marco(medidasAnchas), null) && d.posiciones.every(Number.isFinite))
+}
+
+{
+  // Forma del abdomen (etapa 2, paso 3): elegida por la persona, 0 … 1.
+  igual('tres formas: recta, ligeramente curva, curva', FORMAS_ABDOMEN.map((f) => f.etiqueta).join(' / '), 'Recta / Ligeramente curva / Curva')
+  igual('valores 0 / 0,5 / 1', FORMAS_ABDOMEN.map((f) => f.valor).join(' '), '0 0.5 1')
+  igual('opción inicial: recta', FORMA_ABDOMEN_INICIAL, 'recta')
+  igual('valor de la opción inicial = 0', valorFormaAbdomen(FORMA_ABDOMEN_INICIAL), 0)
+  igual('forma desconocida → 0 (recta)', valorFormaAbdomen('otra'), 0)
+  const ca = C.abdomen
+  igual('perfil nulo en las axilas', perfilAbdomen(0, ca), 0)
+  igual('perfil nulo hasta «inicio»', perfilAbdomen(ca.inicio, ca), 0)
+  igual('perfil máximo en «pico»', perfilAbdomen(ca.pico, ca), 1)
+  cerca('perfil en el dobladillo = restoBajo', perfilAbdomen(1, ca), ca.restoBajo, 1e-12)
+  const muestras = Array.from({ length: 101 }, (_, i) => perfilAbdomen(i / 100, ca))
+  comprobar('perfil continuo (sin saltos > 0,05 entre muestras)', muestras.every((p, i) => i === 0 || Math.abs(p - muestras[i - 1]) < 0.05))
+
+  // Posiciones con una forma dada (sin límite entre cuadros).
+  const conAbdomen = (topo, medidas, abdomen, config = C) => {
+    const marco = calcularMarcoCuerpo(medidas, topo, config)
+    const salida = new Float32Array(topo.numVertices * 3)
+    const ok = calcularPosiciones(topo, marco, { ...marco.escalas, abdomen }, null, config, salida)
+    return { salida, ok, marco }
+  }
+  const anchoFila = (P, f) => {
+    const a = 3 * indiceCuerpo(f, 0)
+    const b = 3 * indiceCuerpo(f, COLS)
+    return Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1])
+  }
+  const topoRosa = construirTopologia(normalizarAnclajes(JSON.parse(readFileSync(new URL('../public/mi-vestidor/prendas/anclajes-camiseta-rosada-clemont.json', import.meta.url), 'utf8')), { invertirTexturaU: true }))
+  const caderasAnchas = crearMedidas({}, { ...CUERPO, caderaIzq: { x: 394, y: 340 }, caderaDer: { x: 246, y: 340 } })
+  const hombrosAnchos = crearMedidas({}, { ...CUERPO, hombroIzq: { x: 420, y: 140 }, hombroDer: { x: 220, y: 140 } })
+  const finCuerpo = 3 * V_CUERPO
+
+  for (const [prenda, topo] of [['negra', TOPO], ['rosada', topoRosa]]) {
+    for (const [cuerpo, medidas] of [['habitual', crearMedidas()], ['caderas anchas', caderasAnchas], ['hombros anchos', hombrosAnchos]]) {
+      const sinValor = conAbdomen(topo, medidas, undefined).salida
+      const recta = conAbdomen(topo, medidas, 0).salida
+      comprobar(`${prenda} · ${cuerpo} · recta = comportamiento anterior (idéntico)`, recta.every((v, i) => v === sinValor[i]))
+      for (const [forma, valor] of [['ligeramente curva', 0.5], ['curva', 1]]) {
+        const { salida: p, ok } = conAbdomen(topo, medidas, valor)
+        const nombre = `${prenda} · ${cuerpo} · ${forma}`
+        comprobar(`${nombre}: posiciones finitas`, ok)
+        comprobar(`${nombre}: escote, hombros, pecho/logo y axilas sin cambios`,
+          p.slice(0, 3 * (F_AXILA + 1) * (COLS + 1)).every((v, i) => v === recta[i]))
+        comprobar(`${nombre}: mangas sin cambios`, p.slice(finCuerpo).every((v, i) => v === recta[finCuerpo + i]))
+        const ganancia = Array.from({ length: F_BAJO - F_AXILA + 1 }, (_, i) => anchoFila(p, F_AXILA + i) / anchoFila(recta, F_AXILA + i))
+        const maxima = Math.max(...ganancia)
+        // El extra es valor · ensancheMax · kH; la fila más estrecha posible
+        // mide (1 − limiteCaderas · influenciaCaderas) · kH, de ahí el máximo relativo.
+        const maxRelativo = 1 + (valor * ca.ensancheMax) / (1 - C.cuerpo.limiteCaderas * C.cuerpo.influenciaCaderas)
+        comprobar(`${nombre}: ensancha bajo las axilas (máx. ≤ ×${maxRelativo.toFixed(3)})`,
+          maxima > 1 + 0.03 * valor && maxima <= maxRelativo + 1e-6, `máx ×${maxima.toFixed(3)}`)
+        comprobar(`${nombre}: redondeado, no falda (el bajo crece menos que el abdomen)`, ganancia.at(-1) < maxima - 1e-3,
+          `bajo ×${ganancia.at(-1).toFixed(3)}`)
+        let pliegues = 0
+        for (let f = 0; f <= F_BAJO; f += 1) {
+          for (let c = 0; c < COLS; c += 1) {
+            const a = punto(p, indiceCuerpo(f, c))
+            const b = punto(p, indiceCuerpo(f, c + 1))
+            if (Math.abs(b.x - a.x) < 1e-6 && Math.abs(b.y - a.y) < 1e-6) pliegues += 1
+            if (f < F_BAJO && punto(p, indiceCuerpo(f + 1, c)).y <= a.y) pliegues += 1
+          }
+        }
+        igual(`${nombre}: sin pliegues ni filas cruzadas`, pliegues, 0)
+        const centro = (P) => punto(P, indiceCuerpo(F_BAJO, CENTRO)).y
+        const costura = (P) => punto(P, indiceCuerpo(F_BAJO, 0)).y
+        comprobar(`${nombre}: el centro del bajo sube un poco; las costuras no`,
+          centro(p) < centro(recta) && centro(recta) - centro(p) < 0.04 * (centro(recta) - punto(recta, indiceCuerpo(F_HOMBRO, CENTRO)).y) &&
+            Math.abs(costura(p) - costura(recta)) < 1e-3,
+          `sube ${(centro(recta) - centro(p)).toFixed(2)} px`)
+      }
+    }
+  }
+  // Las correcciones anteriores siguen activas con la forma curva.
+  const mAnchos = conAbdomen(TOPO, hombrosAnchos, 1).marco
+  cerca('hombros anchos + curva: el largo sigue al torso (paso 1)', mAnchos.escalas.kV, (C.cuerpo.largoPrenda * mAnchos.largoTorso) / TOPO.textura.largoHombroDobladillo, 1e-12)
+  const mCad = conAbdomen(TOPO, caderasAnchas, 1).marco
+  comprobar('caderas anchas + curva: límite progresivo de caderas activo (paso 2)', mCad.escalas.kCadAmplio > mCad.escalas.kCad)
+
+  // Tope del ensanche total (caderas + abdomen ≤ (1 + ensancheTotalMax) · kH).
+  // Caderas extremas: kCadAmplio = 1,4 · kH → solo caderas, el bajo usa
+  // 1,2 · kH; con curva sumaría 1,26 · kH y el tope lo deja en 1,25 · kH.
+  const sinTope = { ...C, abdomen: { ...ca, ensancheTotalMax: undefined } }
+  const extremas = crearMedidas({}, { ...CUERPO, caderaIzq: { x: 460, y: 340 }, caderaDer: { x: 180, y: 340 } })
+  const mExt = conAbdomen(TOPO, extremas, 1).marco
+  cerca('caderas extremas: kCadAmplio en el 40 % (paso 2)', mExt.escalas.kCadAmplio / mExt.escalas.kH, 1.4, 1e-9)
+  const soloCaderas = conAbdomen(TOPO, extremas, 0).salida
+  const conTope = conAbdomen(TOPO, extremas, 1).salida
+  const libre = conAbdomen(TOPO, extremas, 1, sinTope).salida
+  const filasBajas = Array.from({ length: F_BAJO - F_AXILA + 1 }, (_, i) => F_AXILA + i)
+  cerca('caderas extremas + curva: bajo limitado a 1,25 / 1,20 del de solo caderas',
+    anchoFila(conTope, F_BAJO) / anchoFila(soloCaderas, F_BAJO), (1 + ca.ensancheTotalMax) / 1.2, 1e-6)
+  comprobar('sin el tope el bajo sería más ancho', anchoFila(libre, F_BAJO) > anchoFila(conTope, F_BAJO) + 1)
+  comprobar('con tope: ninguna fila más ancha que sin tope', filasBajas.every((f) => anchoFila(conTope, f) <= anchoFila(libre, f) + 1e-6))
+  comprobar('con tope: ninguna fila más estrecha que solo caderas', filasBajas.every((f) => anchoFila(conTope, f) >= anchoFila(soloCaderas, f) - 1e-6))
+  // Caderas anchas moderadas + curva: lejos del tope, el abdomen se suma entero.
+  const moderadas = conAbdomen(TOPO, caderasAnchas, 1).salida
+  comprobar('caderas anchas + curva (sin llegar al tope): igual que sin tope',
+    moderadas.every((v, i) => v === conAbdomen(TOPO, caderasAnchas, 1, sinTope).salida[i]))
+
+  // Deformador: establecerAbdomen, transición y reinicio.
+  const d = crearDeformadorCamiseta(ANCLAJES)
+  igual('deformador: abdomen inicial 0', d.abdomen, 0)
+  d.establecerAbdomen(1)
+  d.actualizar(d.marco(crearMedidas()), null)
+  igual('primera aparición: valor elegido sin transición', d.abdomen, 1)
+  d.establecerAbdomen(0)
+  d.actualizar(d.marco(crearMedidas()), null)
+  cerca('cambio en vivo: un paso por cuadro', d.abdomen, 1 - ca.pasoTransicion, 1e-12)
+  d.reiniciar()
+  igual('reiniciar (prenda oculta) → valor elegido', d.abdomen, 0)
+  d.establecerAbdomen(7)
+  d.reiniciar()
+  igual('valor fuera de rango → limitado a 1', d.abdomen, 1)
 }
 
 {

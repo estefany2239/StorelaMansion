@@ -325,12 +325,23 @@ export function calcularMarcoCuerpo(medidas, topologia, config = CONFIG_CAMISETA
   const { cuerpo: cc } = config;
   const tex = topologia.textura;
   const kH = (anchoHombros * (1 + 2 * cc.ensancheHombro)) / tex.anchoHombros;
-  const kCad = limitar(
-    (anchoCaderas * cc.anchoCadera) / tex.anchoDobladillo,
-    kH * (1 - cc.limiteCaderas),
-    kH * (1 + cc.limiteCaderas),
+  const kCadLibre = (anchoCaderas * cc.anchoCadera) / tex.anchoDobladillo;
+  // kCad: escala de caderas con el límite base (±limiteCaderas); la usa
+  // todo el cuerpo, igual que antes.
+  const kCad = limitar(kCadLibre, kH * (1 - cc.limiteCaderas), kH * (1 + cc.limiteCaderas));
+  // Etapa 2, paso 2 (caderas anchas): misma escala con el límite superior
+  // ampliado de forma progresiva. Solo la diferencia kCadAmplio − kCad se
+  // aplica, y solo bajo las axilas (pesoAmpliacionCaderas).
+  const kCadAmplio = limitar(kCadLibre, kH * (1 - cc.limiteCaderas), kH * (1 + limiteSuperiorCaderas(kCadLibre / kH, cc)));
+  // El largo sigue al torso. Límites asimétricos: anisotropiaMax impide
+  // estirar la imagen en vertical; anisotropiaMin (más amplio) solo frena la
+  // compresión en casos extremos, para que el ancho de hombros no alargue la
+  // prenda. Sin anisotropiaMin se usa anisotropiaMax (comportamiento anterior).
+  const kV = limitar(
+    (cc.largoPrenda * largoTorso) / tex.largoHombroDobladillo,
+    kH / (cc.anisotropiaMin ?? cc.anisotropiaMax),
+    kH * cc.anisotropiaMax,
   );
-  const kV = limitar((cc.largoPrenda * largoTorso) / tex.largoHombroDobladillo, kH / cc.anisotropiaMax, kH * cc.anisotropiaMax);
 
   return {
     ancho,
@@ -346,8 +357,59 @@ export function calcularMarcoCuerpo(medidas, topologia, config = CONFIG_CAMISETA
     anchoHombros,
     anchoCaderas,
     largoTorso,
-    escalas: { kH, kCad, kV },
+    escalas: { kH, kCad, kCadAmplio, kV },
   };
+}
+
+/**
+ * Límite superior de la escala de caderas (fracción sobre kH) según la
+ * relación r = escala de caderas sin límite / escala de hombros.
+ * Hasta umbralCaderasAmplias: limiteCaderas (15 %). Desde ahí crece en línea
+ * recta hasta limiteCaderasAmplias (40 %), que alcanza en
+ * relacionCaderasPlena. Sin esos valores en la configuración: limiteCaderas.
+ */
+export function limiteSuperiorCaderas(r, cc) {
+  const base = cc.limiteCaderas;
+  const amplio = cc.limiteCaderasAmplias;
+  const umbral = cc.umbralCaderasAmplias;
+  const plena = cc.relacionCaderasPlena;
+  if (!esNumero(r) || !esNumero(amplio) || !esNumero(umbral) || !esNumero(plena) || !(amplio > base) || !(plena > umbral)) {
+    return base;
+  }
+  return mezclar(base, amplio, limitar((r - umbral) / (plena - umbral), 0, 1));
+}
+
+// Peso (0 → 1) de la amplitud extra de caderas anchas en la fila t
+// (0 = hombros, 1 = dobladillo): nulo hasta las axilas y un tramo más
+// (inicioAmpliacionCaderas del recorrido axilas → dobladillo), luego crece
+// suave hasta 1 en el dobladillo. Así el escote, los hombros, las mangas
+// (su raíz está en la costura hombro–axila) y el pecho no cambian.
+const pesoAmpliacionCaderas = (t, tex, config) => {
+  const tAxila = (tex.vAxila - tex.vHombro) / (tex.vDobladillo - tex.vHombro);
+  const tInicio = mezclar(tAxila, 1, limitar(config.cuerpo.inicioAmpliacionCaderas ?? 0, 0, 1));
+  if (!(tInicio < 1)) return 0;
+  return suave(limitar((t - tInicio) / (1 - tInicio), 0, 1));
+};
+
+// Posición s (0 → 1) de la fila t en el tramo axilas → dobladillo
+// (0 en las axilas y por encima; 1 en el dobladillo y por debajo).
+const tramoAxilaBajo = (t, tex) => {
+  const tAxila = (tex.vAxila - tex.vHombro) / (tex.vDobladillo - tex.vHombro);
+  return tAxila < 1 ? limitar((t - tAxila) / (1 - tAxila), 0, 1) : 0;
+};
+
+/**
+ * Perfil vertical (0 → 1) del ensanche por forma del abdomen (etapa 2,
+ * paso 3) en la posición s del tramo axilas → dobladillo: nulo hasta
+ * `inicio`, sube suave hasta 1 en `pico` y baja suave hasta `restoBajo` en
+ * el dobladillo. La silueta queda redondeada (más ancha en el abdomen que
+ * en el bajo): no se abre como una falda.
+ */
+export function perfilAbdomen(s, ca) {
+  if (!ca || !(ca.pico > ca.inicio) || !(ca.pico < 1)) return 0;
+  if (s <= ca.inicio) return 0;
+  if (s <= ca.pico) return suave((s - ca.inicio) / (ca.pico - ca.inicio));
+  return mezclar(1, limitar(ca.restoBajo ?? 1, 0, 1), suave(limitar((s - ca.pico) / (1 - ca.pico), 0, 1)));
 }
 
 /**
@@ -370,7 +432,26 @@ export function mapearPunto(u, v, marco, escalas, topologia, config, salida) {
   dx /= largo;
   dy /= largo;
 
-  const k = mezclar(escalas.kH, escalas.kCad, tc * influenciaCaderas);
+  let k = mezclar(escalas.kH, escalas.kCad, tc * influenciaCaderas);
+  // Caderas anchas: amplitud extra solo en la parte baja (nunca negativa).
+  if (esNumero(escalas.kCadAmplio) && escalas.kCadAmplio > escalas.kCad) {
+    k += (escalas.kCadAmplio - escalas.kCad) * tc * influenciaCaderas * pesoAmpliacionCaderas(tc, tex, config);
+  }
+  // Forma del abdomen (escalas.abdomen, 0 = recta … 1 = curva): ensancha
+  // solo bajo las axilas y sube un poco el centro del bajo. Con 0 no se
+  // calcula nada (comportamiento anterior exacto).
+  const ca = config.abdomen;
+  const abdomen = esNumero(escalas.abdomen) && ca ? limitar(escalas.abdomen, 0, 1) : 0;
+  const s = abdomen > 0 ? tramoAxilaBajo(tc, tex) : 0;
+  if (s > 0) {
+    const extra = abdomen * ca.ensancheMax * escalas.kH * perfilAbdomen(s, ca);
+    if (extra > 0) {
+      // Tope del ensanche total (caderas + abdomen) respecto a los hombros.
+      // Nunca reduce lo que ya daban las caderas.
+      const tope = esNumero(ca.ensancheTotalMax) ? escalas.kH * (1 + ca.ensancheTotalMax) : Infinity;
+      k = Math.max(k, Math.min(k + extra, tope));
+    }
+  }
   // desplazamientoVertical: calibración de la altura de toda la prenda (cuello)
   // como fracción del largo del torso; positivo = hacia abajo.
   const avance = t * escalas.kV * tex.largoHombroDobladillo + (config.cuerpo.desplazamientoVertical ?? 0) * marco.largoTorso;
@@ -382,7 +463,14 @@ export function mapearPunto(u, v, marco, escalas, topologia, config, salida) {
   // Elevación de la esquina del hombro (ver pesoElevacionHombro): hacia
   // arriba por el eje del torso, proporcional al ancho de hombros que usa la
   // malla (escala ya limitada entre cuadros, así no tiembla).
-  const elevacion = pesoElevacionHombro(u, v, tex, config) * alturaElevacionHombro(escalas, tex, config);
+  let elevacion = pesoElevacionHombro(u, v, tex, config) * alturaElevacionHombro(escalas, tex, config);
+  // Abdomen: la tela delantera sube un poco en el centro del bajo (se
+  // desvanece hacia las costuras y por encima de inicioElevacion).
+  if (s > 0 && ca.elevacionBajo > 0) {
+    const vertical = suave(limitar((s - (ca.inicioElevacion ?? 0)) / (1 - (ca.inicioElevacion ?? 0)), 0, 1));
+    const lateral = Math.abs(e.xi) < 1 ? (1 - e.xi * e.xi) ** 2 : 0;
+    elevacion += abdomen * ca.elevacionBajo * escalas.kV * tex.largoHombroDobladillo * vertical * lateral;
+  }
 
   salida.x = marco.centroHombros.x + marco.abajo.x * (avance - elevacion) + dx * desplazamiento;
   salida.y = marco.centroHombros.y + marco.abajo.y * (avance - elevacion) + dy * desplazamiento;
@@ -455,9 +543,14 @@ export function calcularPosiciones(topologia, marco, escalas, brazos, config, sa
   const p = { x: 0, y: 0, z: 0 };
   const { uvs, largoManga, regiones } = topologia;
   const total = topologia.numVertices;
+  // Las mangas (vértices y puntos de referencia del giro) usan las escalas
+  // SIN la amplitud de caderas anchas ni la forma del abdomen: así esos
+  // ajustes no las mueven.
+  const escalasMangas =
+    esNumero(escalas.kCadAmplio) || esNumero(escalas.abdomen) ? { kH: escalas.kH, kCad: escalas.kCad, kV: escalas.kV } : escalas;
 
   for (let n = 0; n < total; n += 1) {
-    mapearPunto(uvs[2 * n], uvs[2 * n + 1], marco, escalas, topologia, config, p);
+    mapearPunto(uvs[2 * n], uvs[2 * n + 1], marco, n < regiones.cuerpo.cantidad ? escalas : escalasMangas, topologia, config, p);
     salida[3 * n] = p.x;
     salida[3 * n + 1] = p.y;
     salida[3 * n + 2] = 0;
@@ -473,10 +566,10 @@ export function calcularPosiciones(topologia, marco, escalas, brazos, config, sa
   // brazo, desplazada; apuntando a un punto del brazo, el brazo queda
   // dentro de la manga en cualquier pose.
   const girarManga = (region, afuera, brazo, hombro) => {
-    const pivote = mapearPunto(region.pivoteUV.x, region.pivoteUV.y, marco, escalas, topologia, config, { x: 0, y: 0 });
+    const pivote = mapearPunto(region.pivoteUV.x, region.pivoteUV.y, marco, escalasMangas, topologia, config, { x: 0, y: 0 });
     // Punta = punto medio del puño YA colocado (las dos esquinas reales).
-    const ps = mapearPunto(region.puntaSuperiorUV.x, region.puntaSuperiorUV.y, marco, escalas, topologia, config, { x: 0, y: 0 });
-    const pi = mapearPunto(region.puntaInferiorUV.x, region.puntaInferiorUV.y, marco, escalas, topologia, config, { x: 0, y: 0 });
+    const ps = mapearPunto(region.puntaSuperiorUV.x, region.puntaSuperiorUV.y, marco, escalasMangas, topologia, config, { x: 0, y: 0 });
+    const pi = mapearPunto(region.puntaInferiorUV.x, region.puntaInferiorUV.y, marco, escalasMangas, topologia, config, { x: 0, y: 0 });
     const punta = medio(ps, pi);
     const anguloTextura = anguloEnMarco({ x: punta.x - pivote.x, y: punta.y - pivote.y }, marco.abajo, afuera);
     const anguloBrazo = brazo && esNumero(brazo.angulo) ? brazo.angulo : config.brazos.anguloReposo;
@@ -647,6 +740,9 @@ export function calcularSombreado(topologia, posiciones, profundidad, marco, con
  * actualizar(marco, brazos) → true si hay posiciones válidas para dibujar.
  * reiniciar() → al ocultarse la prenda (la siguiente aparición no se limita
  * respecto a una escala antigua).
+ * establecerAbdomen(valor) → forma del abdomen elegida por la persona
+ * (0 = recta … 1 = curva). Solo se guarda en memoria; el cambio se aplica
+ * de forma gradual (abdomen.pasoTransicion por cuadro).
  */
 export function crearDeformadorCamiseta(anclajes, config = CONFIG_CAMISETA) {
   const topologia = construirTopologia(anclajes, config);
@@ -661,6 +757,10 @@ export function crearDeformadorCamiseta(anclajes, config = CONFIG_CAMISETA) {
   const sombras = new Float32Array(topologia.numVertices * 2);
   for (let n = 0; n < topologia.numVertices; n += 1) sombras[2 * n] = 1;
   let escalasPrevias = null;
+  // Forma del abdomen: objetivo elegido y valor aplicado (transición suave).
+  let abdomenObjetivo = 0;
+  let abdomenActual = 0;
+  const pasoAbdomen = config.abdomen?.pasoTransicion > 0 ? config.abdomen.pasoTransicion : 1;
 
   const limitarCambio = (actual, previo) => {
     if (previo === null) return actual;
@@ -683,16 +783,27 @@ export function crearDeformadorCamiseta(anclajes, config = CONFIG_CAMISETA) {
       const escalas = {
         kH: limitarCambio(e.kH, escalasPrevias?.kH ?? null),
         kCad: limitarCambio(e.kCad, escalasPrevias?.kCad ?? null),
+        kCadAmplio: limitarCambio(e.kCadAmplio, escalasPrevias?.kCadAmplio ?? null),
         kV: limitarCambio(e.kV, escalasPrevias?.kV ?? null),
+        // Primera aparición: directamente el valor elegido; luego, gradual.
+        abdomen: escalasPrevias === null ? abdomenObjetivo : limitar(abdomenObjetivo, abdomenActual - pasoAbdomen, abdomenActual + pasoAbdomen),
       };
       const valido = calcularPosiciones(topologia, marco, escalas, brazos, config, posiciones, profundidad);
       if (!valido) return false;
       escalasPrevias = escalas;
+      abdomenActual = escalas.abdomen;
       calcularSombreado(topologia, posiciones, profundidad, marco, config, normales, sombras);
       return true;
     },
     reiniciar() {
       escalasPrevias = null;
+      abdomenActual = abdomenObjetivo;
+    },
+    establecerAbdomen(valor) {
+      abdomenObjetivo = esNumero(valor) ? limitar(valor, 0, 1) : 0;
+    },
+    get abdomen() {
+      return abdomenActual;
     },
   };
 }

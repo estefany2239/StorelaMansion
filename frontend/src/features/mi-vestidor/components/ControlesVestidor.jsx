@@ -1,4 +1,5 @@
 import { CameraOff, RotateCcw, UserCheck, UserX, ZoomOut } from "lucide-react";
+import { FORMAS_ABDOMEN } from "../utils/configCamiseta.js";
 import { ESTADO_TORSO } from "../utils/medidasTorso.js";
 
 // Mensaje del indicador según la detección y la orientación del torso.
@@ -51,6 +52,8 @@ export default function ControlesVestidor({
   estadoCamiseta,
   opcionesDesarrollo,
   onCambiarOpcionDesarrollo,
+  formaAbdomen,
+  onCambiarFormaAbdomen,
   onDetener,
 }) {
   const { Icono, texto } = mensajeIndicador(detectando, personaDetectada, estadoTorso);
@@ -67,6 +70,26 @@ export default function ControlesVestidor({
         <p className={`mv-nota-camiseta${estadoCamiseta.estado === "error" ? " is-error" : ""}`} role="status">
           {avisoCamiseta}
         </p>
+      )}
+      {detectando && onCambiarFormaAbdomen && estadoCamiseta?.estado !== "sin-prenda" && (
+        <fieldset className="mv-forma-abdomen">
+          <legend>Forma del abdomen (opcional)</legend>
+          <div className="mv-forma-abdomen__opciones">
+            {FORMAS_ABDOMEN.map((forma) => (
+              <label key={forma.id}>
+                <input
+                  type="radio"
+                  name="mv-forma-abdomen"
+                  value={forma.id}
+                  checked={formaAbdomen === forma.id}
+                  onChange={() => onCambiarFormaAbdomen(forma.id)}
+                />{" "}
+                {forma.etiqueta}
+              </label>
+            ))}
+          </div>
+          <p className="mv-forma-abdomen__nota">Solo ajusta la vista de la prenda. No se guarda ni se envía.</p>
+        </fieldset>
       )}
       {import.meta.env.DEV && detectando && (
         <p className="mv-diagnostico">

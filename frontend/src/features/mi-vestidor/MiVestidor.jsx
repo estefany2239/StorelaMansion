@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import AvisoCamara from "./components/AvisoCamara";
 import VistaCamara from "./components/VistaCamara";
@@ -9,8 +9,15 @@ import { useCamara } from "./hooks/useCamara";
 import { useDeteccionCorporal } from "./hooks/useDeteccionCorporal";
 import { useMedidasTorso } from "./hooks/useMedidasTorso";
 import { useCamiseta } from "./hooks/useCamiseta";
-import { obtenerPrendaVirtual } from "./utils/configCamiseta.js";
+import { FORMA_ABDOMEN_INICIAL, obtenerPrendaVirtual, valorFormaAbdomen } from "./utils/configCamiseta.js";
 import "./MiVestidor.css";
+
+// Grabación de puntos para pruebas (SOLO DESARROLLO). En la compilación de
+// producción import.meta.env.DEV es false: la rama desaparece y el código
+// del panel no se incluye. En desarrollo solo aparece con ?mv-registro en la URL.
+const PanelGrabacion = import.meta.env.DEV ? lazy(() => import("./desarrollo/PanelGrabacion.jsx")) : null;
+const registroSolicitado = () =>
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mv-registro");
 
 // Elementos que pueden recibir el foco con Tab dentro del panel.
 const SELECTOR_ENFOCABLES =
@@ -49,6 +56,7 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
   const botonCerrarRef = useRef(null);
   const [aceptado, setAceptado] = useState(false);
   const [pausadaPorPestana, setPausadaPorPestana] = useState(false);
+  const [verPanelGrabacion] = useState(() => Boolean(PanelGrabacion) && registroSolicitado());
 
   const camara = useCamara();
   const { detener: detenerCamara, iniciar: iniciarCamara } = camara;
@@ -84,6 +92,10 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
     (clave, valor) => setOpcionesDesarrollo((previas) => ({ ...previas, [clave]: valor })),
     [],
   );
+  // Forma del abdomen (etapa 2, paso 3): elección voluntaria y reversible.
+  // Solo vive en este estado de React mientras MI VESTIDOR está abierto: no
+  // se guarda (ni en el navegador ni en el servidor) y no se envía.
+  const [formaAbdomen, setFormaAbdomen] = useState(FORMA_ABDOMEN_INICIAL);
   const prendaVirtual = obtenerPrendaVirtual(product, colorSeleccionado || product?.color);
   const camiseta = useCamiseta(capaCamisetaRef, {
     prenda: prendaVirtual,
@@ -92,6 +104,7 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
     suscribirTorso: torso.suscribir,
     sinTextura: desarrollo.sinTextura,
     alambre: desarrollo.alambre,
+    abdomen: valorFormaAbdomen(formaAbdomen),
   });
 
   // Todas las activaciones nacen de un clic de la persona.
@@ -301,8 +314,15 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
               estadoCamiseta={camiseta}
               opcionesDesarrollo={desarrollo}
               onCambiarOpcionDesarrollo={cambiarOpcionDesarrollo}
+              formaAbdomen={formaAbdomen}
+              onCambiarFormaAbdomen={setFormaAbdomen}
               onDetener={detenerManual}
             />
+          )}
+          {PanelGrabacion && aceptado && verPanelGrabacion && (
+            <Suspense fallback={null}>
+              <PanelGrabacion suscribir={deteccion.suscribir} delegado={deteccion.delegado} />
+            </Suspense>
           )}
           <p className="mv-aviso">
             MI VESTIDOR es una simulación visual: no garantiza la talla ni el ajuste real de la prenda. El video se

@@ -255,6 +255,17 @@
 }
 .mv-desarrollo legend { padding: 0 4px; }
 .mv-desarrollo label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.mv-forma-abdomen {
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.mv-forma-abdomen legend { padding: 0 4px; font-weight: 600; }
+.mv-forma-abdomen__opciones { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.mv-forma-abdomen label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.mv-forma-abdomen__nota { margin: 4px 0 0; font-size: 12px; opacity: .7; }
 .mv-nota-camiseta { margin: 0; font-size: 13px; line-height: 1.4; opacity: .85; }
 .mv-nota-camiseta.is-error { color: #b3261e; opacity: 1; }
 

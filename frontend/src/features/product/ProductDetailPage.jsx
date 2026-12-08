@@ -7,7 +7,7 @@ import BotonFavorito from '../../shared/components/favoritos/BotonFavorito';
 import { urlImagen } from '../../shared/utils/imagenes';
 import "./ProductDetailPage.css";
 import Tooltip from "../../shared/components/tooltip/Tooltip";
-import { esCompatibleVestidor } from '../mi-vestidor/utils/compatibilidad';
+import { disponibilidadVestidor } from '../mi-vestidor/utils/compatibilidad';
 import ErrorBoundaryMiVestidor from '../mi-vestidor/ErrorBoundaryMiVestidor';
 
 // MI VESTIDOR se carga de forma diferida: su código solo se descarga al
@@ -122,6 +122,23 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
   if (!product) return null;
 
   const catKey = String(product.categoryId || "").toLowerCase();
+
+  // MI VESTIDOR: disponibilidad del producto en el COLOR elegido (el mismo
+  // que recibe el probador). Se recalcula en cada render, así un cambio de
+  // color actualiza el botón al instante. La cámara solo se puede abrir si
+  // la prenda está disponible.
+  const colorVestidor = colorSeleccionado || product?.color;
+  const vestidor = disponibilidadVestidor(product, colorVestidor);
+  const otrosColoresVestidor = vestidor.compatible && !vestidor.disponible
+    ? coloresActuales
+      .filter(({ clave, nombre }) =>
+        clave !== normalizarColorNombre(colorVestidor) && disponibilidadVestidor(product, nombre).disponible)
+      .map(({ nombre }) => nombre)
+    : [];
+  const abrirVestidor = () => {
+    if (vestidor.disponible) setVestidorAbierto(true);
+  };
+
   const isGorras =
     catKey === "gorras" ||
     String(product.name || "").toLowerCase().includes("gorra");
@@ -292,16 +309,26 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
             </Tooltip>
             </div>
 
-            {esCompatibleVestidor(product) && (
+            {vestidor.disponible && (
               <button
                 ref={botonVestidorRef}
                 type="button"
                 className="pdp-vestidor-btn"
                 aria-haspopup="dialog"
-                onClick={() => setVestidorAbierto(true)}
+                onClick={abrirVestidor}
               >
                 <Camera size={18} aria-hidden="true" /> Probar en MI VESTIDOR
               </button>
+            )}
+            {vestidor.compatible && !vestidor.disponible && (
+              <p className="pdp-vestidor-aviso" role="status">
+                <Camera size={16} aria-hidden="true" />
+                <span>
+                  {otrosColoresVestidor.length > 0
+                    ? `Este color aún no está disponible en MI VESTIDOR. Puedes probarla en ${new Intl.ListFormat('es', { type: 'disjunction' }).format(otrosColoresVestidor)}.`
+                    : 'Esta prenda aún no está disponible para probar en MI VESTIDOR.'}
+                </span>
+              </p>
             )}
 
             <div className="pdp-benefits">
@@ -312,7 +339,7 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
         </div>
       </div>
       {visorAbierto && <div className="pdp-lightbox" role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={() => setVisorAbierto(false)}><Tooltip texto="Cerrar" lado="bottom"><button type="button" className="pdp-lightbox-close" aria-label="Cerrar" onClick={() => setVisorAbierto(false)}><X size={24} /></button></Tooltip><img src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} onClick={(e) => e.stopPropagation()} /></div>}
-      {vestidorAbierto && (
+      {vestidorAbierto && vestidor.disponible && (
         <ErrorBoundaryMiVestidor onCerrar={() => setVestidorAbierto(false)}>
           <Suspense
             fallback={
