@@ -109,7 +109,16 @@ comprobar('sin categoryId: no compatible', esCompatibleVestidor({ id_producto: I
 console.log('\n--- 2. Cada color encuentra SU representación ---')
 // ===========================================================================
 
-igual('exactamente 2 prendas virtuales registradas', PRENDAS_VIRTUALES.length, 2)
+// Desde el buzo Coach (tipo «buzo», producto 83) hay más prendas locales; las
+// del producto 49 siguen siendo exactamente las 2 camisetas Clemont.
+const prendas49 = PRENDAS_VIRTUALES.filter((p) => p.idProducto === ID_PRODUCTO)
+igual('exactamente 2 prendas virtuales del producto 49', prendas49.length, 2)
+igual('las 2 del producto 49 son las Clemont negra y rosada, de tipo camiseta',
+  prendas49.map((p) => `${p.id}:${p.tipo}`).join(), 'camiseta-negra-clemont:camiseta,camiseta-rosada-clemont:camiseta')
+igual('las Clemont siguen primeras en PRENDAS_VIRTUALES (prioridad intacta)',
+  PRENDAS_VIRTUALES.slice(0, 2).map((p) => p.id).join(), 'camiseta-negra-clemont,camiseta-rosada-clemont')
+comprobar('ninguna otra prenda local usa el producto 49 ni archivos Clemont',
+  PRENDAS_VIRTUALES.slice(2).every((p) => p.idProducto !== ID_PRODUCTO && ![p.imagen, p.imagenFrente, p.anclajes].some((r) => /clemont/i.test(r))))
 comprobar('configCamiseta reexporta las mismas prendas', configCamiseta.PRENDAS_VIRTUALES === PRENDAS_VIRTUALES && configCamiseta.obtenerPrendaVirtual === obtenerPrendaVirtual)
 
 for (const [clave, datos] of Object.entries(CLEMONT)) {

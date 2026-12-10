@@ -40,7 +40,16 @@ export default function CategoryProductsView({
   onCartClick,
 }) {
   // Productos que vienen de Neon a través de la API
-  const { catalogo: allProducts, cargando } = useCatalogo();
+  // errorCatalogo: el catálogo no se pudo pedir (servidor, CORS, red); no es
+  // lo mismo que una categoría sin productos.
+  const { catalogo: allProducts, cargando, error: errorCatalogo, refrescar } = useCatalogo();
+  const [reintentando, setReintentando] = useState(false);
+  const reintentarCatalogo = async () => {
+    setReintentando(true);
+    await refrescar();
+    setReintentando(false);
+  };
+  const sinConexion = !cargando && Boolean(errorCatalogo) && allProducts.length === 0;
 
   const genders =
     Array.isArray(category?.genders) && category.genders.length > 0
@@ -261,12 +270,23 @@ export default function CategoryProductsView({
               <main className="catalog__no-products">
                 <Corona className="catalog__no-products-corona" />
                 <p>
-                  {cargando
+                  {cargando || reintentando
                     ? 'Cargando productos...'
+                    : sinConexion
+                      ? 'No pudimos conectar con la tienda. Revisa tu conexión e inténtalo de nuevo.'
                     : filtrosActivos
                       ? `No se encontraron productos para ${selectedGender} con los filtros seleccionados.`
                       : 'Pronto tendremos productos en esta categoría.'}
                 </p>
+                {sinConexion && !reintentando && (
+                  <button
+                    type="button"
+                    className="catalog__no-products-volver"
+                    onClick={reintentarCatalogo}
+                  >
+                    Reintentar
+                  </button>
+                )}
                 {!cargando && !filtrosActivos && (
                   <button
                     type="button"

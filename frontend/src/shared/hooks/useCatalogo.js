@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { obtenerProductos } from '../services/api'
+import { obtenerProductos, urlAnclajesPrendaVirtual } from '../services/api'
 import { urlImagen } from '../utils/imagenes'
 import { normalizarImagenesProducto, stockProducto, tallaVisible } from '../utils/catalogo'
 
@@ -13,6 +13,39 @@ const ID_CATEGORIA = {
 
 const sinTildes = (texto) =>
   texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// categoryId del cat\u00e1logo para un nombre de categor\u00eda de la base de datos
+// (\u00abCamisetas\u00bb \u2192 \u00abcamisetas\u00bb). Lo usa tambi\u00e9n el panel (MI VESTIDOR) para
+// saber si un producto es compatible antes de guardarlo.
+export const categoriaCatalogo = (nombre) => {
+  const categoria = sinTildes(String(nombre || '').trim())
+  return ID_CATEGORIA[categoria] || categoria
+}
+
+const esEnteroPositivo = (valor) => Number.isInteger(valor) && valor > 0
+
+// MI VESTIDOR (etapa 3): resumen de la prenda virtual de la variante que
+// entrega GET /api/productos (o null). Productos antiguos, backends sin la
+// columna y bases de datos sin la tabla llegan sin el campo: null.
+// La textura se usa TAL CUAL (sin urlImagen: f_auto podr\u00eda quitar la
+// transparencia) y los anclajes se piden aparte, al abrir la c\u00e1mara.
+export const adaptarPrendaVirtual = (datos, color) => {
+  if (!datos || typeof datos !== 'object') return null
+  const id = Number(datos.id)
+  const version = Number(datos.version)
+  if (!esEnteroPositivo(id) || !esEnteroPositivo(version)) return null
+  if (typeof datos.tipo !== 'string' || !datos.tipo) return null
+  if (typeof datos.textura !== 'string' || !datos.textura.startsWith('https://')) return null
+  if (typeof color !== 'string' || !color.trim()) return null
+  return {
+    idPrendaVirtual: id,
+    version,
+    tipo: datos.tipo,
+    color: color.trim(),
+    imagen: datos.textura,
+    anclajes: urlAnclajesPrendaVirtual(id, version),
+  }
+}
 
 const formatearPrecio = (valor) => '$' + Number(valor).toLocaleString('es-CO')
 
@@ -65,6 +98,7 @@ const adaptarVariante = (p) => {
     imagen,
     imagenes,
     imagenes_por_color,
+    prenda_virtual: adaptarPrendaVirtual(p.prenda_virtual, p.color),
   }
 }
 
@@ -97,6 +131,11 @@ const agruparProductos = (filas) => {
 
   orden.forEach((grupo) => {
     grupo.stock = stockProducto(grupo)
+    // MI VESTIDOR: una prenda virtual por color (las tallas la repiten).
+    grupo.prendas_virtuales = [...new Map(grupo.variantes
+      .map((variante) => variante.prenda_virtual)
+      .filter(Boolean)
+      .map((prenda) => [prenda.idPrendaVirtual, prenda])).values()]
   })
 
   return orden
@@ -153,21 +192,36 @@ export const refrescarCatalogo = async () => {
   }
 }
 
+// `error` distingue «no se pudo cargar el catálogo» (servidor caído, CORS,
+// sin red, 5xx) de «la categoría no tiene productos». Con error el catálogo
+// queda vacío igual que antes, pero la vista puede decirlo. Un refresco que
+// sí llega (suscriptores) lo limpia.
 export function useCatalogo() {
   const [catalogo, setCatalogo] = useState([])
   const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
     let activo = true
 
     const suscriptor = (productos) => {
-      if (activo) setCatalogo(productos)
+      if (!activo) return
+      setCatalogo(productos)
+      setError(null)
     }
     suscriptores.add(suscriptor)
 
     cargarCatalogo()
-      .then((datos) => activo && setCatalogo(datos))
-      .catch(() => activo && setCatalogo([]))
+      .then((datos) => {
+        if (!activo) return
+        setCatalogo(datos)
+        setError(null)
+      })
+      .catch((causa) => {
+        if (!activo) return
+        setCatalogo([])
+        setError(causa instanceof Error ? causa : new Error('No se pudieron cargar los productos'))
+      })
       .finally(() => activo && setCargando(false))
 
     return () => {
@@ -176,5 +230,5 @@ export function useCatalogo() {
     }
   }, [])
 
-  return { catalogo, cargando, refrescar: refrescarCatalogo }
+  return { catalogo, cargando, error, refrescar: refrescarCatalogo }
 }

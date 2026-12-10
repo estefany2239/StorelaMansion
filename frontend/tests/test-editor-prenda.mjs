@@ -35,7 +35,11 @@ const lanza = async (nombre, fn, patron) => {
 console.error = () => {} // la capa informa sus errores esperados por consola
 
 const leerJSON = (prenda) => JSON.parse(readFileSync(new URL(`../public${prenda.anclajes}`, import.meta.url), 'utf8'))
-const [NEGRA, ROSADA] = PRENDAS_VIRTUALES
+// El editor es de camisetas: sus pruebas usan las prendas de tipo camiseta
+// (las 2 Clemont). El buzo Coach tiene su propio tipo y no pasa por aquí.
+const CAMISETAS = PRENDAS_VIRTUALES.filter((p) => p.tipo === 'camiseta')
+if (CAMISETAS.map((p) => p.id).join() !== 'camiseta-negra-clemont,camiseta-rosada-clemont') throw new Error('Las prendas de tipo camiseta deben ser las 2 Clemont.')
+const [NEGRA, ROSADA] = CAMISETAS
 const JSON_NEGRA = leerJSON(NEGRA)
 const IDS = TIPO_CAMISETA.puntos.map((p) => p.id)
 const desdeJSON = (json, origen = 'guardado') => crearEstadoEditor({
@@ -48,7 +52,7 @@ const nuevo = (cambios = {}) => crearEstadoEditor({ tipo: TIPO_CAMISETA, imagen:
 
 // ------------------------------------------------- reabrir y guardar sin cambios
 console.log('\n— Reabrir configuraciones existentes')
-for (const prenda of PRENDAS_VIRTUALES) {
+for (const prenda of CAMISETAS) {
   const original = leerJSON(prenda)
   const e = desdeJSON(original)
   const v = validarEditor(e)

@@ -33,7 +33,8 @@ const igual = (nombre, actual, esperado) => {
 
 // Compatibilidad (F1).
 igual('camisetas es compatible', esCompatibleVestidor({ categoryId: 'camisetas' }), true)
-igual('busos no es compatible', esCompatibleVestidor({ categoryId: 'busos' }), false)
+igual('busos es compatible (tipo buzo)', esCompatibleVestidor({ categoryId: 'busos' }), true)
+igual('tenis no es compatible', esCompatibleVestidor({ categoryId: 'tenis' }), false)
 igual('null no es compatible', esCompatibleVestidor(null), false)
 
 // Soporte de cámara.

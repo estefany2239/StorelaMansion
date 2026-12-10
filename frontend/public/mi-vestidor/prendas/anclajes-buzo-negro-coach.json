@@ -1,0 +1,399 @@
+{
+  "version": 1,
+  "tipo": "buzo",
+  "producto": "Buzo Estampado Coach",
+  "idProducto": 83,
+  "color": "Negro",
+  "recurso": "buzo-negro-coach.webp",
+  "imagen": {
+    "ancho": 1086,
+    "alto": 1448
+  },
+  "coordenadas": "UV 0..1 sobre la imagen; origen arriba-izquierda",
+  "lados": "imagen",
+  "cuerpo": {
+    "limiteSuperior": 0.0401,
+    "cuelloCentro": {
+      "x": 0.5,
+      "y": 0.1298
+    },
+    "hombroIzquierdo": {
+      "x": 0.0912,
+      "y": 0.1512
+    },
+    "hombroDerecho": {
+      "x": 0.9042,
+      "y": 0.1436
+    },
+    "axilaIzquierda": {
+      "x": 0.1565,
+      "y": 0.3108
+    },
+    "axilaDerecha": {
+      "x": 0.8453,
+      "y": 0.3108
+    },
+    "dobladilloIzquierdo": {
+      "x": 0.1911,
+      "y": 0.9334
+    },
+    "dobladilloDerecho": {
+      "x": 0.8126,
+      "y": 0.9334
+    },
+    "limiteInferior": 0.9334
+  },
+  "mangas": {
+    "izquierda": {
+      "raizSuperior": {
+        "x": 0.0912,
+        "y": 0.1512
+      },
+      "raizInferior": {
+        "x": 0.1565,
+        "y": 0.3108
+      },
+      "puntaSuperior": {
+        "x": 0.0216,
+        "y": 0.97
+      },
+      "puntaInferior": {
+        "x": 0.1165,
+        "y": 0.97
+      },
+      "contornoExterior": [
+        {
+          "x": 0.0912,
+          "y": 0.1512
+        },
+        {
+          "x": 0.0612,
+          "y": 0.2251
+        },
+        {
+          "x": 0.0465,
+          "y": 0.299
+        },
+        {
+          "x": 0.0345,
+          "y": 0.3729
+        },
+        {
+          "x": 0.0253,
+          "y": 0.4468
+        },
+        {
+          "x": 0.018,
+          "y": 0.5207
+        },
+        {
+          "x": 0.0115,
+          "y": 0.5946
+        },
+        {
+          "x": 0.0069,
+          "y": 0.6685
+        },
+        {
+          "x": 0.0032,
+          "y": 0.7424
+        },
+        {
+          "x": 0.0023,
+          "y": 0.8163
+        },
+        {
+          "x": 0.0051,
+          "y": 0.8902
+        },
+        {
+          "x": 0.0207,
+          "y": 0.9641
+        },
+        {
+          "x": 0.0216,
+          "y": 0.97
+        }
+      ],
+      "contornoInterior": [
+        {
+          "x": 0.1565,
+          "y": 0.3108
+        },
+        {
+          "x": 0.1717,
+          "y": 0.5711
+        },
+        {
+          "x": 0.1644,
+          "y": 0.6271
+        },
+        {
+          "x": 0.1579,
+          "y": 0.6837
+        },
+        {
+          "x": 0.1506,
+          "y": 0.7396
+        },
+        {
+          "x": 0.1441,
+          "y": 0.7956
+        },
+        {
+          "x": 0.1367,
+          "y": 0.8515
+        },
+        {
+          "x": 0.1266,
+          "y": 0.9081
+        },
+        {
+          "x": 0.1202,
+          "y": 0.9641
+        },
+        {
+          "x": 0.1165,
+          "y": 0.97
+        }
+      ]
+    },
+    "derecha": {
+      "raizSuperior": {
+        "x": 0.9042,
+        "y": 0.1436
+      },
+      "raizInferior": {
+        "x": 0.8453,
+        "y": 0.3108
+      },
+      "puntaSuperior": {
+        "x": 0.9793,
+        "y": 0.97
+      },
+      "puntaInferior": {
+        "x": 0.8835,
+        "y": 0.97
+      },
+      "contornoExterior": [
+        {
+          "x": 0.9042,
+          "y": 0.1436
+        },
+        {
+          "x": 0.9351,
+          "y": 0.2182
+        },
+        {
+          "x": 0.9517,
+          "y": 0.2928
+        },
+        {
+          "x": 0.9636,
+          "y": 0.3674
+        },
+        {
+          "x": 0.9747,
+          "y": 0.442
+        },
+        {
+          "x": 0.982,
+          "y": 0.5166
+        },
+        {
+          "x": 0.9885,
+          "y": 0.5912
+        },
+        {
+          "x": 0.994,
+          "y": 0.6657
+        },
+        {
+          "x": 0.9968,
+          "y": 0.7403
+        },
+        {
+          "x": 0.9986,
+          "y": 0.8149
+        },
+        {
+          "x": 0.9949,
+          "y": 0.8895
+        },
+        {
+          "x": 0.9802,
+          "y": 0.9641
+        },
+        {
+          "x": 0.9793,
+          "y": 0.97
+        }
+      ],
+      "contornoInterior": [
+        {
+          "x": 0.8453,
+          "y": 0.3108
+        },
+        {
+          "x": 0.831,
+          "y": 0.576
+        },
+        {
+          "x": 0.8375,
+          "y": 0.6312
+        },
+        {
+          "x": 0.8439,
+          "y": 0.6872
+        },
+        {
+          "x": 0.8494,
+          "y": 0.7424
+        },
+        {
+          "x": 0.8559,
+          "y": 0.7977
+        },
+        {
+          "x": 0.8633,
+          "y": 0.8529
+        },
+        {
+          "x": 0.8743,
+          "y": 0.9088
+        },
+        {
+          "x": 0.8798,
+          "y": 0.9641
+        },
+        {
+          "x": 0.8835,
+          "y": 0.97
+        }
+      ]
+    }
+  },
+  "frente": {
+    "recurso": "buzo-negro-coach-frente.webp",
+    "descripcion": "«cuello»: borde interior de la banda acanalada delantera; por encima queda el interior trasero (etiqueta incluida), que generar-frente-prendas.py vuelve transparente. «bajo»: borde inferior del canalé de la cintura (el buzo no muestra bajo trasero: no quita tela).",
+    "cuello": [
+      {
+        "x": 0.3573,
+        "y": 0.0428
+      },
+      {
+        "x": 0.36,
+        "y": 0.0552
+      },
+      {
+        "x": 0.3646,
+        "y": 0.0635
+      },
+      {
+        "x": 0.3711,
+        "y": 0.0732
+      },
+      {
+        "x": 0.3794,
+        "y": 0.0843
+      },
+      {
+        "x": 0.3886,
+        "y": 0.0925
+      },
+      {
+        "x": 0.407,
+        "y": 0.1057
+      },
+      {
+        "x": 0.4254,
+        "y": 0.1181
+      },
+      {
+        "x": 0.4448,
+        "y": 0.1291
+      },
+      {
+        "x": 0.4687,
+        "y": 0.1291
+      },
+      {
+        "x": 0.4834,
+        "y": 0.1298
+      },
+      {
+        "x": 0.5,
+        "y": 0.1298
+      },
+      {
+        "x": 0.5175,
+        "y": 0.1298
+      },
+      {
+        "x": 0.5313,
+        "y": 0.1291
+      },
+      {
+        "x": 0.5552,
+        "y": 0.1291
+      },
+      {
+        "x": 0.5727,
+        "y": 0.1181
+      },
+      {
+        "x": 0.5893,
+        "y": 0.1064
+      },
+      {
+        "x": 0.605,
+        "y": 0.0925
+      },
+      {
+        "x": 0.6133,
+        "y": 0.0843
+      },
+      {
+        "x": 0.6188,
+        "y": 0.076
+      },
+      {
+        "x": 0.6243,
+        "y": 0.0677
+      },
+      {
+        "x": 0.6289,
+        "y": 0.0594
+      },
+      {
+        "x": 0.6326,
+        "y": 0.0511
+      },
+      {
+        "x": 0.6354,
+        "y": 0.0407
+      }
+    ],
+    "bajo": [
+      {
+        "x": 0.1819,
+        "y": 0.9334
+      },
+      {
+        "x": 0.5,
+        "y": 0.9334
+      },
+      {
+        "x": 0.8218,
+        "y": 0.9334
+      }
+    ]
+  },
+  "medicion": {
+    "silueta": "Alfa BiRefNet (prototipo A1) con umbral 50 %: límites, dobladillos, puños, contorno exterior de la manga y su borde interior desde la separación del torso (y ≈ 823 px izq., 830 px der.).",
+    "visual": "Costura de la sisa medida sobre recortes ecualizados (±5 px): hombro = costura prolongada hasta el contorno; axila = fin del tramo curvo de la costura. El borde interior entre la axila y la separación se interpola en línea recta.",
+    "cuello": "Borde interior de la banda acanalada delantera, revisado visualmente.",
+    "noMedido": "Codo y muñeca: no son rasgos visibles de la prenda; la flexión la define el tipo (configBuzo.js)."
+  },
+  "nota": "«izquierdo/derecho» se refieren a los lados de la IMAGEN. raizSuperior/raizInferior coinciden con hombro/axila (costura compartida). puntaSuperior/puntaInferior son las esquinas exterior e interior del puño."
+}

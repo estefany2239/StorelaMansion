@@ -7,6 +7,10 @@ import {
 } from "../utils/configMediapipe.js";
 import { traducirErrorDetector } from "../utils/erroresCamara.js";
 import { hayPersona } from "../utils/puntosCorporales.js";
+import { extraerOcupacion } from "../utils/siluetaCorporal.js";
+// Métricas de rendimiento (solo desarrollo, apagadas por defecto): con las
+// métricas apagadas, metricasActivas() devuelve null y no se mide nada.
+import { metricasActivas } from "../desarrollo/metricasRendimiento.js";
 
 /**
  * Detección corporal con MediaPipe Pose Landmarker.
@@ -21,8 +25,13 @@ import { hayPersona } from "../utils/puntosCorporales.js";
  * - Los resultados se guardan en una ref y se entregan a los suscriptores
  *   en cada cuadro. NO se guardan en el estado de React: hacerlo 30 veces
  *   por segundo volvería a renderizar todo el probador en cada cuadro.
+ * - segmentacion (opcional, false por defecto): pide además la máscara de
+ *   la persona y la entrega reducida como `resultado.silueta`
+ *   (utils/siluetaCorporal.js). Solo la piden las prendas cuyo tipo lo
+ *   declara (pantalón jogger); las demás funcionan exactamente igual. La
+ *   rejilla se REUTILIZA entre cuadros: vale solo durante el cuadro.
  */
-export function useDeteccionCorporal(videoRef, { activo = false, onError } = {}) {
+export function useDeteccionCorporal(videoRef, { activo = false, onError, segmentacion = false } = {}) {
   const [estado, setEstado] = useState("inactivo");
   const [error, setError] = useState(null);
   const [personaDetectada, setPersonaDetectada] = useState(false);
@@ -66,6 +75,7 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
     let personaPrevia = null;
     let cuadros = 0;
     let inicioVentana = performance.now();
+    let silueta = null; // rejilla reutilizada entre cuadros
 
     const cancelarCuadro = () => {
       if (idCuadro === null) return;
@@ -109,21 +119,52 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
       }
     };
 
-    const procesar = () => {
+    // requestVideoFrameCallback entrega (ahora, metadatos del cuadro);
+    // requestAnimationFrame, solo (ahora). Los metadatos solo se leen para
+    // las métricas.
+    const procesar = (_ahora, metadatosCuadro) => {
       idCuadro = null;
       if (cancelado || !landmarker) return;
+      const metricas = metricasActivas();
       try {
         if (video.readyState >= 2 && video.videoWidth > 0 && video.currentTime !== ultimoTiempoVideo) {
           ultimoTiempoVideo = video.currentTime;
           const marca = siguienteMarcaTiempo(performance.now(), ultimaMarca);
           ultimaMarca = marca;
+          const t0 = metricas ? metricas.inicioCuadro() : 0;
           const r = landmarker.detectForVideo(video, marca);
+          metricas?.cuadroDetectado(t0, usaCallbackDeVideo ? metadatosCuadro ?? null : null);
+          // Máscara de la persona → rejilla compacta; las máscaras de
+          // MediaPipe se liberan SIEMPRE en el mismo cuadro.
+          let siluetaCuadro = null;
+          const mascaras = r.segmentationMasks;
+          if (mascaras?.length) {
+            const ts = metricas ? performance.now() : 0;
+            try {
+              const m = mascaras[0];
+              silueta = extraerOcupacion(m.getAsFloat32Array(), m.width, m.height, { destino: silueta });
+              siluetaCuadro = silueta;
+            } catch (eMascara) {
+              siluetaCuadro = null;
+              console.warn("MI VESTIDOR — silueta:", eMascara?.name, eMascara?.message);
+            } finally {
+              for (const m of mascaras) {
+                try {
+                  m.close();
+                } catch {
+                  // no-op
+                }
+              }
+            }
+            metricas?.siluetaExtraida(performance.now() - ts);
+          }
           const resultado = {
             puntos: r.landmarks?.[0] ?? null,
             puntosMundo: r.worldLandmarks?.[0] ?? null,
             marcaTiempo: marca,
             ancho: video.videoWidth,
             alto: video.videoHeight,
+            silueta: siluetaCuadro,
           };
           resultadoRef.current = resultado;
           suscriptoresRef.current.forEach((fn) => {
@@ -133,6 +174,7 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
               console.error("MI VESTIDOR — dibujo:", eSuscriptor?.name, eSuscriptor?.message);
             }
           });
+          metricas?.finCuadro(t0);
 
           // Estado de React solo para datos que cambian poco.
           const hay = hayPersona(resultado.puntos);
@@ -147,6 +189,8 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
             cuadros = 0;
             inicioVentana = ahora;
           }
+        } else {
+          metricas?.cuadroRepetido();
         }
       } catch (e) {
         fallar(e);
@@ -169,6 +213,7 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
           detector = await PoseLandmarker.createFromOptions(archivos, {
             baseOptions: { modelAssetPath: RUTA_MODELO, delegate: "GPU" },
             ...OPCIONES_DETECTOR,
+            outputSegmentationMasks: Boolean(segmentacion),
           });
         } catch (eGpu) {
           if (cancelado) return;
@@ -177,6 +222,7 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
           detector = await PoseLandmarker.createFromOptions(archivos, {
             baseOptions: { modelAssetPath: RUTA_MODELO, delegate: "CPU" },
             ...OPCIONES_DETECTOR,
+            outputSegmentationMasks: Boolean(segmentacion),
           });
         }
 
@@ -204,7 +250,7 @@ export function useDeteccionCorporal(videoRef, { activo = false, onError } = {})
       cerrarDetector();
       resultadoRef.current = null;
     };
-  }, [activo, videoRef]);
+  }, [activo, videoRef, segmentacion]);
 
   return { estado, error, personaDetectada, fps, delegado, resultadoRef, suscribir, reiniciar };
 }

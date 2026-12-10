@@ -1,0 +1,83 @@
+/* Estado de MI VESTIDOR por color en el formulario de Productos (etapa 3). */
+.vestidor-color {
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #d9d9de;
+  background: #f7f7f9;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: #222;
+}
+
+.vestidor-color--vacio {
+  border-style: dashed;
+  color: #555;
+}
+
+.vestidor-color--analizando {
+  border-color: #b9c7e6;
+  background: #f1f5fd;
+}
+
+.vestidor-color--lista {
+  border-color: #9fd3b0;
+  background: #eef9f1;
+}
+
+.vestidor-color--no-apta {
+  border-color: #efb4ae;
+  background: #fdf1f0;
+}
+
+.vestidor-color__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.vestidor-color__archivo {
+  color: #666;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.vestidor-color__quitar {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid #c8c8cf;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.vestidor-color__quitar:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.vestidor-color__detalle,
+.vestidor-color__error {
+  margin: 6px 0 0;
+}
+
+.vestidor-color__error {
+  color: #a3261b;
+}
+
+.vestidor-color__motivos {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.vestidor-color__avisos {
+  margin-top: 6px;
+  color: #555;
+}
+
+.vestidor-color__avisos ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

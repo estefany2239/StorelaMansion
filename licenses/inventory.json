@@ -2,25 +2,25 @@
   "meta": {
     "proyecto": "STORE LA MANSION (SENA - Tecnologia en Analisis y Desarrollo de Software, ficha 3256538)",
     "paso": "PASO 1 de 4: auditoria de dependencias",
-    "fecha_generacion": "2026-11-13T12:26:40.979Z",
+    "fecha_generacion": "2026-12-04T05:15:51.665Z",
     "herramienta": "scripts/licensing/generate-inventory.mjs (Node, sin dependencias externas)",
     "fuente_datos": "package.json + package-lock.json (lockfileVersion 3) + node_modules de cada proyecto",
     "nota_licencias": "Las licencias son las DECLARADAS por cada paquete; el texto original se copio byte a byte desde node_modules. Cualquier dato no verificable figura como PENDIENTE DE VERIFICACION.",
     "totales": {
-      "total_registros": 598,
+      "total_registros": 600,
       "por_proyecto": {
-        "frontend": 489,
+        "frontend": 491,
         "backend": 109
       },
       "por_tipo": {
         "indirecta-desarrollo": 448,
         "indirecta-produccion": 126,
         "directa-desarrollo": 10,
-        "directa-produccion": 14
+        "directa-produccion": 16
       },
       "por_estado": {
-        "verificada": 534,
-        "declarada-sin-texto": 14,
+        "verificada": 535,
+        "declarada-sin-texto": 15,
         "pendiente": 50
       },
       "con_obligacion_especial": 14
@@ -3243,6 +3243,32 @@
       "obligacion_especial": false,
       "lock_key": "node_modules/@keyv/serialize",
       "ruta_instalada": "frontend/node_modules/@keyv/serialize",
+      "avisos": []
+    },
+    {
+      "nombre": "@mediapipe/tasks-vision",
+      "version": "1.2.3",
+      "proyecto": "frontend",
+      "tipo": "directa-produccion",
+      "licencia": "Apache-2.0",
+      "licencia_fuente": "license",
+      "licencia_multiple": false,
+      "condicion_licencia": "unica licencia declarada",
+      "licencia_nota": null,
+      "repositorio": "PENDIENTE DE VERIFICACION",
+      "repositorio_fuente": "homepage (repositorio no declarado)",
+      "homepage": "http://mediapipe.dev",
+      "titular": "mediapipe@google.com",
+      "titular_fuente": "author de package.json del paquete",
+      "usado_en": [
+        "frontend/src/features/mi-vestidor/hooks/useDeteccionCorporal.js"
+      ],
+      "texto_licencia_ruta": "no encontrado",
+      "texto_licencia_archivos": [],
+      "estado": "declarada-sin-texto",
+      "obligacion_especial": false,
+      "lock_key": "node_modules/@mediapipe/tasks-vision",
+      "ruta_instalada": "frontend/node_modules/@mediapipe/tasks-vision",
       "avisos": []
     },
     {
@@ -9770,9 +9796,9 @@
       "usado_en": [
         "frontend/src/App.jsx",
         "frontend/src/features/admin/abonos/Abonos.jsx",
+        "frontend/src/features/admin/abonos/HistorialAbonos.jsx",
         "frontend/src/features/admin/AdminLayout.jsx",
-        "frontend/src/features/admin/categorias/Categorias.jsx",
-        "frontend/src/features/admin/clientes/Clientes.jsx"
+        "frontend/src/features/admin/categorias/Categorias.jsx"
       ],
       "texto_licencia_ruta": "licenses/frontend/lucide-react@1.41.0/LICENSE",
       "texto_licencia_archivos": [
@@ -10699,6 +10725,7 @@
       "titular_fuente": "copyright en frontend/node_modules/react-dom/LICENSE",
       "usado_en": [
         "frontend/src/main.jsx",
+        "frontend/src/shared/components/tooltip/Tooltip.jsx",
         "frontend/tests/test-roles-render.mjs"
       ],
       "texto_licencia_ruta": "licenses/frontend/react-dom@19.2.8/LICENSE",
@@ -12110,6 +12137,34 @@
       "lock_key": "node_modules/text-segmentation",
       "ruta_instalada": "frontend/node_modules/text-segmentation",
       "avisos": []
+    },
+    {
+      "nombre": "three",
+      "version": "0.187.0",
+      "proyecto": "frontend",
+      "tipo": "directa-produccion",
+      "licencia": "MIT",
+      "licencia_fuente": "license",
+      "licencia_multiple": false,
+      "condicion_licencia": "unica licencia declarada",
+      "licencia_nota": null,
+      "repositorio": "https://github.com/mrdoob/three.js",
+      "repositorio_fuente": "repository",
+      "homepage": "https://threejs.org/",
+      "titular": "mrdoob",
+      "titular_fuente": "author de package.json del paquete",
+      "usado_en": [],
+      "texto_licencia_ruta": "licenses/frontend/three@0.187.0/LICENSE",
+      "texto_licencia_archivos": [
+        "LICENSE"
+      ],
+      "estado": "verificada",
+      "obligacion_especial": false,
+      "lock_key": "node_modules/three",
+      "ruta_instalada": "frontend/node_modules/three",
+      "avisos": [
+        "no se detectaron imports/require de three en el codigo fuente escaneado"
+      ]
     },
     {
       "nombre": "tinyglobby",
@@ -13828,7 +13883,7 @@
     },
     {
       "nombre": "body-parser",
-      "version": "1.20.8",
+      "version": "1.20.9",
       "proyecto": "backend",
       "tipo": "indirecta-produccion",
       "licencia": "MIT",
@@ -13844,7 +13899,7 @@
       "usado_en": [
         "dependencia de: express"
       ],
-      "texto_licencia_ruta": "licenses/backend/body-parser@1.20.8/LICENSE",
+      "texto_licencia_ruta": "licenses/backend/body-parser@1.20.9/LICENSE",
       "texto_licencia_archivos": [
         "LICENSE"
       ],
@@ -14233,10 +14288,10 @@
       "titular_fuente": "copyright en backend/node_modules/dotenv/LICENSE",
       "usado_en": [
         "backend/scripts/crear-admin.mjs",
+        "backend/scripts/probarCorreo.js",
         "backend/scripts/test-db.cjs",
         "backend/src/server.js",
-        "backend/tests/test-bienvenida.mjs",
-        "backend/tests/test-bloque-c.mjs"
+        "backend/tests/test-bienvenida.mjs"
       ],
       "texto_licencia_ruta": "licenses/backend/dotenv@16.6.1/LICENSE",
       "texto_licencia_archivos": [
@@ -16050,7 +16105,7 @@
     },
     {
       "nombre": "qs",
-      "version": "6.16.0",
+      "version": "6.16.2",
       "proyecto": "backend",
       "tipo": "indirecta-produccion",
       "licencia": "BSD-3-Clause",
@@ -16066,7 +16121,7 @@
       "usado_en": [
         "dependencia de: body-parser, express"
       ],
-      "texto_licencia_ruta": "licenses/backend/qs@6.16.0/LICENSE.md",
+      "texto_licencia_ruta": "licenses/backend/qs@6.16.2/LICENSE.md",
       "texto_licencia_archivos": [
         "LICENSE.md"
       ],

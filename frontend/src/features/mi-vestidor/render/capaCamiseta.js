@@ -51,6 +51,10 @@ const esCancelado = (error, signal) =>
  *   alCambiarEstado({ estado, codigo, mensaje }),
  *   alCambiarVisible(visible),
  *   config, cargarRenderizador, fetch, opcionesRenderizador  (pruebas)
+ *   piezas { normalizarAnclajes, crearDeformador, crearSeguidorBrazos }:
+ *                          opcional, solo para OTROS tipos de prenda
+ *                          (render/capaBuzo.js). Sin piezas, la camiseta
+ *                          usa exactamente sus módulos de siempre.
  * }
  */
 export function crearCapaCamiseta(opciones) {
@@ -63,7 +67,13 @@ export function crearCapaCamiseta(opciones) {
     cargarRenderizador = cargarRenderizadorPorDefecto,
     fetch: descargar = globalThis.fetch,
     opcionesRenderizador = {},
+    piezas = {},
   } = opciones;
+  const {
+    normalizarAnclajes: normalizar = normalizarAnclajes,
+    crearDeformador = crearDeformadorCamiseta,
+    crearSeguidorBrazos: crearSeguidor = crearSeguidorBrazos,
+  } = piezas;
 
   const control = new AbortController();
   let modo = { sinTextura: Boolean(opciones.sinTextura), alambre: Boolean(opciones.alambre) };
@@ -74,7 +84,7 @@ export function crearCapaCamiseta(opciones) {
   let renderizador = null;
   let visible = false;
   let erroresSeguidos = 0;
-  const brazos = crearSeguidorBrazos(config.brazos);
+  const brazos = crearSeguidor(config.brazos);
   const tiempos = [];
   let cuadros = 0;
   let ultimoModoBrazos = null;
@@ -164,8 +174,8 @@ export function crearCapaCamiseta(opciones) {
     try {
       const respuesta = await descargar(prenda.anclajes, { signal });
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-      anclajes = normalizarAnclajes(await respuesta.json(), { invertirTexturaU: config.invertirTexturaU });
-      deformador = crearDeformadorCamiseta(anclajes, config);
+      anclajes = normalizar(await respuesta.json(), { invertirTexturaU: config.invertirTexturaU });
+      deformador = crearDeformador(anclajes, config);
       deformador.establecerAbdomen(abdomen);
     } catch (error) {
       if (esCancelado(error, signal)) return;

@@ -24,6 +24,9 @@ export const RUTAS_PUBLICAS = [
   'GET /api/categorias',
   'GET /api/envio/tarifa',
   'GET /api/envio/iva', // solo el porcentaje de IVA vigente (dato no sensible)
+  // MI VESTIDOR: solo los anclajes (geometría UV) de prendas virtuales activas
+  // de productos activos; el probador los descarga sin sesión.
+  'GET /api/prendas-virtuales/*',
 ]
 
 const exactas = new Set(RUTAS_PUBLICAS.filter((clave) => !clave.endsWith('/*')))

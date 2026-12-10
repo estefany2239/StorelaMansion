@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { crearCapaCamiseta, ESTADO_CAPA } from "../render/capaCamiseta.js";
+import { ESTADO_CAPA } from "../render/capaCamiseta.js";
+// La capa se elige por el tipo de la prenda (camiseta → crearCapaCamiseta,
+// buzo → crearCapaBuzo); la camiseta conserva exactamente su capa.
+import { crearCapaPrenda } from "../render/capaPrenda.js";
 
 /**
  * Etapa 4: camiseta virtual sobre la cámara.
@@ -58,7 +61,7 @@ export function useCamiseta(
 
     let capa;
     try {
-      capa = crearCapaCamiseta({
+      capa = crearCapaPrenda({
         contenedor,
         prenda,
         sinTextura: modoRef.current.sinTextura,

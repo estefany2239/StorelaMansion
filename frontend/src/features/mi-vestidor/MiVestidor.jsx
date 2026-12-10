@@ -10,6 +10,7 @@ import { useDeteccionCorporal } from "./hooks/useDeteccionCorporal";
 import { useMedidasTorso } from "./hooks/useMedidasTorso";
 import { useCamiseta } from "./hooks/useCamiseta";
 import { FORMA_ABDOMEN_INICIAL, obtenerPrendaVirtual, valorFormaAbdomen } from "./utils/configCamiseta.js";
+import { obtenerTipoPrenda } from "./tipos/registroTipos.js";
 import "./MiVestidor.css";
 
 // Grabación de puntos para pruebas (SOLO DESARROLLO). En la compilación de
@@ -18,6 +19,11 @@ import "./MiVestidor.css";
 const PanelGrabacion = import.meta.env.DEV ? lazy(() => import("./desarrollo/PanelGrabacion.jsx")) : null;
 const registroSolicitado = () =>
   typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mv-registro");
+// Métricas de rendimiento (SOLO DESARROLLO, etapa 0): mismo mecanismo que el
+// panel de grabación, con ?mv-metricas en la URL.
+const PanelMetricas = import.meta.env.DEV ? lazy(() => import("./desarrollo/PanelMetricas.jsx")) : null;
+const metricasSolicitadas = () =>
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mv-metricas");
 
 // Elementos que pueden recibir el foco con Tab dentro del panel.
 const SELECTOR_ENFOCABLES =
@@ -57,6 +63,7 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
   const [aceptado, setAceptado] = useState(false);
   const [pausadaPorPestana, setPausadaPorPestana] = useState(false);
   const [verPanelGrabacion] = useState(() => Boolean(PanelGrabacion) && registroSolicitado());
+  const [verPanelMetricas] = useState(() => Boolean(PanelMetricas) && metricasSolicitadas());
 
   const camara = useCamara();
   const { detener: detenerCamara, iniciar: iniciarCamara } = camara;
@@ -64,9 +71,15 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
   // Si MediaPipe falla, la cámara se detiene también (no queda encendida
   // sin uso).
   const alFallarDetector = useCallback(() => detenerCamara(), [detenerCamara]);
+  // Prenda virtual del producto y color (solo lectura de las props). Su
+  // TIPO decide si la detección calcula también la silueta de la persona
+  // (hoy solo el pantalón jogger); las demás prendas no la piden.
+  const prendaVirtual = obtenerPrendaVirtual(product, colorSeleccionado || product?.color);
+  const segmentacion = Boolean(obtenerTipoPrenda(prendaVirtual?.tipo)?.segmentacion);
   const deteccion = useDeteccionCorporal(camara.videoRef, {
     activo: camara.estado === "activa",
     onError: alFallarDetector,
+    segmentacion,
   });
   const { reiniciar: reiniciarDeteccion } = deteccion;
 
@@ -96,7 +109,6 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
   // Solo vive en este estado de React mientras MI VESTIDOR está abierto: no
   // se guarda (ni en el navegador ni en el servidor) y no se envía.
   const [formaAbdomen, setFormaAbdomen] = useState(FORMA_ABDOMEN_INICIAL);
-  const prendaVirtual = obtenerPrendaVirtual(product, colorSeleccionado || product?.color);
   const camiseta = useCamiseta(capaCamisetaRef, {
     prenda: prendaVirtual,
     activo: fase === "activo",
@@ -322,6 +334,11 @@ export default function MiVestidor({ product, colorSeleccionado, onCerrar }) {
           {PanelGrabacion && aceptado && verPanelGrabacion && (
             <Suspense fallback={null}>
               <PanelGrabacion suscribir={deteccion.suscribir} delegado={deteccion.delegado} />
+            </Suspense>
+          )}
+          {PanelMetricas && aceptado && verPanelMetricas && (
+            <Suspense fallback={null}>
+              <PanelMetricas videoRef={camara.videoRef} delegado={deteccion.delegado} />
             </Suspense>
           )}
           <p className="mv-aviso">

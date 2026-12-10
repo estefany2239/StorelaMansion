@@ -45,6 +45,9 @@ import {
 
 import { urlImagen } from "../../../shared/utils/imagenes";
 import AgregadorFotos from "./AgregadorFotos";
+// MI VESTIDOR (etapa 3): preparación automática por color.
+import useVestidorFormulario from "../prendas-virtuales/automatico/useVestidorFormulario";
+import EstadoVestidorColor from "../prendas-virtuales/componentes/EstadoVestidorColor";
 import Tooltip from "../../../shared/components/tooltip/Tooltip";
 
 const REGISTROS_POR_PAGINA = 6;
@@ -199,6 +202,11 @@ export default function Productos({ user }) {
   const [guardando, setGuardando] = useState(false);
 
   const [subidasFotosEnCurso, setSubidasFotosEnCurso] = useState({});
+
+  // MI VESTIDOR: estado por color y aviso persistente si el registro falla
+  // (el producto ya quedó guardado).
+  const vestidor = useVestidorFormulario({ categoria: formulario.categoria });
+  const [avisoVestidor, setAvisoVestidor] = useState("");
   const [coloresFotosConocidos, setColoresFotosConocidos] = useState([]);
 
   const coloresVariantesActuales = [...new Map((formulario.variantes || [])
@@ -432,6 +440,7 @@ export default function Productos({ user }) {
     setModoEdicion(false);
     setColoresFotosConocidos([]);
     setSubidasFotosEnCurso({});
+    vestidor.reiniciar();
     setMostrarModal(true);
   };
 
@@ -526,6 +535,8 @@ export default function Productos({ user }) {
       setPendienteCategoria(null);
       setModoEdicion(true);
       setMostrarModal(true);
+      vestidor.reiniciar();
+      void vestidor.cargarRegistradas(producto.id_producto);
     } catch (error) {
       mostrarToast(error.message, "error");
     } finally {
@@ -792,15 +803,29 @@ export default function Productos({ user }) {
     };
   };
 
+  // MI VESTIDOR: después de guardar el producto, registra las prendas
+  // aprobadas de sus colores. Nunca lanza ni deshace el guardado: un fallo se
+  // informa con un aviso que no desaparece solo.
+  const registrarVestidor = async (idProducto, payload) => {
+    const resumen = await vestidor.registrarPendientes(idProducto, {
+      nombreProducto: payload.nombre,
+      colores: payload.colores
+    });
+    if (resumen?.tipo === "error") setAvisoVestidor(resumen.mensaje);
+    return resumen;
+  };
+
   const ejecutarGuardado = async () => {
     setGuardando(true);
 
     try {
       if (modoEdicion) {
+        const payload = construirPayload();
         await actualizarProductoCompletoAdmin(
           formulario.idProducto,
-          construirPayload()
+          payload
         );
+        const resumenVestidor = await registrarVestidor(formulario.idProducto, payload);
 
         const fallos = [];
 
@@ -838,15 +863,27 @@ export default function Productos({ user }) {
           return;
         }
 
-        mostrarToast("Producto actualizado con éxito");
-      } else {
-        await crearProductoCompletoAdmin(
-          construirPayload()
+        mostrarToast(
+          resumenVestidor?.tipo === "exito"
+            ? `Producto actualizado con éxito. ${resumenVestidor.mensaje}`
+            : "Producto actualizado con éxito"
         );
+      } else {
+        const payload = construirPayload();
+        const creado = await crearProductoCompletoAdmin(
+          payload
+        );
+        const resumenVestidor = creado?.id_producto
+          ? await registrarVestidor(creado.id_producto, payload)
+          : null;
         await recargarProductos();
         setBusqueda("");
         setPaginaActual(1);
-        mostrarToast("Producto creado con éxito");
+        mostrarToast(
+          resumenVestidor?.tipo === "exito"
+            ? `Producto creado con éxito. ${resumenVestidor.mensaje}`
+            : "Producto creado con éxito"
+        );
       }
 
       cerrarModal();
@@ -992,6 +1029,7 @@ export default function Productos({ user }) {
   // =====================================================
 
   const cerrarModal = () => {
+    vestidor.reiniciar();
     setMostrarModal(false);
     setModoEdicion(false);
     setVariantesEliminar([]);
@@ -1432,21 +1470,35 @@ export default function Productos({ user }) {
                 />
                 <div className="producto-fotos-por-color">
                   <h4>FOTOS POR COLOR</h4>
-                  {coloresGaleriasRender.map((color) => (
-                    <AgregadorFotos
-                      key={normalizarClaveColor(color)}
-                      titulo={`Color: ${color}`}
-                      color={color}
-                      fotos={fotosPorColor(color)}
-                      onChange={(fotos) => cambiarFotosPorColor(color, fotos)}
-                      categoria={formulario.categoria}
-                      producto={formulario.nombre}
-                      disabled={guardando}
-                      visible={coloresVariantesActuales.some((actual) => normalizarClaveColor(actual) === normalizarClaveColor(color))}
-                      galleryKey={`color:${normalizarClaveColor(color)}`}
-                      onUploadingChange={informarSubidaFotos}
-                    />
-                  ))}
+                  {coloresGaleriasRender.map((color) => {
+                    const visible = coloresVariantesActuales.some((actual) => normalizarClaveColor(actual) === normalizarClaveColor(color));
+                    return [
+                      <AgregadorFotos
+                        key={normalizarClaveColor(color)}
+                        titulo={`Color: ${color}`}
+                        color={color}
+                        fotos={fotosPorColor(color)}
+                        onChange={(fotos) => cambiarFotosPorColor(color, fotos)}
+                        categoria={formulario.categoria}
+                        producto={formulario.nombre}
+                        disabled={guardando}
+                        visible={visible}
+                        galleryKey={`color:${normalizarClaveColor(color)}`}
+                        onUploadingChange={informarSubidaFotos}
+                        onArchivosSeleccionados={(archivos) => vestidor.analizar(color, archivos)}
+                      />,
+                      // MI VESTIDOR: estado de la prenda virtual de este color.
+                      vestidor.compatible && visible ? (
+                        <EstadoVestidorColor
+                          key={`vestidor:${normalizarClaveColor(color)}`}
+                          color={color}
+                          estado={vestidor.estadoDe(color)}
+                          onQuitar={vestidor.quitar}
+                          disabled={guardando}
+                        />
+                      ) : null,
+                    ];
+                  })}
                   {coloresVariantesActuales.length === 0 && <p className="producto-fotos-empty">Agrega variantes con color para organizar fotos por color.</p>}
                 </div>
               </div>
@@ -1914,6 +1966,17 @@ export default function Productos({ user }) {
         )}
 
         <Toast toast={toast} />
+
+        <ConfirmDialog
+          abierto={Boolean(avisoVestidor)}
+          titulo="MI VESTIDOR"
+          mensaje={avisoVestidor}
+          textoConfirmar="Entendido"
+          textoCancelar="Cerrar"
+          variante="info"
+          onConfirmar={() => setAvisoVestidor("")}
+          onCancelar={() => setAvisoVestidor("")}
+        />
 
         <ConfirmDialog
           abierto={confirmarEdicion}

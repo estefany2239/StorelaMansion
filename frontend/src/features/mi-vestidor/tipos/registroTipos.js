@@ -1,20 +1,44 @@
 // Registro de TIPOS de prenda de MI VESTIDOR (etapa E1: núcleo).
 //
 // Cada tipo vive en su carpeta (tipos/<tipo>/definicion.js) y se registra
-// aquí. Hoy solo existe «camiseta» (CONSTITUTION 1.1: prototipo con una
-// prenda). Añadir un tipo nuevo exige su propia malla y su propia
-// validación: no basta con registrarlo.
+// aquí. Añadir un tipo nuevo exige su propia malla, su propia validación y
+// su capa de render (render/capaPrenda.js): no basta con registrarlo.
+// - «camiseta»: manga corta (camisetas Clemont).
+// - «buzo»: manga larga articulada en el codo (Buzo Estampado Coach).
+// - «camiseta-clasica»: camiseta recta hasta la cadera, manga corta casi
+//   triangular en bisagra (Camiseta Karl Lagerfeld Classic). Va DESPUÉS de
+//   «camiseta»: la categoría «camisetas» sigue resolviéndose a «camiseta».
+// - «vestido»: vestido de tirantes sin mangas, ajustado y con falda recta
+//   (Vestido casual, producto 236). Categoría propia «vestidos».
+// - «pantalon-jogger»: pantalón jogger con pelvis y dos perneras que siguen cada
+//   pierna (Sudadera Clasicas, producto 237). Categoría «blusas» (así llega
+//   «Sudaderas» del catálogo).
 
 import { TIPO_CAMISETA } from "./camiseta/definicion.js";
+import { TIPO_BUZO } from "./buzo/definicion.js";
+import { TIPO_CAMISETA_CLASICA } from "./camiseta-clasica/definicion.js";
+import { TIPO_VESTIDO } from "./vestido/definicion.js";
+import { TIPO_PANTALON } from "./pantalon-jogger/definicion.js";
 
-export const TIPOS_PRENDA = Object.freeze([TIPO_CAMISETA]);
+// El registro está en DOS listas (decisión de K2):
+// - TIPOS_PRENDA: los tipos ORIGINALES (Clemont, Coach, Karl), en su orden.
+//   Sus pruebas protegidas fijan exactamente esta lista: NO añadir tipos aquí.
+// - TIPOS_PRENDA_ADICIONALES: los tipos añadidos después (K2: vestido;
+//   después: pantalón), cubiertos por sus propias pruebas. Los tipos
+//   futuros van aquí.
+// - TODOS_LOS_TIPOS_PRENDA: el registro COMPLETO (originales primero). Es lo
+//   que usan las búsquedas; para recorrer todos los tipos, usar esta lista,
+//   NO TIPOS_PRENDA.
+export const TIPOS_PRENDA = Object.freeze([TIPO_CAMISETA, TIPO_BUZO, TIPO_CAMISETA_CLASICA]);
+export const TIPOS_PRENDA_ADICIONALES = Object.freeze([TIPO_VESTIDO, TIPO_PANTALON]);
+export const TODOS_LOS_TIPOS_PRENDA = Object.freeze([...TIPOS_PRENDA, ...TIPOS_PRENDA_ADICIONALES]);
 
 /** Tipo de prenda por su id, o null si no está registrado. */
-export const obtenerTipoPrenda = (id) => TIPOS_PRENDA.find((tipo) => tipo.id === id) ?? null;
+export const obtenerTipoPrenda = (id) => TODOS_LOS_TIPOS_PRENDA.find((tipo) => tipo.id === id) ?? null;
 
 /** Tipo de prenda que corresponde a un categoryId del catálogo, o null. */
 export const obtenerTipoPorCategoria = (categoria) =>
-  TIPOS_PRENDA.find((tipo) => tipo.categoriaCatalogo === categoria) ?? null;
+  TODOS_LOS_TIPOS_PRENDA.find((tipo) => tipo.categoriaCatalogo === categoria) ?? null;
 
 /** Valor de una ruta (["cuerpo", "hombroIzquierdo"]) dentro del JSON de anclajes. */
 export const leerRuta = (json, ruta) => ruta.reduce((nodo, clave) => (nodo == null ? undefined : nodo[clave]), json);

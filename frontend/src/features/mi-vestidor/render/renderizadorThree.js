@@ -12,6 +12,9 @@ import {
   Texture,
   WebGLRenderer,
 } from "three";
+// Métricas de rendimiento (solo desarrollo, apagadas por defecto): con las
+// métricas apagadas, metricasActivas() devuelve null y no se mide nada.
+import { metricasActivas } from "../desarrollo/metricasRendimiento.js";
 
 // Renderizador Three.js de la camiseta virtual (etapa 4 de MI VESTIDOR).
 //
@@ -344,7 +347,10 @@ export function crearRenderizadorCamiseta(contenedor, topologia, posiciones, opc
       } else {
         alambre.visible = false;
       }
+      const metricas = metricasActivas();
+      const t0 = metricas ? metricas.inicioRender() : 0;
       renderer.render(escena, camara);
+      metricas?.prendaDibujada(t0, visible);
       if (!visible) aplicarModo(); // restaura la visibilidad del alambre
       return visible;
     },
