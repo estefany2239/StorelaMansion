@@ -12,7 +12,9 @@ export default defineConfig({
       // ~109 MB (8 superan el límite de 2 MiB de Workbox y rompen el build).
       // Se excluyen del precaché; se sirven por red. Los iconos de public/
       // (ico.png, screen.png, favicon.svg, icons.svg) sí se precachean.
-      globIgnores: ['**/assets/*.png']
+      // MI VESTIDOR: el detector corporal (public/mediapipe, ~20 MB) solo se
+      // descarga al activar la cámara; no se precachea para todos los visitantes.
+      globIgnores: ['**/assets/*.png', 'mediapipe/**']
     },
     includeAssets: ['favicon.svg', 'icons.svg'],
     manifest: {

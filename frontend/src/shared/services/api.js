@@ -84,6 +84,13 @@ export async function obtenerProductos(filtros = {}) {
   return respuesta.json()
 }
 
+// MI VESTIDOR (etapa 3): URL pública de los anclajes de una prenda virtual
+// preparada desde el panel. La versión va en la URL: al reemplazar la prenda
+// cambia la URL y no se reutilizan anclajes antiguos en caché.
+export function urlAnclajesPrendaVirtual(idPrendaVirtual, version) {
+  return `${API_URL}/api/prendas-virtuales/${encodeURIComponent(idPrendaVirtual)}/anclajes?v=${encodeURIComponent(version)}`
+}
+
 export async function obtenerCategorias() {
   let respuesta
   try {
@@ -873,6 +880,32 @@ export async function eliminarProductoCompletoAdmin(idProducto) {
   return peticionAdmin(`/api/admin/productos/producto/${idProducto}`, {
     metodo: 'DELETE',
     mensajeError: 'No se pudo eliminar el producto'
+  })
+}
+
+/* MI VESTIDOR (etapa 3): prendas virtuales por producto y color */
+
+// { tablaDisponible, prendas: [{ id, color, version, textura, informe, ... }] }
+export async function obtenerPrendasVirtualesAdmin(idProducto) {
+  return peticionAdmin(`/api/admin/prendas-virtuales/producto/${idProducto}`, {
+    mensajeError: 'No se pudieron cargar las prendas de MI VESTIDOR'
+  })
+}
+
+// Crea o reemplaza la prenda virtual del producto en un color.
+// datos: { color, tipo, texturaUrl, anclajes, preparacion }
+export async function registrarPrendaVirtualAdmin(idProducto, datos) {
+  return peticionAdmin(`/api/admin/prendas-virtuales/producto/${idProducto}`, {
+    metodo: 'PUT',
+    cuerpo: datos,
+    mensajeError: 'No se pudo registrar la prenda en MI VESTIDOR'
+  })
+}
+
+export async function eliminarPrendaVirtualAdmin(idPrendaVirtual) {
+  return peticionAdmin(`/api/admin/prendas-virtuales/${idPrendaVirtual}`, {
+    metodo: 'DELETE',
+    mensajeError: 'No se pudo quitar la prenda de MI VESTIDOR'
   })
 }
 

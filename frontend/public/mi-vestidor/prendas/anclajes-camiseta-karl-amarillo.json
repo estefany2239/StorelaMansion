@@ -1,0 +1,399 @@
+{
+  "version": 1,
+  "tipo": "camiseta-clasica",
+  "producto": "Camiseta Karl Lagerfeld Classic",
+  "idProducto": 94,
+  "color": "Amarillo",
+  "recurso": "camiseta-karl-amarillo.webp",
+  "imagen": {
+    "ancho": 1131,
+    "alto": 1391
+  },
+  "coordenadas": "UV 0..1 sobre la imagen; origen arriba-izquierda",
+  "lados": "imagen",
+  "cuerpo": {
+    "limiteSuperior": 0.0158,
+    "cuelloCentro": {
+      "x": 0.5,
+      "y": 0.1129
+    },
+    "hombroIzquierdo": {
+      "x": 0.1362,
+      "y": 0.1251
+    },
+    "hombroDerecho": {
+      "x": 0.8612,
+      "y": 0.1272
+    },
+    "axilaIzquierda": {
+      "x": 0.2007,
+      "y": 0.4522
+    },
+    "axilaDerecha": {
+      "x": 0.8028,
+      "y": 0.4529
+    },
+    "dobladilloIzquierdo": {
+      "x": 0.1857,
+      "y": 0.9561
+    },
+    "dobladilloDerecho": {
+      "x": 0.8161,
+      "y": 0.9561
+    },
+    "limiteInferior": 0.9756
+  },
+  "mangas": {
+    "izquierda": {
+      "raizSuperior": {
+        "x": 0.1362,
+        "y": 0.1251
+      },
+      "raizInferior": {
+        "x": 0.2007,
+        "y": 0.4522
+      },
+      "puntaSuperior": {
+        "x": 0.0071,
+        "y": 0.3803
+      },
+      "puntaInferior": {
+        "x": 0.1839,
+        "y": 0.4515
+      },
+      "contornoExterior": [
+        {
+          "x": 0.1362,
+          "y": 0.1251
+        },
+        {
+          "x": 0.1247,
+          "y": 0.1459
+        },
+        {
+          "x": 0.1123,
+          "y": 0.1697
+        },
+        {
+          "x": 0.1008,
+          "y": 0.1912
+        },
+        {
+          "x": 0.0893,
+          "y": 0.2135
+        },
+        {
+          "x": 0.0778,
+          "y": 0.2358
+        },
+        {
+          "x": 0.0654,
+          "y": 0.2602
+        },
+        {
+          "x": 0.0539,
+          "y": 0.2825
+        },
+        {
+          "x": 0.0424,
+          "y": 0.3055
+        },
+        {
+          "x": 0.0309,
+          "y": 0.3285
+        },
+        {
+          "x": 0.0186,
+          "y": 0.3523
+        },
+        {
+          "x": 0.0071,
+          "y": 0.3738
+        }
+      ],
+      "contornoBajo": [
+        {
+          "x": 0.0071,
+          "y": 0.3803
+        },
+        {
+          "x": 0.0265,
+          "y": 0.3904
+        },
+        {
+          "x": 0.046,
+          "y": 0.3997
+        },
+        {
+          "x": 0.0663,
+          "y": 0.4091
+        },
+        {
+          "x": 0.0858,
+          "y": 0.417
+        },
+        {
+          "x": 0.1052,
+          "y": 0.4249
+        },
+        {
+          "x": 0.1247,
+          "y": 0.4321
+        },
+        {
+          "x": 0.145,
+          "y": 0.44
+        },
+        {
+          "x": 0.1645,
+          "y": 0.4457
+        },
+        {
+          "x": 0.1839,
+          "y": 0.4515
+        }
+      ]
+    },
+    "derecha": {
+      "raizSuperior": {
+        "x": 0.8612,
+        "y": 0.1272
+      },
+      "raizInferior": {
+        "x": 0.8028,
+        "y": 0.4529
+      },
+      "puntaSuperior": {
+        "x": 0.9938,
+        "y": 0.3789
+      },
+      "puntaInferior": {
+        "x": 0.817,
+        "y": 0.4522
+      },
+      "contornoExterior": [
+        {
+          "x": 0.8612,
+          "y": 0.1272
+        },
+        {
+          "x": 0.8736,
+          "y": 0.1459
+        },
+        {
+          "x": 0.8851,
+          "y": 0.1661
+        },
+        {
+          "x": 0.8974,
+          "y": 0.1876
+        },
+        {
+          "x": 0.9098,
+          "y": 0.2099
+        },
+        {
+          "x": 0.9213,
+          "y": 0.2315
+        },
+        {
+          "x": 0.9337,
+          "y": 0.2538
+        },
+        {
+          "x": 0.9452,
+          "y": 0.2753
+        },
+        {
+          "x": 0.9576,
+          "y": 0.2998
+        },
+        {
+          "x": 0.9699,
+          "y": 0.3264
+        },
+        {
+          "x": 0.9814,
+          "y": 0.3501
+        },
+        {
+          "x": 0.9938,
+          "y": 0.376
+        }
+      ],
+      "contornoBajo": [
+        {
+          "x": 0.9938,
+          "y": 0.3789
+        },
+        {
+          "x": 0.9744,
+          "y": 0.3896
+        },
+        {
+          "x": 0.9549,
+          "y": 0.399
+        },
+        {
+          "x": 0.9346,
+          "y": 0.4083
+        },
+        {
+          "x": 0.9151,
+          "y": 0.417
+        },
+        {
+          "x": 0.8957,
+          "y": 0.4249
+        },
+        {
+          "x": 0.8762,
+          "y": 0.4321
+        },
+        {
+          "x": 0.8559,
+          "y": 0.4393
+        },
+        {
+          "x": 0.8364,
+          "y": 0.4464
+        },
+        {
+          "x": 0.817,
+          "y": 0.4522
+        }
+      ]
+    }
+  },
+  "frente": {
+    "recurso": "camiseta-karl-amarillo-frente.webp",
+    "cuello": [
+      {
+        "x": 0.3725,
+        "y": 0.0194
+      },
+      {
+        "x": 0.3802,
+        "y": 0.0533
+      },
+      {
+        "x": 0.3866,
+        "y": 0.0628
+      },
+      {
+        "x": 0.3962,
+        "y": 0.0745
+      },
+      {
+        "x": 0.405,
+        "y": 0.0822
+      },
+      {
+        "x": 0.4146,
+        "y": 0.089
+      },
+      {
+        "x": 0.428,
+        "y": 0.0969
+      },
+      {
+        "x": 0.4391,
+        "y": 0.1014
+      },
+      {
+        "x": 0.4501,
+        "y": 0.1056
+      },
+      {
+        "x": 0.4617,
+        "y": 0.108
+      },
+      {
+        "x": 0.4731,
+        "y": 0.1109
+      },
+      {
+        "x": 0.4887,
+        "y": 0.1124
+      },
+      {
+        "x": 0.5004,
+        "y": 0.1129
+      },
+      {
+        "x": 0.5123,
+        "y": 0.1131
+      },
+      {
+        "x": 0.5282,
+        "y": 0.1122
+      },
+      {
+        "x": 0.5401,
+        "y": 0.1101
+      },
+      {
+        "x": 0.552,
+        "y": 0.1075
+      },
+      {
+        "x": 0.5637,
+        "y": 0.1039
+      },
+      {
+        "x": 0.575,
+        "y": 0.0992
+      },
+      {
+        "x": 0.5895,
+        "y": 0.0915
+      },
+      {
+        "x": 0.5994,
+        "y": 0.0844
+      },
+      {
+        "x": 0.6084,
+        "y": 0.0764
+      },
+      {
+        "x": 0.6192,
+        "y": 0.0646
+      },
+      {
+        "x": 0.6249,
+        "y": 0.0544
+      },
+      {
+        "x": 0.6327,
+        "y": 0.0208
+      }
+    ],
+    "bajo": [
+      {
+        "x": 0.1751,
+        "y": 0.9756
+      },
+      {
+        "x": 0.5004,
+        "y": 0.9756
+      },
+      {
+        "x": 0.8267,
+        "y": 0.9756
+      }
+    ],
+    "descripcion": "«cuello»: borde interior de la banda acanalada delantera; lo que queda por encima (interior del cuello trasero, banda trasera y, en el negro, la etiqueta) se vuelve transparente. «bajo»: recta en el punto más bajo del bajo delantero (la foto no muestra bajo trasero: no quita tela)."
+  },
+  "medicion": {
+    "silueta": "Umbral sobre el fondo blanco (distancia al blanco > 20 en algún canal), pieza mayor y huecos rellenos (el logo blanco queda dentro). Sin IA.",
+    "hombro": "Esquina del contorno superior donde nace la costura de la sisa: máximo giro del contorno superior suavizado (media de 9 px, ventana ±10 px) a ±25 px del cruce de la recta del hombro y la del borde superior de la manga; contrastado a ojo en ampliación ×4 (±5 px).",
+    "axila": "Fin de la sisa: primera fila desde la que el contorno lateral queda quieto sobre el costado del cuerpo (±2 px durante 30 filas, a menos de 15 px de la mediana del costado). La sisa baja en vertical por el costado desde y ≈ 285 px.",
+    "puños": "Exterior: punto del contorno más cercano al cruce de las rectas del borde superior y del bajo de la manga (esquina redondeada). Interior: punto más bajo del bajo de la manga junto a la axila.",
+    "mangaTriangular": "El bajo de la manga termina prácticamente en la axila (puño interior a ~15–20 px de ella): la manga es casi un triángulo (costura de la sisa + borde superior + bajo). La malla de K2 debe tratarlo así; no se usa la manga de Clemont.",
+    "dobladillos": "Esquina redondeada: punto del contorno más cercano al cruce de la recta del costado y la del bajo.",
+    "cuello": "Rayos desde el centro del borde superior; paso de luminancia interior → banda con programación dinámica (continuidad). Revisado visualmente.",
+    "etiqueta": "Solo el negro muestra la etiqueta interior («KARL LAGERFELD PARIS / XXL»): queda por encima de la curva del cuello y se vuelve transparente en el frente."
+  },
+  "nota": "«izquierdo/derecho» se refieren a los lados de la IMAGEN. raizSuperior/raizInferior coinciden con hombro/axila (costura compartida). contornoExterior y contornoBajo (px→UV) son datos para la malla propia de K2."
+}

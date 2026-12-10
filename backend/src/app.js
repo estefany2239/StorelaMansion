@@ -23,6 +23,8 @@ import comprasAdminRouter from './routes/comprasAdmin.js'
 import configuracionRouter from './routes/configuracion.js'
 import envioRouter from './routes/envio.js'
 import pruebasRouter from './routes/pruebas.js'
+import prendasVirtualesRouter from './routes/prendasVirtuales.js'
+import prendasVirtualesAdminRouter from './routes/prendasVirtualesAdmin.js'
 import { modoSimulacion } from './services/correos.js'
 import { limitadorGeneral } from './middlewares/limitadores.js'
 import { guardSesion } from './middlewares/guardSesion.js'
@@ -45,8 +47,10 @@ app.use(
 
 // CORS_ORIGIN admite una lista separada por comas (varios dominios:
 // producción de Vercel + http://localhost:5173, etc.). Si no se define,
-// se conserva el valor por defecto de desarrollo.
-const origenesPermitidos = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+// se usan los orígenes locales de Vite: 5173 (`vite dev`) y 4173
+// (`vite preview`, el build de dist/).
+const ORIGENES_DESARROLLO = 'http://localhost:5173,http://localhost:4173'
+const origenesPermitidos = (process.env.CORS_ORIGIN || ORIGENES_DESARROLLO)
   .split(',')
   .map((origen) => origen.trim())
   .filter(Boolean)
@@ -95,6 +99,9 @@ app.use('/api/admin/proveedores', proveedoresAdminRouter)
 app.use('/api/admin/compras', comprasAdminRouter)
 app.use('/api/configuracion', configuracionRouter)
 app.use('/api/envio', envioRouter)
+// MI VESTIDOR (etapa 3): anclajes públicos y administración de prendas virtuales.
+app.use('/api/prendas-virtuales', prendasVirtualesRouter)
+app.use('/api/admin/prendas-virtuales', prendasVirtualesAdminRouter)
 
 // MODO DE PRUEBA: la bandeja de correos simulados (que contiene contraseñas
 // temporales) solo se monta fuera de producción y sin BREVO_API_KEY. En

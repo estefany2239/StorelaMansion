@@ -318,6 +318,53 @@ body.dark-mode .detalle-producto,
 .detalle-producto .pdp-lightbox img { max-width: min(1100px, 90vw); max-height: 90vh; object-fit: contain; border-radius: 12px; }
 .detalle-producto .pdp-lightbox-close { position: absolute; top: 20px; right: 24px; }
 
+/* MI VESTIDOR: botón de apertura (los estilos de la ventana viven en
+   features/mi-vestidor/MiVestidor.css con el prefijo .mv-). */
+.detalle-producto .pdp-vestidor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 8px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 22px;
+  border: 1px solid var(--pdp-dorado);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pdp-dorado);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.detalle-producto .pdp-vestidor-btn:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--pdp-dorado) 12%, transparent);
+  box-shadow: 0 4px 12px rgba(212, 175, 55, .22);
+}
+/* MI VESTIDOR sin representación para este color: aviso discreto, sin acción. */
+.detalle-producto .pdp-vestidor-aviso {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--pdp-dorado) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pdp-dorado) 6%, transparent);
+  color: color-mix(in srgb, var(--pdp-texto) 78%, transparent);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.detalle-producto .pdp-vestidor-aviso svg {
+  flex: 0 0 auto;
+  color: var(--pdp-dorado);
+}
+
 @media (max-width: 900px) {
   .detalle-producto { padding: 20px 18px 40px; }
   .detalle-producto .pdp-grid { grid-template-columns: 1fr; gap: 30px; }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ShoppingBag, Truck, ShieldCheck, Star, Maximize2, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ShoppingBag, Truck, ShieldCheck, Star, Maximize2, X, Camera } from "lucide-react";
 import { getColoresUnicos, getTallasDisponibles, getVariantePorTalla, getVarianteBase, getVarianteDeColor, getColorStyle, normalizarColorNombre, obtenerFotosDeColor } from '../../shared/utils/catalogo';
 import { esAgotado } from '../../shared/components/cart/cantidad';
 import CantidadControl from '../../shared/components/cart/CantidadControl';
@@ -7,6 +7,14 @@ import BotonFavorito from '../../shared/components/favoritos/BotonFavorito';
 import { urlImagen } from '../../shared/utils/imagenes';
 import "./ProductDetailPage.css";
 import Tooltip from "../../shared/components/tooltip/Tooltip";
+import { disponibilidadVestidor } from '../mi-vestidor/utils/compatibilidad';
+import ErrorBoundaryMiVestidor from '../mi-vestidor/ErrorBoundaryMiVestidor';
+
+// MI VESTIDOR se carga de forma diferida: su código solo se descarga al
+// pulsar «Probar en MI VESTIDOR». Se declara FUERA del componente: si se
+// declarara dentro, cada render crearía un componente distinto y React
+// desmontaría y volvería a montar el probador, perdiendo su estado.
+const MiVestidor = lazy(() => import('../mi-vestidor/MiVestidor'));
 
 const normalizarTalla = (t) => String(t).trim().toUpperCase();
 
@@ -31,6 +39,48 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
   const [imagenPrincipal, setImagenPrincipal] = useState(obtenerFotosDeColor(product, product?.color, { optimizarCloudinary: false })[0] || product?.image || product?.imagen);
   const [tallaSel, setTallaSel] = useState(tallaInicial);
   const [fotosFallidas, setFotosFallidas] = useState({});
+
+  // MI VESTIDOR: ventana superpuesta. Es una capa sobre el detalle (no una
+  // vista nueva), así que color, talla y cantidad se conservan al cerrar.
+  const [vestidorAbierto, setVestidorAbierto] = useState(false);
+  const botonVestidorRef = useRef(null);
+  const vestidorFueAbiertoRef = useRef(false);
+
+  // Bloqueo del scroll mientras la ventana está abierta. Vive aquí (y no
+  // en MiVestidor) para cubrir también la carga diferida y el mensaje de
+  // error. El dueño real del scroll es <html>: index.css le aplica
+  // `overflow-x: clip` y eso impide que el overflow del body pase a la
+  // ventana, así que bloquear solo el body no detiene el desplazamiento.
+  // Se bloquean ambos y la limpieza restaura los valores previos exactos
+  // al cerrar o si el detalle se desmonta.
+  useEffect(() => {
+    if (!vestidorAbierto) return undefined;
+    const raiz = document.documentElement;
+    const body = document.body;
+    const previo = { raiz: raiz.style.overflow, body: body.style.overflow };
+    raiz.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    return () => {
+      raiz.style.overflow = previo.raiz;
+      body.style.overflow = previo.body;
+    };
+  }, [vestidorAbierto]);
+
+  // Al cerrar, el foco vuelve al botón de apertura solo si sigue en el
+  // documento, no está deshabilitado y es visible. Si el detalle se
+  // desmonta, este efecto no se ejecuta y no hay nada que restaurar.
+  useEffect(() => {
+    if (vestidorAbierto) {
+      vestidorFueAbiertoRef.current = true;
+      return;
+    }
+    if (!vestidorFueAbiertoRef.current) return;
+    vestidorFueAbiertoRef.current = false;
+    const boton = botonVestidorRef.current;
+    if (boton && boton.isConnected && !boton.disabled && boton.getClientRects().length > 0) {
+      boton.focus({ preventScroll: true });
+    }
+  }, [vestidorAbierto]);
 
   useEffect(() => {
     setColorSeleccionado(product?.color || '');
@@ -72,6 +122,23 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
   if (!product) return null;
 
   const catKey = String(product.categoryId || "").toLowerCase();
+
+  // MI VESTIDOR: disponibilidad del producto en el COLOR elegido (el mismo
+  // que recibe el probador). Se recalcula en cada render, así un cambio de
+  // color actualiza el botón al instante. La cámara solo se puede abrir si
+  // la prenda está disponible.
+  const colorVestidor = colorSeleccionado || product?.color;
+  const vestidor = disponibilidadVestidor(product, colorVestidor);
+  const otrosColoresVestidor = vestidor.compatible && !vestidor.disponible
+    ? coloresActuales
+      .filter(({ clave, nombre }) =>
+        clave !== normalizarColorNombre(colorVestidor) && disponibilidadVestidor(product, nombre).disponible)
+      .map(({ nombre }) => nombre)
+    : [];
+  const abrirVestidor = () => {
+    if (vestidor.disponible) setVestidorAbierto(true);
+  };
+
   const isGorras =
     catKey === "gorras" ||
     String(product.name || "").toLowerCase().includes("gorra");
@@ -242,6 +309,28 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
             </Tooltip>
             </div>
 
+            {vestidor.disponible && (
+              <button
+                ref={botonVestidorRef}
+                type="button"
+                className="pdp-vestidor-btn"
+                aria-haspopup="dialog"
+                onClick={abrirVestidor}
+              >
+                <Camera size={18} aria-hidden="true" /> Probar en MI VESTIDOR
+              </button>
+            )}
+            {vestidor.compatible && !vestidor.disponible && (
+              <p className="pdp-vestidor-aviso" role="status">
+                <Camera size={16} aria-hidden="true" />
+                <span>
+                  {otrosColoresVestidor.length > 0
+                    ? `Este color aún no está disponible en MI VESTIDOR. Puedes probarla en ${new Intl.ListFormat('es', { type: 'disjunction' }).format(otrosColoresVestidor)}.`
+                    : 'Esta prenda aún no está disponible para probar en MI VESTIDOR.'}
+                </span>
+              </p>
+            )}
+
             <div className="pdp-benefits">
               <div className="pdp-benefit"><Truck size={16} /><span>Envíos a todo el país</span></div>
               <div className="pdp-benefit"><ShieldCheck size={16} /><span>Pago seguro</span></div>
@@ -250,6 +339,23 @@ export default function ProductDetailPage({ product, onBack, addToCart, catalogo
         </div>
       </div>
       {visorAbierto && <div className="pdp-lightbox" role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={() => setVisorAbierto(false)}><Tooltip texto="Cerrar" lado="bottom"><button type="button" className="pdp-lightbox-close" aria-label="Cerrar" onClick={() => setVisorAbierto(false)}><X size={24} /></button></Tooltip><img src={urlImagen(imagenPrincipal || imagenes[0], { ancho: 1000 })} alt={product.name} onError={(evento) => manejarErrorImagen(imagenPrincipal || imagenes[0], evento, 1000)} onClick={(e) => e.stopPropagation()} /></div>}
+      {vestidorAbierto && vestidor.disponible && (
+        <ErrorBoundaryMiVestidor onCerrar={() => setVestidorAbierto(false)}>
+          <Suspense
+            fallback={
+              <div className="mv-fondo" role="status" aria-live="polite">
+                <div className="mv-cargando">Cargando MI VESTIDOR…</div>
+              </div>
+            }
+          >
+            <MiVestidor
+              product={product}
+              colorSeleccionado={colorSeleccionado}
+              onCerrar={() => setVestidorAbierto(false)}
+            />
+          </Suspense>
+        </ErrorBoundaryMiVestidor>
+      )}
     </div>
   );
 }

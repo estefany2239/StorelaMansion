@@ -6,29 +6,31 @@
 
 **Autoras y desarrolladoras:** Estefany Arango Morales y Hannah Molina Valencia. Beneficiaria: Leidy Juliet Quiroga Herrera.
 
-**Fecha de generación:** 2026-11-13T13:13:01.835Z
+**Fecha de generación:** 2026-12-04T05:16:55.675Z
 
 **Fuente de los datos:** licenses/inventory.json (Paso 1) y licenses/services.json. Las licencias son las declaradas por cada paquete; los textos originales se conservan byte a byte en licenses/frontend/ y licenses/backend/.
 
 ### Resumen
 
-- Total de paquetes: 598 (frontend: 489, backend: 109)
-- Por estado de verificación: verificada: 534 · declarada-sin-texto: 14 · pendiente: 50
+- Total de paquetes: 600 (frontend: 491, backend: 109)
+- Por estado de verificación: verificada: 535 · declarada-sin-texto: 15 · pendiente: 50
 - Paquetes con obligación especial (copyleft/atribución): 14
 
 > La licencia propietaria del proyecto (archivo LICENSE) no reemplaza ni modifica las licencias de terceros listadas aquí.
 
 ## 1. Frontend
 
-### 1.1 Dependencias de producción (directas) (5)
+### 1.1 Dependencias de producción (directas) (7)
 
 | Paquete | Versión | Licencia | Estado | Repositorio | Texto de la licencia |
 |---|---|---|---|---|---|
+| @mediapipe/tasks-vision | 1.2.3 | Apache-2.0 | declarada-sin-texto | PENDIENTE DE VERIFICACION | no encontrado |
 | jspdf | 4.2.1 | MIT | verificada | https://github.com/parallax/jsPDF | licenses/frontend/jspdf@4.2.1/LICENSE |
 | lucide-react | 1.41.0 | ISC | verificada | https://github.com/lucide-icons/lucide | licenses/frontend/lucide-react@1.41.0/LICENSE |
 | react | 19.2.8 | MIT | verificada | https://github.com/react/react | licenses/frontend/react@19.2.8/LICENSE |
 | react-dom | 19.2.8 | MIT | verificada | https://github.com/react/react | licenses/frontend/react-dom@19.2.8/LICENSE |
 | react-router-dom | 7.18.3 | MIT | verificada | https://github.com/remix-run/react-router | licenses/frontend/react-router-dom@7.18.3/LICENSE.md |
+| three | 0.187.0 | MIT | verificada | https://github.com/mrdoob/three.js | licenses/frontend/three@0.187.0/LICENSE |
 
 ### 1.2 Dependencias de desarrollo (directas) (10)
 
@@ -556,7 +558,7 @@ _Ninguna._
 | accepts | 1.3.8 | MIT | verificada | jshttp/accepts | licenses/backend/accepts@1.3.8/LICENSE |
 | append-field | 1.0.0 | MIT | verificada | http://github.com/LinusU/node-append-field | licenses/backend/append-field@1.0.0/LICENSE |
 | array-flatten | 1.1.1 | MIT | verificada | https://github.com/blakeembrey/array-flatten | licenses/backend/array-flatten@1.1.1/LICENSE |
-| body-parser | 1.20.8 | MIT | verificada | expressjs/body-parser | licenses/backend/body-parser@1.20.8/LICENSE |
+| body-parser | 1.20.9 | MIT | verificada | expressjs/body-parser | licenses/backend/body-parser@1.20.9/LICENSE |
 | buffer-equal-constant-time | 1.0.1 | BSD-3-Clause | verificada | https://github.com/goinstant/buffer-equal-constant-time | licenses/backend/buffer-equal-constant-time@1.0.1/LICENSE.txt |
 | busboy | 1.6.0 | MIT | verificada | http://github.com/mscdex/busboy | licenses/backend/busboy@1.6.0/LICENSE |
 | bytes | 3.1.2 | MIT | verificada | visionmedia/bytes.js | licenses/backend/bytes@3.1.2/LICENSE |
@@ -631,7 +633,7 @@ _Ninguna._
 | postgres-date | 1.0.7 | MIT | verificada | bendrucker/postgres-date | licenses/backend/postgres-date@1.0.7/license |
 | postgres-interval | 1.2.0 | MIT | verificada | bendrucker/postgres-interval | licenses/backend/postgres-interval@1.2.0/license |
 | proxy-addr | 2.0.8 | MIT | verificada | jshttp/proxy-addr | licenses/backend/proxy-addr@2.0.8/LICENSE |
-| qs | 6.16.0 | BSD-3-Clause | verificada | https://github.com/ljharb/qs | licenses/backend/qs@6.16.0/LICENSE.md |
+| qs | 6.16.2 | BSD-3-Clause | verificada | https://github.com/ljharb/qs | licenses/backend/qs@6.16.2/LICENSE.md |
 | range-parser | 1.2.1 | MIT | verificada | jshttp/range-parser | licenses/backend/range-parser@1.2.1/LICENSE |
 | raw-body | 2.5.3 | MIT | verificada | stream-utils/raw-body | licenses/backend/raw-body@2.5.3/LICENSE |
 | safe-buffer | 5.2.1 | MIT | verificada | https://github.com/feross/safe-buffer | licenses/backend/safe-buffer@5.2.1/LICENSE |
@@ -675,8 +677,12 @@ Componentes y servicios del entorno del proyecto (no son dependencias npm listad
 | Neon | servicio en la nube | Hospedaje administrado de PostgreSQL serverless donde corre la base de datos del proyecto (referenciado en backend/src/services/comprobantes.js y en la configuración del backend). | Términos de servicio: https://neon.tech/terms-of-service | https://neon.tech/ | verificada (términos de servicio) |
 | Brevo | servicio en la nube | Envío de correos transaccionales (invitaciones de usuarios, recuperaciones) mediante su API v3 SMTP: POST https://api.brevo.com/v3/smtp/email (backend/src/services/correos.js). | Términos de servicio: https://www.brevo.com/legal/termsofuse/ | https://www.brevo.com/ | verificada (términos de servicio) |
 | Cloudflare Turnstile | servicio en la nube | Verificación de captcha en registro, login y recuperación de contraseña (backend/src/middlewares/verificarCaptcha.js, endpoint siteverify de Turnstile). | Términos de servicio: https://www.cloudflare.com/terms/ | https://developers.cloudflare.com/turnstile/ | verificada (términos de servicio) |
+| Cloudinary | servicio en la nube | No se detectó uso en el código fuente, dependencias ni configuración del proyecto durante la auditoría del 2026-11-13. Se lista por mención del contexto del proyecto; estado PENDIENTE DE VERIFICACIÓN. Si se incorpora, documentar aquí su uso real. | Términos de servicio (servicio, no software local) | https://cloudinary.com/ | Pendiente de verificación |
 | Git | herramienta de desarrollo | Control de versiones del código fuente del proyecto. | GPL-2.0-only (algunas partes incluidas bajo licencias compatibles, según el archivo COPYING del proyecto) | https://git-scm.com/ | verificada |
 | GitHub | plataforma de código | Hospedaje del repositorio de código fuente y control de versiones colaborativo. | Términos de servicio: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service | https://github.com/ | verificada (términos de servicio) |
+| MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3) | biblioteca | Detección corporal (Pose Landmarker, 33 puntos) en MI VESTIDOR. El video se procesa en el navegador. JavaScript, WASM y modelo se sirven localmente desde frontend/public/mediapipe (ver PROCEDENCIA.md). | Apache-2.0 | https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker | declarada-sin-texto |
+| Modelo MediaPipe Pose Landmarker Lite (BlazePose GHUM 3D, float16, versión 1) | modelo de aprendizaje automático | Archivo pose_landmarker_lite.task usado por MI VESTIDOR para detectar los 33 puntos corporales. Copia local en frontend/public/mediapipe/modelos (SHA-256 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a). | Apache-2.0 (PENDIENTE DE VERIFICACIÓN contra el PDF de la ficha del modelo) | https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task | pendiente |
+| Three.js (three 0.187.0) | biblioteca | Renderizado WebGL2 de la camiseta virtual de MI VESTIDOR (malla 2D deformable). Se descarga de forma diferida solo al activar el probador; no se envían datos a terceros. | MIT | https://threejs.org/ | verificada |
 
 ## 4. Licencias con obligaciones especiales (copyleft / atribución)
 
@@ -761,6 +767,6 @@ Paquetes cuya licencia no pudo verificarse por texto en el paquete instalado o c
 - La licencia propietaria del proyecto (LICENSE) no reemplaza las licencias de terceros: cada componente se rige por su propia licencia.
 - Las licencias MIT/ISC/BSD/Apache de las dependencias aplican únicamente a esos componentes de terceros; NO aplican al código original del proyecto.
 - Paquetes con licencia múltiple muestran todas las alternativas declaradas (por ejemplo "(MPL-2.0 OR Apache-2.0)": puede acogerse a cualquiera de las alternativas según el texto original).
-- Cloudinary: no se detectó uso en el código, dependencias ni configuración del proyecto al 2026-11-13; no se documenta como servicio en uso. Si se incorpora, debe agregarse a licenses/services.json.
+- Cloudinary: no se detectó uso en el código, dependencias ni configuración del proyecto al 2026-12-04; no se documenta como servicio en uso. Si se incorpora, debe agregarse a licenses/services.json.
 - Los comentarios del código mencionan Render y Vercel como posibles entornos de despliegue/proxy, pero no se encontró configuración de despliegue confirmada: PENDIENTE DE VERIFICACIÓN.
 - Documento generado automáticamente por scripts/licensing/generate-notices.mjs; regenerar tras cada cambio de dependencias.

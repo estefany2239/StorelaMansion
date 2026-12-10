@@ -45,3 +45,7 @@ temp/
 *.swp
 coverage/
 backend/scripts/vistaPreviaCorreos.html
+
+# MI VESTIDOR: registros de puntos corporales de pruebas (datos sensibles;
+# se guardan fuera del proyecto, en Store/registros-mi-vestidor/)
+*.mvreg.json

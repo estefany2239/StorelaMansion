@@ -20,6 +20,9 @@ export default function AgregadorFotos({
   visible = true,
   onUploadingChange,
   galleryKey = color,
+  // MI VESTIDOR (etapa 3): recibe los archivos elegidos para subir, para
+  // analizarlos en paralelo. No afecta a la subida aunque falle.
+  onArchivosSeleccionados,
 }) {
   const [fotoPendiente, setFotoPendiente] = useState('')
   const [error, setError] = useState('')
@@ -95,6 +98,11 @@ export default function AgregadorFotos({
       console.warn(`[AgregadorFotos] subida cancelada: límite de 6 fotos alcanzado; galería=${contextoSubida.galleryKey}`)
       setError(mensaje)
       return
+    }
+    try {
+      onArchivosSeleccionados?.(seleccion)
+    } catch (errorAnalisis) {
+      console.warn(`[AgregadorFotos] no se pudo iniciar el análisis de MI VESTIDOR; galería=${contextoSubida.galleryKey}`, errorAnalisis)
     }
     procesandoRef.current = true
     setProcesando(true)

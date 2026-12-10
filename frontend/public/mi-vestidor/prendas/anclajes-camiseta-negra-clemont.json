@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "producto": "Camiseta Negra Clemont",
+  "recurso": "camiseta-negra-clemont.webp",
+  "imagen": { "ancho": 1024, "alto": 787 },
+  "coordenadas": "UV 0..1 sobre la imagen; origen arriba-izquierda",
+  "lados": "imagen",
+  "tipo": "anclajes iniciales aproximados para calibración visual",
+  "cuerpo": {
+    "limiteSuperior": 0.029,
+    "cuelloCentro": { "x": 0.5, "y": 0.127 },
+    "hombroIzquierdo": { "x": 0.1791, "y": 0.2063 },
+    "hombroDerecho": { "x": 0.8209, "y": 0.2063 },
+    "axilaIzquierda": { "x": 0.2172, "y": 0.5089 },
+    "axilaDerecha": { "x": 0.7828, "y": 0.5089 },
+    "dobladilloIzquierdo": { "x": 0.2401, "y": 0.9157 },
+    "dobladilloDerecho": { "x": 0.7599, "y": 0.9157 },
+    "limiteInferior": 0.972
+  },
+  "mangas": {
+    "izquierda": {
+      "raizSuperior": { "x": 0.1791, "y": 0.2063 },
+      "raizInferior": { "x": 0.2172, "y": 0.5089 },
+      "puntaSuperior": { "x": 0.0091, "y": 0.5089 },
+      "puntaInferior": { "x": 0.1677, "y": 0.6528 }
+    },
+    "derecha": {
+      "raizSuperior": { "x": 0.8209, "y": 0.2063 },
+      "raizInferior": { "x": 0.7828, "y": 0.5089 },
+      "puntaSuperior": { "x": 0.9909, "y": 0.5089 },
+      "puntaInferior": { "x": 0.8323, "y": 0.6528 }
+    }
+  },
+  "frente": {
+    "recurso": "camiseta-negra-clemont-frente.webp",
+    "descripcion": "Polilíneas (UV de la imagen, de izquierda a derecha) del borde delantero del cuello y del bajo delantero, trazadas sobre la foto por contraste de luminancia y revisadas visualmente. Lo que queda por encima de «cuello» (interior del cuello trasero) y por debajo de «bajo» (bajo trasero) es tela trasera: scripts/mi-vestidor/generar-frente-prendas.py la vuelve transparente en frente.recurso. El bajo delantero es curvo (sin punta en V).",
+    "cuello": [
+      { "x": 0.3887, "y": 0.0477 }, { "x": 0.4062, "y": 0.068 }, { "x": 0.418, "y": 0.0815 }, { "x": 0.4297, "y": 0.1055 }, { "x": 0.4414, "y": 0.1231 }, { "x": 0.4531, "y": 0.1361 }, { "x": 0.4648, "y": 0.1458 }, { "x": 0.4766, "y": 0.1527 }, { "x": 0.4883, "y": 0.1574 }, { "x": 0.5, "y": 0.1592 }, { "x": 0.5078, "y": 0.1588 }, { "x": 0.5195, "y": 0.1556 }, { "x": 0.5312, "y": 0.1492 }, { "x": 0.543, "y": 0.1392 }, { "x": 0.5547, "y": 0.126 }, { "x": 0.5664, "y": 0.1093 }, { "x": 0.5781, "y": 0.0877 }, { "x": 0.5898, "y": 0.0756 }, { "x": 0.612, "y": 0.0527 }
+    ],
+    "bajo": [
+      { "x": 0.2372, "y": 0.942 }, { "x": 0.25, "y": 0.9358 }, { "x": 0.2812, "y": 0.9209 }, { "x": 0.3125, "y": 0.9076 }, { "x": 0.3438, "y": 0.8971 }, { "x": 0.375, "y": 0.8884 }, { "x": 0.4062, "y": 0.8813 }, { "x": 0.4375, "y": 0.8764 }, { "x": 0.4688, "y": 0.874 }, { "x": 0.5, "y": 0.8729 }, { "x": 0.5352, "y": 0.8735 }, { "x": 0.5664, "y": 0.8762 }, { "x": 0.5977, "y": 0.8806 }, { "x": 0.6289, "y": 0.8867 }, { "x": 0.6602, "y": 0.8958 }, { "x": 0.6914, "y": 0.9071 }, { "x": 0.7227, "y": 0.9212 }, { "x": 0.7539, "y": 0.9365 }, { "x": 0.764, "y": 0.9414 }
+    ]
+  },
+  "nota": "«izquierdo/derecho» se refieren a los lados de la IMAGEN. limiteSuperior (borde del cuello alto) y limiteInferior (centro del dobladillo curvo) se midieron sobre el canal alfa. No son medidas físicas ni anclajes definitivos: ajustar durante la calibración de la malla en cámara."
+}

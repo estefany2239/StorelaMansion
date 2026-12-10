@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "producto": "Camiseta Rosada Clemont",
+  "recurso": "camiseta-rosada-clemont.webp",
+  "imagen": {
+    "ancho": 1482,
+    "alto": 1061
+  },
+  "coordenadas": "UV 0..1 sobre la imagen; origen arriba-izquierda",
+  "lados": "imagen",
+  "tipo": "anclajes iniciales aproximados para calibración visual",
+  "cuerpo": {
+    "limiteSuperior": 0.0509,
+    "cuelloCentro": {
+      "x": 0.5,
+      "y": 0.1084
+    },
+    "hombroIzquierdo": {
+      "x": 0.2038,
+      "y": 0.2102
+    },
+    "hombroDerecho": {
+      "x": 0.7969,
+      "y": 0.2111
+    },
+    "axilaIzquierda": {
+      "x": 0.2395,
+      "y": 0.5844
+    },
+    "axilaDerecha": {
+      "x": 0.7611,
+      "y": 0.5834
+    },
+    "dobladilloIzquierdo": {
+      "x": 0.2753,
+      "y": 0.9142
+    },
+    "dobladilloDerecho": {
+      "x": 0.7254,
+      "y": 0.9142
+    },
+    "limiteInferior": 0.9161
+  },
+  "mangas": {
+    "izquierda": {
+      "raizSuperior": {
+        "x": 0.2038,
+        "y": 0.2102
+      },
+      "raizInferior": {
+        "x": 0.2395,
+        "y": 0.5844
+      },
+      "puntaSuperior": {
+        "x": 0.0267,
+        "y": 0.4992
+      },
+      "puntaInferior": {
+        "x": 0.1961,
+        "y": 0.6621
+      }
+    },
+    "derecha": {
+      "raizSuperior": {
+        "x": 0.7969,
+        "y": 0.2111
+      },
+      "raizInferior": {
+        "x": 0.7611,
+        "y": 0.5834
+      },
+      "puntaSuperior": {
+        "x": 0.9828,
+        "y": 0.4874
+      },
+      "puntaInferior": {
+        "x": 0.8059,
+        "y": 0.6639
+      }
+    }
+  },
+  "frente": {
+    "recurso": "camiseta-rosada-clemont-frente.webp",
+    "descripcion": "Polilíneas (UV de la imagen, de izquierda a derecha). «cuello» es el borde delantero del cuello alto (propuesto con --trazar y revisado visualmente: desviación ≤ 3 px a lo largo de la abertura); lo que queda por encima (interior del cuello trasero) es tela trasera y scripts/mi-vestidor/generar-frente-prendas.py la vuelve transparente en frente.recurso. «bajo» sigue el contorno exterior del bajo delantero medido en el canal alfa, 1 px por debajo del último píxel con tela (alfa > 16): esta foto no muestra bajo trasero y la máscara no recorta el ruedo. El bajo delantero es curvo, más alto en el centro.",
+    "cuello": [
+      {
+        "x": 0.395,
+        "y": 0.0719
+      },
+      {
+        "x": 0.4109,
+        "y": 0.0924
+      },
+      {
+        "x": 0.4217,
+        "y": 0.1062
+      },
+      {
+        "x": 0.4325,
+        "y": 0.1229
+      },
+      {
+        "x": 0.446,
+        "y": 0.1371
+      },
+      {
+        "x": 0.4568,
+        "y": 0.1447
+      },
+      {
+        "x": 0.4676,
+        "y": 0.1477
+      },
+      {
+        "x": 0.4784,
+        "y": 0.1472
+      },
+      {
+        "x": 0.4892,
+        "y": 0.1478
+      },
+      {
+        "x": 0.5027,
+        "y": 0.1478
+      },
+      {
+        "x": 0.5135,
+        "y": 0.1473
+      },
+      {
+        "x": 0.5243,
+        "y": 0.1465
+      },
+      {
+        "x": 0.5351,
+        "y": 0.1466
+      },
+      {
+        "x": 0.5459,
+        "y": 0.1442
+      },
+      {
+        "x": 0.5567,
+        "y": 0.1363
+      },
+      {
+        "x": 0.5702,
+        "y": 0.122
+      },
+      {
+        "x": 0.581,
+        "y": 0.1053
+      },
+      {
+        "x": 0.5918,
+        "y": 0.0914
+      },
+      {
+        "x": 0.6072,
+        "y": 0.0716
+      }
+    ],
+    "bajo": [
+      {
+        "x": 0.2753,
+        "y": 0.9152
+      },
+      {
+        "x": 0.3003,
+        "y": 0.9067
+      },
+      {
+        "x": 0.3252,
+        "y": 0.9001
+      },
+      {
+        "x": 0.3502,
+        "y": 0.8944
+      },
+      {
+        "x": 0.3752,
+        "y": 0.8907
+      },
+      {
+        "x": 0.4001,
+        "y": 0.8878
+      },
+      {
+        "x": 0.4251,
+        "y": 0.885
+      },
+      {
+        "x": 0.4501,
+        "y": 0.8841
+      },
+      {
+        "x": 0.475,
+        "y": 0.8831
+      },
+      {
+        "x": 0.5007,
+        "y": 0.8831
+      },
+      {
+        "x": 0.5256,
+        "y": 0.8831
+      },
+      {
+        "x": 0.5506,
+        "y": 0.8841
+      },
+      {
+        "x": 0.5756,
+        "y": 0.886
+      },
+      {
+        "x": 0.6005,
+        "y": 0.8878
+      },
+      {
+        "x": 0.6255,
+        "y": 0.8907
+      },
+      {
+        "x": 0.6505,
+        "y": 0.8944
+      },
+      {
+        "x": 0.6754,
+        "y": 0.9001
+      },
+      {
+        "x": 0.7004,
+        "y": 0.9067
+      },
+      {
+        "x": 0.7254,
+        "y": 0.9161
+      }
+    ]
+  },
+  "nota": "«izquierdo/derecho» se refieren a los lados de la IMAGEN. Medidos el 2026-12-05 sobre camiseta-rosada-clemont.webp (1482×1061, WebP sin pérdida, mismos píxeles que la foto frontal neutral recibida ese día). limiteSuperior = primera fila con tela (canal alfa); limiteInferior = punto más bajo del bajo delantero; cuelloCentro = centro de la abertura del cuello; hombros = unión de la costura del hombro con la de la sisa (cambio de pendiente del contorno); axilas = vértice de la unión manga–costado; dobladillos = esquina inferior del costado. Mangas (revisión 2, aprobada): el puño se desplazó 12 px hacia fuera hasta el borde real del doblez y el borde superior se giró sobre el hombro 4° (izquierda) y 6° (derecha) para cubrir la tapa curva; la malla deja sin dibujar ≈0,25 % de la tela (franja fina de la tapa junto al hombro). La costura real de la sisa es curva (hasta 28 px dentro del cuerpo) y la raíz de la manga es recta: limitación del formato de anclajes v1. Respaldo y controles: respaldos-mi-vestidor/2026-12-05 (fuera del proyecto)."
+}
